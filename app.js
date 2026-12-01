@@ -324,7 +324,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.21.3';
+const APP_VERSION = '0.21.4';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -9002,8 +9002,8 @@ function showAbout() {
       APP_VERSION +
       '</div>' +
       '<div style="text-align:left;font-size:13px;line-height:1.55">' +
-      '<p style="margin:0 0 8px">Bác Hơi is a free, community-run map of Vietnam\'s bia hơi and fresh draft-beer spots — born in Hanoi and growing across the country. Every spot, review and photo is added by people who love Vietnam\'s street-corner beer culture.</p>' +
-      '<p style="margin:0 0 8px">Our goal is simple: help you find a good, cheap, cold glass of bia hơi near you — and celebrate the places that make it special.</p>' +
+      '<p style="margin:0 0 8px">Bác Hơi is a free, community-run map of Vietnam\'s bia hơi and fresh draft-beer spots, born in Hanoi and growing across the country. Every spot, review and photo is added by people who love Vietnam\'s street-corner beer culture.</p>' +
+      '<p style="margin:0 0 8px">Our goal is simple: help you find a good, cheap, cold glass of bia hơi near you, and to celebrate the places that make it special.</p>' +
       '<p style="margin:0 0 8px"><b>Please enjoy responsibly.</b> Bác Hơi is intended for adults of legal drinking age (18+). Look after your friends, respect the neighbourhood, and never drink and drive.</p>' +
       '</div>' +
       '<div style="display:flex;gap:12px;justify-content:center;margin:16px 0 2px;font-size:12px"><a onclick="showPrivacy()" style="color:var(--muted);cursor:pointer;text-decoration:underline">Privacy</a><a onclick="showTerms()" style="color:var(--muted);cursor:pointer;text-decoration:underline">Terms</a></div>' +
@@ -9105,7 +9105,7 @@ function showPrivacy() {
       ) +
       _ph('Storage and sharing') +
       _pp(
-        'Data is stored with our backend and cloud-storage providers, who process it on our behalf. We do not sell your data. Content you post — including your display name, spots, reviews and photos — is public to other users. We may disclose information if required by law.',
+        'Data is stored with our backend and cloud-storage providers, who process it on our behalf. We do not sell your data. Content you post (including your display name, spots, reviews and photos) is public to other users. We may disclose information if required by law.',
       ) +
       _ph('Your choices') +
       _pp(
