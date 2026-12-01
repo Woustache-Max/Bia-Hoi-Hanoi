@@ -322,7 +322,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.26.0';
+const APP_VERSION = '0.27.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -861,10 +861,61 @@ function timeAgo(ts) {
 }
 // Older and newer notifications both store only "liked your photo", so name the
 // spot here. The verified message already has the name in it.
+// The spot a notification is about: its spot_id, or else the spot that owns
+// its review or photo (for rows saved without a spot).
+function notifSpot(n) {
+  if (n.spot_id) {
+    const s = byId(n.spot_id);
+    if (s) return s;
+  }
+  if (n.review_id) {
+    const s = spots.find((x) =>
+      (x.reviews || []).some((r) => String(r.id) === String(n.review_id)),
+    );
+    if (s) return s;
+  }
+  if (n.photo_id) {
+    const s = spots.find((x) =>
+      (x.photos || []).some((p) => String(p.id) === String(n.photo_id)),
+    );
+    if (s) return s;
+  }
+  return null;
+}
+// "Niall found your review helpful" -> "Niall found your review of Bia X helpful".
 function notifText(n) {
   const body = n.body || '';
-  const s = n.spot_id ? byId(n.spot_id) : null;
-  return s && s.name && !body.includes(s.name) ? body + ' on ' + s.name : body;
+  const s = notifSpot(n);
+  if (!s || !s.name || body.includes(s.name)) return body;
+  if (/your (review|photo)/.test(body))
+    return body.replace(/your (review|photo)/, 'your $1 of ' + s.name);
+  return body + ' on ' + s.name;
+}
+// Teaching empty state: icon, title, a line of help and an optional gold button.
+function emptyStateHTML(o) {
+  return (
+    '<div class="empty-state"><div class="es-ico" aria-hidden="true">' +
+    o.icon +
+    '</div><div class="es-title">' +
+    o.title +
+    '</div><div class="es-text">' +
+    o.text +
+    '</div>' +
+    (o.cta
+      ? '<button type="button" class="btn-gold es-cta" onclick="' +
+        o.onclick +
+        '">' +
+        o.cta +
+        '</button>'
+      : '') +
+    '</div>'
+  );
+}
+// Only the real badge IDs count towards any "n / total", so an old saved ID
+// can never push a count past BADGES.length.
+function validBadgeIds(list) {
+  const ok = new Set(BADGES.map((b) => b.id));
+  return [...new Set(list || [])].filter((id) => ok.has(id));
 }
 function openInbox() {
   if (!cur) {
@@ -875,17 +926,22 @@ function openInbox() {
     ? notifs
         .map((n) => {
           const unread = !n.read;
+          const ns = notifSpot(n);
           return (
             '<div' +
-            (n.spot_id
-              ? ' onclick="notifGo(\'' + esc(n.spot_id) + '\')"'
+            (ns
+              ? ' onclick="notifGo(\'' +
+                jsStr(ns.id) +
+                "','" +
+                jsStr(n.review_id || '') +
+                '\')"'
               : '') +
             ' style="display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:10px;margin-bottom:6px;' +
             (unread
               ? 'background:rgba(245,179,1,.10);'
               : 'background:var(--card);') +
             'border:1px solid var(--line);' +
-            (n.spot_id ? 'cursor:pointer;' : '') +
+            (ns ? 'cursor:pointer;' : '') +
             '">' +
             '<div style="font-size:18px;line-height:1.2">' +
             notifIcon(n.type) +
@@ -903,7 +959,11 @@ function openInbox() {
           );
         })
         .join('')
-    : '<div style="text-align:center;color:var(--muted);padding:26px 0;font-size:14px">🔕 No notifications yet</div>';
+    : emptyStateHTML({
+        icon: '🔔',
+        title: "You're all caught up",
+        text: 'Likes on your photos, replies and helpful votes on your reviews will show up here.',
+      });
   modal(
     '<h2 style="margin:0 0 12px;font-size:18px">🔔 Notifications</h2><div class="scroll-fade" style="max-height:60vh;overflow-y:auto;margin:0 -4px;padding:0 4px">' +
       items +
@@ -919,14 +979,22 @@ function openInbox() {
       .then(() => {});
   }
 }
-function notifGo(sid) {
+function notifGo(sid, rid) {
   closeModal();
   const s = byId(sid);
-  if (s) {
-    if (typeof map !== 'undefined' && map && s.lat)
-      map.setView([s.lat, s.lng], 17);
-    showDetail(sid);
-  }
+  if (!s) return;
+  if (typeof map !== 'undefined' && map && s.lat)
+    map.setView([s.lat, s.lng], 17);
+  showDetail(sid);
+  if (!rid) return;
+  // After the sheet has opened, bring the review into view and mark it briefly.
+  setTimeout(() => {
+    const el = document.getElementById('rv-' + rid);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: motionReduced() ? 'auto' : 'smooth' });
+    el.classList.add('rv-flash');
+    setTimeout(() => el.classList.remove('rv-flash'), 1800);
+  }, 450);
 }
 
 /* ============================================================
@@ -1421,7 +1489,15 @@ function spotViewHTML(s) {
               ? sortedReviews(s, 'newest')
                   .map((r) => reviewHTML(s, r))
                   .join('')
-              : '<div style="color:var(--muted);font-size:13px">No reviews yet — be the first.</div>'
+              : cur
+                ? emptyStateHTML({
+                    icon: '✍️',
+                    title: 'No reviews yet',
+                    text: 'Been here? Be the first to rate the beer, food and vibe. Your take helps the next thirsty traveller.',
+                    cta: 'Write a review',
+                    onclick: 'goToReviewForm()',
+                  })
+                : '<div style="color:var(--muted);font-size:13px">No reviews yet. Be the first.</div>'
           }</div>
         </section>
         <section class="sv-sec">
@@ -1954,14 +2030,17 @@ function renderListBody(sortByDist) {
     if ((document.getElementById('fVerified') || {}).checked)
       activeFilters.push('verified only');
     const filterTxt = activeFilters.length
-      ? `Filtering by: <b>${activeFilters.join(', ')}</b>`
+      ? `Nothing matches ${esc(activeFilters.join(', '))}. Try fewer filters or another name.`
       : 'Your current filters returned nothing.';
-    body.innerHTML = `<div class="empty-note" style="padding:32px 20px;text-align:center">
-      <div style="font-size:36px;margin-bottom:12px">🔍</div>
-      <div style="font-size:15px;font-weight:700;margin-bottom:8px">No spots found</div>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:20px">${filterTxt}</div>
-      <button class="btn-gold btn-sm" onclick="clearFilters()" style="padding:9px 22px;font-size:14px">Clear filters</button>
-    </div>`;
+    // Only a search: clear the search. Otherwise clear filters (and the search).
+    const onlySearch = q.trim() && activeFilters.length === 1;
+    body.innerHTML = emptyStateHTML({
+      icon: '🔍',
+      title: 'No spots found',
+      text: filterTxt,
+      cta: onlySearch ? 'Clear search' : q.trim() ? 'Clear search and filters' : 'Clear filters',
+      onclick: onlySearch ? 'clearSearch()' : q.trim() ? 'clearSearch();clearFilters()' : 'clearFilters()',
+    });
     return;
   }
   const _wk = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -2021,7 +2100,7 @@ function renderListBody(sortByDist) {
             ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 7px;border-radius:20px">${a.toFixed(1)} 🍺</span>`
             : '<i style="color:var(--muted)">new</i>';
         })()}&nbsp;${reviewCount(s) ? '(' + reviewCount(s) + ') ' : ''}${dtxt}${hotTag ? ' ' + hotTag : ''}</span>
-        <span>${esc(s.district || '')}${s.pricePerGlass ? ' · ' + esc(s.pricePerGlass) : ''}${s.openH != null && s.closeH != null && !closed ? ' · ' + fmtHr(s.openH) + '–' + fmtHr(s.closeH) : ''}</span></div>
+        <span>${[s.district ? esc(s.district) : '', s.pricePerGlass ? esc(s.pricePerGlass) : '', s.openH != null && s.closeH != null && !closed ? fmtHr(s.openH) + '–' + fmtHr(s.closeH) : ''].filter(Boolean).join(' · ')}</span></div>
       </div></div>`;
       })
       .join('');
@@ -2305,7 +2384,7 @@ function reviewHTML(s, r) {
   const reportBtn = cur && r.userId !== cur.id
     ? ` · <button class="vote" onclick="reportContent('review','${r.id}','review')">⚑ Report</button>`
     : '';
-  return `<div class="review">
+  return `<div class="review" id="rv-${r.id}">
     <div class="who"><span>${whoLink}${avgBadge}${countedReviews(s).includes(r) ? '' : ' <small style="color:var(--muted);font-weight:400">Earlier review, not counted</small>'}</span>
       <span>${cur && r.userId === cur.id ? `<button class="vote" onclick="editReview('${s.id}','${r.id}')">edit</button> · ` : ''}${admin || (cur && r.userId === cur.id) ? `<button class="vote" style="color:var(--red)" onclick="delReview('${s.id}','${r.id}')">delete</button>` : ''}</span></div>
     <div class="rgrid">${RCATS.filter((c) => r.ratings[c[0]] > 0)
@@ -4429,7 +4508,8 @@ async function saveSpot(editId) {
 }
 function goToReviewForm() {
   const el = document.getElementById('reviewFormHead');
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (el)
+    el.scrollIntoView({ behavior: motionReduced() ? 'auto' : 'smooth', block: 'start' });
 }
 
 /* ── BADGES / QUESTS: progress display (used within the add/edit spot form) ── */
@@ -4545,9 +4625,10 @@ function badgeProgressList(uid) {
   ).size;
   // Include saved badges, so this agrees with the profile's "n / 41" count.
   const _holder = uid === cur?.id ? cur : profilesCache[uid];
-  const earned = [
-    ...new Set([...badgesFor(uid), ...((_holder && _holder.badges) || [])]),
-  ];
+  const earned = validBadgeIds([
+    ...badgesFor(uid),
+    ...((_holder && _holder.badges) || []),
+  ]);
   const pr = (cur, tot) => ({
     progress: Math.min(cur, tot) / tot,
     current: Math.min(cur, tot),
@@ -4682,8 +4763,13 @@ function showSaved() {
     bkSpots.length +
     ')</div>';
   if (!bkSpots.length) {
-    html +=
-      '<div class="txt-muted" style="padding:12px 2px">No saved spots yet. Tap &#128278; Save on any spot to keep it here.</div>';
+    html += emptyStateHTML({
+      icon: '🍺',
+      title: 'No saved spots yet',
+      text: 'Tap 🔖 Save on any spot to keep it here for your next round.',
+      cta: 'Explore the map',
+      onclick: 'bhBack()',
+    });
   } else {
     html += bkSpots
       .map(function (s) {
@@ -5050,7 +5136,7 @@ async function showProfile(uid) {
     ${(() => {
       const earned = badgesFor(uid);
       const ub = u.badges || [];
-      const allEarned = [...new Set([...earned, ...ub])];
+      const allEarned = validBadgeIds([...earned, ...ub]);
       const earnedCount = allEarned.length;
       return `<div class="sec">Badges (${earnedCount}/${BADGES.length})</div><div class="badge-grid">${BADGES.map(
         (b) => {
@@ -5124,7 +5210,15 @@ async function showProfile(uid) {
         })()}&nbsp;${reviewCount(s) ? '(' + reviewCount(s) + ')' : ''}</span><span>${esc(s.district || '')}</span></div></div></div>`;
             })
             .join('')
-        : '<div class="txt-muted" style="padding:6px 0">None yet.</div>'
+        : isOwn
+          ? emptyStateHTML({
+              icon: '📍',
+              title: "You haven't added a spot yet",
+              text: "Know a bia hơi that's missing? Put it on the map and help the community grow.",
+              cta: 'Add a spot',
+              onclick: 'startAdd()',
+            })
+          : '<div class="txt-muted" style="padding:6px 0">None yet.</div>'
     }
     </details>
     <details><summary class="sec" style="cursor:pointer;list-style:none">Reviews written (${userReviews.length}) &#9662;</summary>
@@ -8322,7 +8416,7 @@ async function wrappedStats(uid) {
 
   const u = userById(uid) || {};
   const earned = badgesFor(uid);
-  const allEarned = [...new Set([...(earned || []), ...(u.badges || [])])];
+  const allEarned = validBadgeIds([...(earned || []), ...(u.badges || [])]);
 
   return {
     spotsVisited: visitedSpotIds.size,
@@ -8635,7 +8729,7 @@ async function showQuests() {
     const streakWeeks = new Set(
       myReviews.filter((r) => r.when).map((r) => isoWeekKey(r.when)),
     ).size;
-    const allEarned = [...new Set([...(cur.badges || []), ...badgesFor(uid)])];
+    const allEarned = validBadgeIds([...(cur.badges || []), ...badgesFor(uid)]);
     const legendCount = allEarned.filter((b) => b !== 'legend').length;
     const done = allEarned.length;
     const total = BADGES.length;

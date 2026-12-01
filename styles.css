@@ -3699,3 +3699,47 @@ html.motion-off .sk::after {
 html.motion-off img:not(.ph-loaded) {
   background-image: none !important; /* outranks #spotPhotos img */
 }
+
+/* ============================================================
+   EMPTY STATES — icon, title, a line of help, optional gold button
+   ============================================================ */
+.empty-state {
+  margin: 10px 0;
+  padding: 30px 22px;
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-sm);
+}
+.es-ico {
+  font-size: 40px;
+  line-height: 1;
+}
+.es-title {
+  margin-top: 12px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.es-text {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.btn-gold.es-cta {
+  margin-top: 15px;
+  padding: 10px 20px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+/* Inside the list panel the state needs side margins. */
+#sidebarBody > .empty-state {
+  margin: 14px;
+}
+/* A review opened from a notification is marked briefly. */
+.review.rv-flash {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
