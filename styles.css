@@ -15,6 +15,39 @@
   --accent-soft: #e6f0ee;
   --shadow: rgba(40, 30, 15, 0.12);
   --nav-bg: #241b12;
+  /* Radii. Concentric: something nested in a card with an inset of N uses the
+     card's radius minus N, so the curves stay parallel. */
+  --r-sheet: 24px;
+  --r-card: 16px;
+  --r-ctl: 12px;
+  --r-inner: calc(var(--r-card) - 6px);
+  --r-pill: 999px;
+  /* The tokens below are built from the theme colours above (--ink, --card,
+     --shadow, --red…). data-theme sits on this same element, so they follow
+     light and dark by themselves; none of them needs a dark copy. */
+  /* Layered shadows: a tight contact shadow plus a soft ambient one. */
+  --shadow-xs: 0 1px 2px var(--shadow);
+  --shadow-sm: 0 1px 2px var(--shadow), 0 2px 6px var(--shadow);
+  --shadow-md: 0 2px 4px var(--shadow), 0 8px 20px var(--shadow);
+  --shadow-sheet: 0 -2px 8px var(--shadow), 0 -14px 34px var(--shadow);
+  /* Semi-transparent borders, so they sit right on any background. */
+  --line-a: color-mix(in srgb, var(--ink) 9%, transparent);
+  --line-a2: color-mix(in srgb, var(--ink) 17%, transparent);
+  /* Status text: the status colour pulled towards --ink, so it is darker on
+     light backgrounds and lighter on dark ones. Tints sit on --card. */
+  --tone-red: color-mix(in srgb, var(--red) 65%, var(--ink));
+  --tone-green: color-mix(in srgb, var(--green) 70%, var(--ink));
+  --tone-orange: color-mix(in srgb, var(--orange) 65%, var(--ink));
+  --tone-gold: color-mix(in srgb, var(--gold-dark) 70%, var(--ink));
+  --tint-red: color-mix(in srgb, var(--red) 12%, var(--card));
+  --tint-green: color-mix(in srgb, var(--green) 13%, var(--card));
+  --tint-orange: color-mix(in srgb, var(--orange) 12%, var(--card));
+  --tint-gold: color-mix(in srgb, var(--gold) 16%, var(--card));
+  /* Easings and durations. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-sheet: 0.42s;
+  --dur-fast: 0.12s;
 }
 [data-theme='dark'] {
   --ink: #ece5d8;
@@ -185,7 +218,8 @@ button {
 }
 .btn-gold {
   background: var(--gold);
-  color: var(--ink);
+  /* --nav-bg is near-black in both themes; --ink turns light in dark mode. */
+  color: var(--nav-bg);
 }
 .btn-gold:hover {
   background: #ffc41f;
@@ -2488,7 +2522,7 @@ form textarea {
 }
 #fi-add {
   background: var(--gold);
-  color: var(--ink) !important;
+  color: var(--nav-bg) !important;
   border-radius: 20px;
   padding: 7px 2px;
   font-size: 18px;
@@ -2497,7 +2531,7 @@ form textarea {
   align-items: center;
 }
 #fi-add .fi-lbl {
-  color: var(--ink) !important;
+  color: var(--nav-bg) !important;
   font-weight: 700;
   font-size: 10px;
 }
@@ -2603,4 +2637,745 @@ details[open] .quest-box {
   background: var(--gold);
   border-color: var(--gold);
   color: #000;
+}
+
+/* ============================================================
+   SPOT SHEET — peek and full spot view (.sv). #sidebar.spot is set
+   while it shows a spot; .peek / .open are the two mobile states.
+   ============================================================ */
+#sidebar.spot {
+  overflow: hidden;
+}
+#sidebar.spot > .toolbar,
+#sidebar.spot > .filters,
+#sidebar.spot > .result-bar,
+#sidebar.spot > .sheet-handle,
+#sidebar.spot > .sidebar-close {
+  display: none !important;
+}
+#sidebar.spot #sidebarBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.sv.panel {
+  padding: 0;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+}
+.sv-handle {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 9px 0 5px;
+  border: 0;
+  background: none;
+  cursor: grab;
+}
+.sv-handle span {
+  width: 40px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--line-a2);
+}
+.sv-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--line-a);
+  background: var(--card);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-fast) var(--ease-std);
+}
+.sv-x:active {
+  transform: scale(0.9);
+}
+
+/* Gallery. Grows in at the top when the peek becomes full. */
+.sv-hero {
+  flex-shrink: 0;
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+  background: var(--paper);
+  transition: height var(--dur-sheet) var(--ease-out);
+}
+.sv-hero-empty {
+  height: 110px;
+}
+#sidebar.peek .sv-hero {
+  height: 0;
+}
+.sv-gallery {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.sv-gallery::-webkit-scrollbar {
+  display: none;
+}
+.sv-slide {
+  flex: 0 0 100%;
+  height: 100%;
+  position: relative;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.sv-slide img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* The shade, dots and counter sit on photos, so they stay white-on-dark in both
+   themes. The #000 in the mask-images below is mask opacity, not a colour. */
+.sv-slide::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 55%, rgba(0, 0, 0, 0.33));
+  pointer-events: none;
+}
+.sv-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.sv-dot {
+  pointer-events: auto;
+  width: 22px;
+  height: 24px;
+  border: 0;
+  padding: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sv-dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.55);
+  transition: width 0.2s var(--ease-out), background 0.2s var(--ease-out);
+}
+.sv-dot.on::before {
+  width: 18px;
+  background: #fff;
+}
+.sv-count {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  z-index: 3;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.sv-hero-ph {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  background: linear-gradient(150deg, var(--tint-gold), var(--card));
+}
+.sv-hero-ph-icon {
+  font-size: 38px;
+}
+
+/* Scrolling content, with softly faded top and bottom edges in full. */
+.sv-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+}
+#sidebar.peek .sv-scroll {
+  overflow: hidden;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.sv-pad {
+  padding: 8px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+}
+#sidebar.peek .sv-pad {
+  padding-top: 2px;
+}
+
+/* Header */
+.sv-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+#sidebar.peek .sv-head {
+  cursor: pointer;
+}
+.sv-thumb {
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--line-a);
+  overflow: hidden;
+  background: linear-gradient(150deg, var(--gold), var(--gold-dark));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  cursor: zoom-in;
+}
+.sv-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sv-thumb-ph {
+  cursor: default;
+}
+#sidebar:not(.peek) .sv-thumb {
+  display: none;
+}
+.sv-title {
+  flex: 1;
+  min-width: 0;
+}
+#sidebar.peek .sv-title {
+  padding-right: 40px;
+}
+.sv .sv-name {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.22;
+  font-weight: 800;
+  color: var(--ink);
+}
+#sidebar.peek .sv-name {
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sv-rating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+.sv-pill {
+  background: var(--gold);
+  color: var(--nav-bg);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 3px 11px;
+  border-radius: var(--r-pill);
+}
+.sv-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.sv-chips {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.sv-chips:empty {
+  display: none;
+}
+#sidebar.peek .sv-chips {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+  mask-image: linear-gradient(to right, #000 85%, transparent);
+}
+.sv-chips .chip {
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--line-a);
+}
+.chip.chip-risk {
+  background: var(--tint-orange);
+  color: var(--tone-orange);
+  border: 1px solid color-mix(in srgb, var(--orange) 45%, transparent);
+}
+.chip.chip-soft {
+  background: var(--paper);
+  color: var(--muted);
+}
+.sv-addr {
+  display: flex;
+  gap: 5px;
+  margin-top: 9px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+#sidebar.peek .sv-addr,
+#sidebar.peek .sv-full-only {
+  display: none;
+}
+#sidebar:not(.peek) .sv-peek-only {
+  display: none;
+}
+
+/* Actions */
+.sv-actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 14px;
+}
+.sv-btn {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-a2);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition: transform var(--dur-fast) var(--ease-std), box-shadow 0.2s var(--ease-std);
+}
+.sv-btn:active {
+  transform: scale(0.96);
+}
+.sv-btn:focus-visible,
+.sv-x:focus-visible,
+.sv-slide:focus-visible,
+.sv-dot:focus-visible,
+.sv-expand:focus-visible,
+.sv-handle:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+}
+.sv-btn.primary {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--nav-bg);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--gold) 30%, transparent),
+    0 5px 14px color-mix(in srgb, var(--gold) 32%, transparent);
+}
+.sv-btn-icon {
+  flex: 0 0 46px;
+  padding: 0;
+}
+.sv-expand {
+  flex-shrink: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-top: 1px solid var(--line-a);
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#sidebar:not(.peek) .sv-expand {
+  display: none;
+}
+
+/* Full-only sections */
+.sv-more {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.sv-sec {
+  margin-top: 22px;
+}
+.sv .sv-stitle {
+  margin: 0 0 11px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sv-sec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+.sv-sec-row .sv-stitle {
+  margin: 0;
+}
+.sv-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+.sv-score-lbl {
+  width: 112px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sv-track {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--line-a);
+  overflow: hidden;
+}
+.sv-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gold), var(--gold-dark));
+}
+.sv-num {
+  min-width: 30px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.sv-num.na {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sv-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.sv-fact {
+  padding: 11px 13px;
+  border-radius: var(--r-card);
+  border: 1px solid var(--line-a);
+  background: var(--paper);
+  box-shadow: var(--shadow-xs);
+}
+.sv-fact .k {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.sv-fact .v {
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.sv-added {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.sv-added a {
+  color: var(--blue);
+  cursor: pointer;
+}
+.sv-vibes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sv-vchip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: var(--tint-gold);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  color: var(--tone-gold);
+}
+.sv-checkin {
+  font-size: 13.5px;
+  color: var(--ink);
+  padding: 10px 12px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-a);
+  background: var(--paper);
+}
+.sv .desc {
+  margin: 14px 0 0;
+}
+.sv .het-bia-box,
+.sv .hint-verify {
+  margin-top: 14px;
+}
+.sv .review {
+  margin-bottom: 10px;
+  padding: 12px 13px;
+  border: 1px solid var(--line-a);
+  border-radius: var(--r-card);
+  background: var(--paper);
+  box-shadow: var(--shadow-xs);
+}
+/* Nested 6px inside a review card, so its radius is the card's minus 6. */
+.sv .review .reply-list {
+  border-radius: var(--r-inner);
+}
+
+/* Map dimming behind the mobile sheet */
+.sheet-overlay {
+  transition: background var(--dur-sheet) var(--ease-out);
+}
+.sheet-overlay.on {
+  animation: svFadeIn var(--dur-sheet) var(--ease-out);
+}
+.sheet-overlay.sv-peek {
+  background: color-mix(in srgb, var(--nav-bg) 30%, transparent);
+}
+.sheet-overlay.sv-full {
+  background: color-mix(in srgb, var(--nav-bg) 52%, transparent);
+}
+@keyframes svFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 680px) {
+  #sidebar.spot {
+    height: 35vh;
+    height: 35dvh;
+    min-height: 272px;
+    max-height: none;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    box-shadow: var(--shadow-sheet);
+    transition: transform var(--dur-sheet) var(--ease-out), height var(--dur-sheet) var(--ease-out);
+  }
+  #sidebar.spot.open {
+    height: 94vh;
+    height: 94dvh;
+  }
+}
+@media (min-width: 681px) {
+  .sv-handle,
+  .sv-expand {
+    display: none !important;
+  }
+  .sv-hero {
+    height: 220px;
+  }
+  .sv-hero-empty {
+    height: 110px;
+  }
+  .sv-pad {
+    padding-top: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sidebar,
+  #sidebar *,
+  .sheet-overlay {
+    transition: none !important;
+    animation: none !important;
+  }
+  .sv-gallery {
+    scroll-behavior: auto;
+  }
+}
+
+/* ── Spot sheet: theme colours for the older pieces it contains ──
+   These classes are shared with the rest of the app and carry light-only
+   colours, so inside the spot view they take the theme tokens instead. */
+.sv .chip.verified,
+.sv .chip.open {
+  background: var(--tint-green);
+  color: var(--tone-green);
+}
+.sv .chip.closed {
+  background: var(--tint-red);
+  color: var(--tone-red);
+}
+.sv .chip.unverified {
+  background: var(--tint-orange);
+  color: var(--tone-orange);
+  border: 1px solid color-mix(in srgb, var(--orange) 45%, transparent);
+}
+.sv .het-bia-box.on {
+  background: var(--tint-red);
+  border-color: color-mix(in srgb, var(--red) 55%, transparent);
+  color: var(--tone-red);
+}
+.sv .hint-verify {
+  background: var(--tint-orange);
+  border-color: color-mix(in srgb, var(--orange) 45%, transparent);
+  color: var(--tone-orange);
+}
+.sv .hint-upgrade {
+  background: var(--tint-green);
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+  color: var(--tone-green);
+}
+.sv .btn-verify {
+  background: var(--tint-green);
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+  color: var(--tone-green);
+}
+.sv .btn-line {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.sv .btn-bk.on {
+  border-color: var(--gold-dark);
+  color: var(--tone-gold);
+}
+/* The selected sort was gold on --ink, which turns light in dark mode. */
+.sv .sort-btn.on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--nav-bg);
+}
+.sv .rate-row {
+  background: var(--paper);
+  border-color: var(--line);
+}
+.sv textarea,
+.sv .reply-textarea {
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.sv textarea::placeholder {
+  color: var(--muted);
+}
+
+/* Review form boxes (reviewFormHTML) */
+.rv-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--paper);
+}
+.rv-box p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.rv-box p span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.rv-thoughts {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.rv-thoughts-lbl {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.rv-thoughts-lbl span {
+  color: var(--tone-orange);
+}
+.rv-text {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.rv-error {
+  display: none;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--tint-red);
+  color: var(--tone-red);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rv-note {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
 }

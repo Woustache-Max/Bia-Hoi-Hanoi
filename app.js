@@ -324,7 +324,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.20.2';
+const APP_VERSION = '0.21.3';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -587,7 +587,10 @@ async function checkIn(spotId) {
       s.lastCheckinAt = new Date().toISOString();
       checkBadges();
       showToast('✅ Checked in — thanks for keeping the record fresh!');
-      showDetail(spotId);
+      // Checking in from the peek leaves it a peek.
+      if (document.getElementById('sidebar').classList.contains('peek'))
+        peekDetail(spotId, true);
+      else showDetail(spotId);
       window.offerInstall();
       introduceQuests();
     },
@@ -1092,94 +1095,348 @@ function clearMarkerHighlight() {
   }
   window._highlightedMarker = null;
 }
-/* ── SPOTS: "peek" panel (mobile sheet preview) ── */
-function peekDetail(id) {
+/* ── SPOTS: spot sheet (peek on mobile, full on mobile and desktop) ──
+   One element, #sidebar, holds both states. Peek and full share the same markup,
+   so expanding is a class change and the sheet and gallery animate as one. */
+function svScroller() {
+  return document.querySelector('#sidebarBody .sv-scroll');
+}
+function svMobile() {
+  return innerWidth <= 680;
+}
+// Dims the map behind the mobile sheet: lighter for peek, darker for full.
+function setSheetDim(mode) {
+  const ov = document.getElementById('sheetOverlay');
+  if (!ov) return;
+  ov.classList.toggle('on', !!mode);
+  ov.classList.toggle('sv-peek', mode === 'peek');
+  ov.classList.toggle('sv-full', mode === 'full');
+}
+// Coming up from closed, the sheet only slides; it doesn't also change height.
+function svSlideOnly(sb) {
+  clearTimeout(window._svMotionT);
+  sb.style.height = '';
+  sb.style.transition = 'transform var(--dur-sheet) var(--ease-out)';
+  window._svMotionT = setTimeout(() => {
+    sb.style.transition = '';
+  }, 460);
+}
+function svShown(sb) {
+  return sb.classList.contains('peek') || sb.classList.contains('open');
+}
+function peekDetail(id, refresh) {
   const s = byId(id);
   if (!s) return;
+  if (!svMobile()) return showDetail(id);
+  clearEditPin();
   window._peekSpotId = id;
-  const avg = spotAvg(s);
-  const pill = avg
-    ? `<span style="background:var(--gold);color:#000;font-size:13px;font-weight:800;padding:2px 10px;border-radius:20px">${avg.toFixed(1)} 🍺</span>`
-    : '<span style="color:var(--muted);font-size:12px">No ratings yet</span>';
-  const _pCover =
-    s.cover_photo_url || (s.photos && s.photos.length ? s.photos[0].url : '');
-  const _pCoverIdx = s.photos
-    ? Math.max(
-        0,
-        s.photos.findIndex((p) => p.url === _pCover),
-      )
-    : 0;
-  const _pCoverCol = _pCover
-    ? `<div style="flex-shrink:0;width:84px;height:84px;border-radius:12px;overflow:hidden"><img src="${_pCover}" onclick="event.stopPropagation();viewPhoto('${s.id}',${_pCoverIdx})" style="width:100%;height:100%;object-fit:cover;display:block;cursor:pointer" title="View photo"></div>`
-    : '';
-  const _vibeChips = (s.vibes || [])
-    .slice(0, 2)
-    .map(
-      (v) =>
-        `<span style="font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px;background:var(--card);border:1px solid var(--line);color:var(--muted)">${esc(v)}</span>`,
-    )
-    .join('');
-  const _closed = s.status && s.status !== 'active';
-  const _openChip = _closed
-    ? `<span class="chip closed">${s.status === 'perm_closed' ? 'Closed' : 'Temp closed'}</span>`
-    : hetBiaActive(s)
-      ? '<span class="chip closed">' + hetBiaLabel(s) + '</span>'
-      : isOpen(s)
-        ? '<span class="chip open">Open now</span>'
-        : '';
-  const _metaBits = [
-    reviewCount(s)
-      ? reviewCount(s) + ' review' + (reviewCount(s) === 1 ? '' : 's')
-      : '',
-    s.pricePerGlass ? esc(s.pricePerGlass) : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const _meta = _metaBits
-    ? `<span style="font-size:12px;color:var(--muted)">${_metaBits}</span>`
-    : '';
-  const _riskChip =
-    s.atRisk && !_closed
-      ? '<span class="chip" style="background:#fde8c4;color:#8a5a00;border:1px solid #e0b062">⚠ At risk</span>'
-      : '';
-  const _chipRow =
-    s.verified || _openChip || _riskChip || _vibeChips
-      ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">${s.verified ? '<span class="chip verified">✓ Verified</span>' : ''}${_openChip}${_riskChip}${_vibeChips}</div>`
-      : '';
-  const _addr = s.address
-    ? `<div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:7px">📍 ${esc(s.address)}</div>`
-    : '';
-  document.getElementById('sidebarBody').innerHTML =
-    `<div style="padding-bottom:0">
-    <div onclick="expandFromPeek()" style="cursor:pointer">
-      <div style="display:flex;justify-content:center;padding:8px 0 3px"><span style="width:38px;height:4px;border-radius:3px;background:var(--line)"></span></div>
-      <div style="display:flex;gap:10px;padding:2px 14px 11px">
-        <div style="flex:1;min-width:0">
-          <h2 style="margin:0;font-size:17px;line-height:1.22;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(s.name)}</h2>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">${pill}${_meta}</div>
-          ${_chipRow}
-          ${_addr}
-        </div>
-        ${_pCoverCol}
-      </div>
-    </div>
-    <div onclick="expandFromPeek()" style="cursor:pointer;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 0;color:var(--muted);font-size:12px;font-weight:600">Swipe up for details <span style="font-size:13px">↑</span></div>
-  </div>`;
   const sb = document.getElementById('sidebar');
+  const wasShown = svShown(sb);
+  if (!wasShown) svSlideOnly(sb);
+  const body = document.getElementById('sidebarBody');
+  // Collapsing from full keeps the same element, so the sheet shrinks rather than redraws.
+  if (refresh || !wasShown || !body.querySelector(`.sv[data-spot="${id}"]`))
+    body.innerHTML = spotViewHTML(s);
   sb.classList.remove('open');
-  sb.classList.add('peek');
+  sb.classList.add('peek', 'spot');
   sb.scrollTop = 0;
+  const sc = svScroller();
+  if (sc) sc.scrollTop = 0;
   navPush('peek:' + id);
-  document.getElementById('sheetOverlay').classList.remove('on');
+  setSheetDim('peek');
   const isl = document.getElementById('floatingIsland');
   if (isl) isl.style.display = 'none';
   highlightMarker(id);
+  // Keep the pin above the sheet.
+  setTimeout(() => {
+    if (!sb.classList.contains('peek')) return;
+    const pt = map.latLngToContainerPoint([s.lat, s.lng]);
+    if (pt.y > window.innerHeight * 0.5)
+      map.panBy([0, pt.y - window.innerHeight * 0.3], {
+        animate: true,
+        duration: 0.3,
+      });
+  }, 350);
 }
 function expandFromPeek() {
   const id = window._peekSpotId;
   if (!id) return;
-  window._peekSpotId = null;
   showDetail(id);
+}
+// Full back to peek. Uses the history entry peek left behind when there is one.
+function collapseToPeek(id) {
+  const n = _navStack.length;
+  if (
+    n >= 2 &&
+    _navStack[n - 1] === 'detail:' + id &&
+    _navStack[n - 2] === 'peek:' + id
+  ) {
+    history.back(); // popstate shows the peek
+    return;
+  }
+  peekDetail(id);
+}
+// Closes the sheet and drops the spot's history entries, so Back doesn't reopen it.
+function closeSpotSheet() {
+  let n = 0;
+  while (
+    n < _navStack.length &&
+    /^(peek|detail):/.test(_navStack[_navStack.length - 1 - n])
+  )
+    n++;
+  closeSidebar();
+  if (!n) return;
+  _navStack.length -= n;
+  _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+  window._navSkipPop = true;
+  setTimeout(() => {
+    window._navSkipPop = false;
+  }, 1000);
+  history.go(-n);
+}
+function svIsPeek() {
+  return document.getElementById('sidebar').classList.contains('peek');
+}
+// ✕: full collapses to peek, peek closes. Desktop goes back, as before.
+function svX(id) {
+  if (!svMobile()) return bhBack();
+  if (svIsPeek()) closeSpotSheet();
+  else collapseToPeek(id);
+}
+function svToggle(id) {
+  if (!svMobile()) return;
+  if (svIsPeek()) expandFromPeek();
+  else collapseToPeek(id);
+}
+function svHeadTap() {
+  if (svMobile() && svIsPeek()) expandFromPeek();
+}
+function sheetOverlayTap() {
+  if (document.getElementById('sidebar').classList.contains('spot'))
+    closeSpotSheet();
+  else closeSidebar();
+}
+// The gallery: dots and counter follow the swipe.
+function svGalScroll(g) {
+  const hero = g.closest('.sv-hero');
+  if (!hero) return;
+  const n = g.children.length;
+  const i = Math.min(
+    n - 1,
+    Math.max(0, Math.round(g.scrollLeft / Math.max(1, g.clientWidth))),
+  );
+  hero.querySelectorAll('.sv-dot').forEach((d, x) => {
+    d.classList.toggle('on', x === i);
+    d.setAttribute('aria-current', x === i ? 'true' : 'false');
+  });
+  const c = hero.querySelector('.sv-count');
+  if (c) c.textContent = '📷 ' + (i + 1) + ' / ' + n;
+}
+function svGalGo(btn, i) {
+  const g = btn.closest('.sv-hero').querySelector('.sv-gallery');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  g.scrollTo({ left: i * g.clientWidth, behavior: still ? 'auto' : 'smooth' });
+}
+function svGalleryHTML(s) {
+  const photos = s.photos || [];
+  if (!photos.length)
+    return '<div class="sv-hero sv-hero-empty"><div class="sv-hero-ph"><span class="sv-hero-ph-icon" aria-hidden="true">🍺</span><span>No photos yet</span></div></div>';
+  // Cover first; each slide keeps its index in s.photos for the photo viewer.
+  const order = photos.map((p, i) => i);
+  const ci = s.cover_photo_url
+    ? photos.findIndex((p) => p.url === s.cover_photo_url)
+    : -1;
+  if (ci > 0) order.unshift(order.splice(ci, 1)[0]);
+  const n = order.length;
+  const slides = order
+    .map(
+      (pi, k) =>
+        `<button type="button" class="sv-slide" onclick="viewPhoto('${s.id}',${pi})" aria-label="Open photo ${k + 1} of ${n}"><img src="${esc(photos[pi].url)}" alt=""${k ? ' loading="lazy"' : ''} decoding="async"></button>`,
+    )
+    .join('');
+  const dots =
+    n > 1 && n <= 10
+      ? `<div class="sv-dots">${order.map((pi, k) => `<button type="button" class="sv-dot${k ? '' : ' on'}" aria-label="Show photo ${k + 1}" aria-current="${k ? 'false' : 'true'}" onclick="svGalGo(this,${k})"></button>`).join('')}</div>`
+      : '';
+  return `<div class="sv-hero">
+    <div class="sv-gallery" onscroll="svGalScroll(this)">${slides}</div>
+    ${dots}
+    <div class="sv-count" aria-hidden="true">📷 1 / ${n}</div>
+  </div>`;
+}
+// After a photo is added or removed, without rebuilding the rest of the view.
+function svRefreshHero(s) {
+  const hero = document.querySelector(
+    `#sidebarBody .sv[data-spot="${s.id}"] .sv-hero`,
+  );
+  if (hero) hero.outerHTML = svGalleryHTML(s);
+}
+function svChipsHTML(s) {
+  const stateChip =
+    s.status === 'perm_closed'
+      ? '<span class="chip closed">Permanently closed</span>'
+      : s.status === 'temp_closed'
+        ? '<span class="chip closed">Temporarily closed</span>'
+        : s.status && s.status !== 'active'
+          ? '<span class="chip closed">Closed</span>'
+          : hetBiaActive(s)
+            ? '<span class="chip closed">' + hetBiaLabel(s) + '</span>'
+            : isOpen(s)
+              ? '<span class="chip open">Open now</span>'
+              : '';
+  const verified = s.verified
+    ? '<span class="chip verified">✓ Verified</span>'
+    : '<span class="chip unverified sv-full-only">⚠ Unverified</span>';
+  const risk =
+    s.atRisk && s.status !== 'perm_closed'
+      ? '<span class="chip chip-risk">⚠ At risk</span>'
+      : '';
+  const vibes = (s.vibes || [])
+    .slice(0, 2)
+    .map((v) => `<span class="chip chip-soft sv-peek-only">${esc(v)}</span>`)
+    .join('');
+  return verified + stateChip + risk + vibes;
+}
+// All five categories, always. An empty one says so rather than disappearing.
+function svRatingsHTML(s) {
+  const counted = countedReviews(s);
+  return RCATS.map((c) => {
+    const vals = counted.map((r) => r.ratings[c[0]]).filter((v) => v > 0);
+    const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+    const pct = Math.round((avg / 5) * 100);
+    return `<div class="sv-score"><span class="sv-score-lbl">${esc(c[1])}</span><span class="sv-track" aria-hidden="true"><span class="sv-fill" style="width:${pct}%"></span></span>${vals.length ? `<span class="sv-num">${avg.toFixed(1)}</span>` : '<span class="sv-num na">No rating yet</span>'}</div>`;
+  }).join('');
+}
+function spotViewHTML(s) {
+  const id = s.id;
+  const canVerify = canVerifySpots() && !s.verified;
+  const avg = spotAvg(s);
+  const n = reviewCount(s);
+  const pill = avg
+    ? `<span class="sv-pill">${avg.toFixed(1)} 🍺</span>`
+    : '<span class="sv-meta">No ratings yet</span>';
+  const meta = [
+    n ? n + ' review' + (n === 1 ? '' : 's') : '',
+    s.pricePerGlass ? esc(s.pricePerGlass) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const cover =
+    s.cover_photo_url || (s.photos && s.photos.length ? s.photos[0].url : '');
+  const coverIdx = s.photos
+    ? Math.max(
+        0,
+        s.photos.findIndex((p) => p.url === cover),
+      )
+    : 0;
+  const thumb = cover
+    ? `<button type="button" class="sv-thumb" onclick="event.stopPropagation();viewPhoto('${id}',${coverIdx})" aria-label="Open photo of ${esc(s.name)}"><img src="${esc(cover)}" alt=""></button>`
+    : '<span class="sv-thumb sv-thumb-ph" aria-hidden="true">🍺</span>';
+  const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
+  const dm = window._me
+    ? dist(window._me[0], window._me[1], s.lat, s.lng)
+    : null;
+  const distStr =
+    dm != null
+      ? dm < 1
+        ? (dm * 1000).toFixed(0) + 'm away'
+        : dm.toFixed(1) + 'km away'
+      : '';
+  const facts = [
+    [
+      'Hours',
+      s.openH != null && s.closeH != null
+        ? fmtHr(s.openH) + ' – ' + fmtHr(s.closeH)
+        : 'Unknown',
+    ],
+    ['Price / glass', s.pricePerGlass || 'Unknown'],
+    ['Seating', s.seating || 'Not listed'],
+    ['Payment', s.payment || 'Not listed'],
+    s.district ? ['Area', s.district] : null,
+    distStr ? ['Distance', distStr] : null,
+  ].filter(Boolean);
+  const addedBy =
+    s.createdBy && s.createdBy !== 'anon' && s.createdBy !== 'seed'
+      ? userById(s.createdBy)
+      : null;
+  const fa = s.lastCheckinAt ? checkinAgo(s.lastCheckinAt) : '';
+  const bookmarked = cur && (cur.bookmarks || []).includes(id);
+  const photoBtn = (() => {
+    if (!cur) return '';
+    if (cur.role !== 'active' && cur.role !== 'admin') {
+      const left = NEWCOMER_PHOTO_LIMIT - myPhotoCount(cur.id);
+      if (left <= 0) return '';
+      return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo — ${left} left as a newcomer">📷 Add photo</button>`;
+    }
+    return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo of this spot">📷 Add photo</button>`;
+  })();
+  const sortBtns =
+    s.reviews.length > 1
+      ? `<div style="display:flex;gap:4px" id="sortBtns">
+          <button class="sort-btn on" data-sort="newest" onclick="sortReviews('${id}','newest',this)">Newest</button>
+          <button class="sort-btn" data-sort="top" onclick="sortReviews('${id}','top',this)">Top rated</button>
+          <button class="sort-btn" data-sort="helpful" onclick="sortReviews('${id}','helpful',this)">Helpful</button>
+        </div>`
+      : '';
+  return `<div class="panel detail sv" data-spot="${id}">
+    <button type="button" class="sv-handle" onclick="svToggle('${id}')" aria-label="Expand or collapse"><span></span></button>
+    <button type="button" class="sv-x" onclick="svX('${id}')" aria-label="Close">✕</button>
+    ${svGalleryHTML(s)}
+    <div class="sv-scroll"><div class="sv-pad">
+      <div class="sv-head" onclick="svHeadTap()">
+        ${thumb}
+        <div class="sv-title">
+          <h2 class="sv-name">${esc(s.name)}</h2>
+          <div class="sv-rating">${pill}${meta ? `<span class="sv-meta">${meta}</span>` : ''}</div>
+          <div class="sv-chips">${svChipsHTML(s)}</div>
+          ${s.address ? `<div class="sv-addr">📍 <span>${esc(s.address)}</span></div>` : ''}
+        </div>
+      </div>
+      <div class="sv-actions">
+        <button type="button" class="sv-btn primary" onclick="checkIn('${id}')">📍 Check in</button>
+        <a class="sv-btn" href="${gmaps}" target="_blank" rel="noopener">🧭 Directions</a>
+        <button type="button" class="sv-btn sv-btn-icon" onclick="shareSpot('${id}')" aria-label="Share" title="Share">📤</button>
+      </div>
+      <div class="sv-full-only">
+        <div class="sv-more">
+          ${canVerify ? `<button class="btn-verify" onclick="verifySpot('${id}')">✓ Verify spot</button>` : ''}
+          ${cur ? `<button id="bk-btn-${id}" class="btn-line btn-sm btn-bk${bookmarked ? ' on' : ''}" onclick="toggleBookmark('${id}')">${bookmarked ? '🔖 Saved' : '🔖 Save'}</button>` : ''}
+          <button class="btn-line btn-sm" onclick="spotMoreMenu('${id}')">⋯ More</button>
+        </div>
+        ${s.desc ? `<div class="desc">${esc(s.desc)}</div>` : ''}
+        ${hetBiaBoxHTML(s)}
+        ${!s.verified ? `<div class="hint-verify">Added anonymously — not yet verified.${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
+        <section class="sv-sec"><h3 class="sv-stitle">Ratings</h3>${svRatingsHTML(s)}</section>
+        <section class="sv-sec"><h3 class="sv-stitle">Good to know</h3>
+          <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}</div></div>`).join('')}</div>
+          <div class="sv-added">Added by ${addedBy ? `<a onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a>` : 'Anonymous'}</div>
+        </section>
+        ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${esc(v)}</span>`).join('')}</div></section>` : ''}
+        <section class="sv-sec"><h3 class="sv-stitle">Last checked in</h3>
+          <div class="sv-checkin">🕓 ${fa ? 'Last checked in ' + fa : 'No check-ins yet'}</div>
+        </section>
+        <section class="sv-sec">
+          <div class="sv-sec-row"><h3 class="sv-stitle">Photos</h3>${photoBtn}</div>
+          <div class="photos" id="spotPhotos">${photoStripHTML(s)}</div>
+        </section>
+        <section class="sv-sec">
+          <div class="sv-sec-row"><h3 class="sv-stitle">Reviews${n ? ' · ' + n : ''}</h3>${sortBtns}</div>
+          <div id="reviewList">${
+            s.reviews.length
+              ? sortedReviews(s, 'newest')
+                  .map((r) => reviewHTML(s, r))
+                  .join('')
+              : '<div style="color:var(--muted);font-size:13px">No reviews yet — be the first.</div>'
+          }</div>
+        </section>
+        <section class="sv-sec">
+          <h3 class="sv-stitle" id="reviewFormHead">${myLatestReview(s) ? 'Your review' : 'Add your review'}</h3>
+          ${reviewFormHTML(id)}
+        </section>
+      </div>
+    </div></div>
+    <button type="button" class="sv-expand" onclick="expandFromPeek()">View full details <span aria-hidden="true">↑</span></button>
+  </div>`;
 }
 /* ── SPOTS: pin-drop confirmation (part of Add Spot flow) ── */
 function showPinConfirmBar(lat, lng) {
@@ -1223,6 +1480,13 @@ function movePinAgain() {
 /* ── Sidebar swipe gestures (mobile) ── */
 function setupSwipe() {
   const sb = document.getElementById('sidebar');
+  // "spot" styles the sidebar for the spot sheet. Any other view drawn into it
+  // (list, profile, add form…) takes it off again.
+  const sbBody = document.getElementById('sidebarBody');
+  if (sbBody && window.MutationObserver)
+    new MutationObserver(() => {
+      sb.classList.toggle('spot', !!sbBody.querySelector(':scope > .sv'));
+    }).observe(sbBody, { childList: true });
   let _sy = 0,
     _sx = 0,
     _st = 0;
@@ -1231,7 +1495,9 @@ function setupSwipe() {
     (e) => {
       _sy = e.touches[0].clientY;
       _sx = e.touches[0].clientX;
-      _st = sb.scrollTop;
+      // The spot sheet scrolls inside .sv-scroll; other views scroll the sidebar.
+      const sc = svScroller();
+      _st = sc && sc.contains(e.target) ? sc.scrollTop : sb.scrollTop;
     },
     { passive: true },
   );
@@ -1246,15 +1512,14 @@ function setupSwipe() {
       }
       if (dy > 70 && dx < 50) {
         if (sb.classList.contains('peek')) {
-          closeSidebar();
+          closeSpotSheet();
           return;
         }
         // Only dismiss a full sheet if content was already at the top —
         // otherwise a downward swipe is just the user scrolling up to read.
         if (sb.classList.contains('open') && _st <= 0) {
-          const detId =
-            window._highlightedMarker && window._highlightedMarker.id;
-          if (detId) peekDetail(detId);
+          const sv = document.querySelector('#sidebarBody .sv');
+          if (sv) collapseToPeek(sv.dataset.spot);
           else closeSidebar();
         }
       }
@@ -1894,190 +2159,67 @@ function photoStripHTML(s) {
 }
 async function showDetail(id) {
   clearEditPin();
+  const _sd_sb = document.getElementById('sidebar');
+  const body = document.getElementById('sidebarBody');
+  // Expanding the peek of this same spot: keep its element so the sheet grows smoothly.
+  const _sd_fromPeek =
+    _sd_sb.classList.contains('peek') &&
+    !!body.querySelector(`.sv[data-spot="${id}"]`);
   navPush('detail:' + id);
   const _sd_resume = draftGet('bhResume');
   if (_sd_resume && _sd_resume.kind === 'review' && _sd_resume.id !== id)
     clearResume();
-  const _sd_sb = document.getElementById('sidebar');
-  _sd_sb.classList.remove('peek');
   const s = byId(id);
   if (!s) return;
+  window._peekSpotId = null;
+  _sd_sb.classList.remove('peek');
+  _sd_sb.classList.add('spot');
   if (cur && !localStorage.getItem('bhViewedSpot')) {
     localStorage.setItem('bhViewedSpot', '1');
     checkBadges();
   }
   if (innerWidth <= 680) {
+    if (!svShown(_sd_sb)) svSlideOnly(_sd_sb);
     _sd_sb.classList.add('open');
+    setSheetDim('full');
     const _sd_isl = document.getElementById('floatingIsland');
     if (_sd_isl) _sd_isl.style.display = 'none';
-    map.setView([s.lat, s.lng], 16);
-    setTimeout(() => {
-      const _pt = map.latLngToContainerPoint([s.lat, s.lng]);
-      const _ty = window.innerHeight * 0.14;
-      if (_pt.y > _ty + 20)
-        map.panBy([0, _pt.y - _ty], { animate: true, duration: 0.3 });
-    }, 350);
+    if (!_sd_fromPeek) {
+      map.setView([s.lat, s.lng], 16);
+      setTimeout(() => {
+        const _pt = map.latLngToContainerPoint([s.lat, s.lng]);
+        const _ty = window.innerHeight * 0.14;
+        if (_pt.y > _ty + 20)
+          map.panBy([0, _pt.y - _ty], { animate: true, duration: 0.3 });
+      }, 350);
+    }
   } else {
     openSidebar();
     map.setView([s.lat, s.lng], 16);
   }
   highlightMarker(id);
-  const admin = cur && cur.role === 'admin';
-  const canEdit = cur && (s.createdBy === cur.id || admin);
-  const canVerify = canVerifySpots() && !s.verified;
-  const _dm = window._me
-    ? dist(window._me[0], window._me[1], s.lat, s.lng)
-    : null;
-  const distStr =
-    _dm != null
-      ? _dm < 1
-        ? (_dm * 1000).toFixed(0) + 'm away'
-        : _dm.toFixed(1) + 'km away'
-      : null;
-  const primaryFacts = [
-    s.pricePerGlass ? ['Price / glass', s.pricePerGlass] : null,
-    s.status === 'active' || s.openH != null
-      ? [
-          'Hours',
-          s.openH != null && s.closeH != null
-            ? fmtHr(s.openH) + ' – ' + fmtHr(s.closeH)
-            : 'Unknown',
-        ]
-      : null,
-    distStr ? ['Distance', distStr] : null,
-  ].filter(Boolean);
-  const secondaryFacts = [
-    ['Area', s.district],
-    ['Address', s.address],
-    ['Seating', s.seating],
-    ['Payment', s.payment],
-    ['Vibe', (s.vibes || []).join(', ')],
-  ].filter((f) => f && f[1]);
-  const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
-  const addedBy =
-    s.createdBy && s.createdBy !== 'anon' && s.createdBy !== 'seed'
-      ? userById(s.createdBy)
-      : null;
-  const body = document.getElementById('sidebarBody');
-  // Votes and new reviews re-render this view, so only reset scroll on a fresh open.
-  const _sd_reopen = !!body.querySelector(`.detail[data-spot="${id}"]`);
-  body.innerHTML = `<div class="panel detail" data-spot="${id}">
-    <span class="back" onclick="bhBack()">← All spots</span>
-    <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:6px">
-      <div style="flex:1;min-width:0">
-        <h2 style="margin-top:0">${esc(s.name)}</h2>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-          ${s.verified ? '<span class="chip verified">✓ Verified</span>' : '<span class="chip unverified">⚠ Unverified</span>'}
-          ${isOpen(s) ? '<span class="chip open">Open now</span>' : ''}
-          ${s.status === 'perm_closed' ? '<span class="chip closed">Permanently closed</span>' : s.status === 'temp_closed' ? '<span class="chip closed">Temporarily closed</span>' : ''}
-          ${s.atRisk && s.status !== 'perm_closed' ? '<span class="chip" style="background:#fde8c4;color:#8a5a00;border:1px solid #e0b062">⚠ At risk</span>' : ''}
-        </div>
-      </div>
-      ${s.cover_photo_url ? `<img src="${esc(s.cover_photo_url)}" onclick="event.stopPropagation();viewPhoto('${s.id}',Math.max(0,(s.photos||[]).findIndex(p=>p.url===s.cover_photo_url)))" style="width:120px;height:120px;object-fit:cover;border-radius:10px;flex-shrink:0;cursor:pointer" title="View photo">` : ''}
-    </div>
-    ${(() => {
-      const avg = spotAvg(s);
-      const pill = avg
-        ? `<span style="background:var(--gold);color:#000;font-size:14px;font-weight:800;padding:2px 11px;border-radius:20px">${avg.toFixed(1)} 🍺</span><small style="color:var(--muted);margin-left:6px">${reviewCount(s)} review${reviewCount(s) === 1 ? '' : 's'}</small>`
-        : '<span style="color:var(--muted);font-size:13px">No ratings yet</span>';
-      return '<div style="margin:2px 0 8px">' + pill + '</div>';
-    })()}
-    ${primaryFacts.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px">${primaryFacts.map((f) => `<span style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13px"><b style="color:var(--muted);font-weight:600">${f[0]}</b> ${esc(f[1])}</span>`).join('')}</div>` : ''}
-    ${(() => {
-      const fa = s.lastCheckinAt ? checkinAgo(s.lastCheckinAt) : '';
-      const label = fa
-        ? 'Last checked in ' + fa
-        : 'No check-ins yet';
-      return (
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:0 0 10px;flex-wrap:wrap"><span style="font-size:12px;color:var(--muted)">🕓 ' +
-        label +
-        '</span>' +
-        (cur
-          ? '<button class="btn-line btn-sm" style="font-size:12px" onclick="checkIn(\'' +
-            s.id +
-            '\')">✓ Check in</button>'
-          : '') +
-        '</div>'
-      );
-    })()}
-    ${hetBiaBoxHTML(s)}
-    ${!s.verified ? `<div class="hint-verify">Added anonymously — not yet verified.${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
-    <div class="actions">
-      <a href="${gmaps}" target="_blank"><button class="btn-gold btn-sm">🧭 Directions</button></a>
-      ${canVerify ? `<button class="btn-verify" onclick="verifySpot('${s.id}')">✓ Verify spot</button>` : ''}
-      ${cur ? `<button id="bk-btn-${s.id}" class="btn-line btn-sm btn-bk${(cur.bookmarks || []).includes(s.id) ? ' on' : ''}" onclick="toggleBookmark('${s.id}')">${(cur.bookmarks || []).includes(s.id) ? '🔖 Saved' : '🔖 Save'}</button>` : ''}
-      <button class="btn-line btn-sm" onclick="shareSpot('${s.id}')">🔗 Share</button>
-      <button class="btn-line btn-sm" onclick="spotMoreMenu('${s.id}')">⋯ More</button>
-    </div>
-    ${s.desc ? `<div class="desc">${esc(s.desc)}</div>` : ''}
-    <div class="sec" style="margin-top:10px">Details</div>
-      ${(() => {
-        const cats = s.reviews.length
-          ? RCATS.map((c) => {
-              const vals = countedReviews(s)
-                .map((r) => r.ratings[c[0]])
-                .filter((v) => v > 0);
-              if (!vals.length)
-                return c[0] === 'food'
-                  ? '<span style="color:var(--muted)">No food rating yet</span>'
-                  : null;
-              const ca = (
-                vals.reduce((a, b) => a + b, 0) / vals.length
-              ).toFixed(1);
-              return (
-                '<span><b style="font-size:13px">' +
-                ca +
-                '🍺</b> <span style="color:var(--muted)">' +
-                c[1] +
-                '</span></span>'
-              );
-            })
-              .filter(Boolean)
-              .join('')
-          : '';
-        return cats
-          ? '<div class="rgrid" style="margin:8px 0">' + cats + '</div>'
-          : '';
-      })()}
-      <div class="factbox">
-        ${secondaryFacts.map((f) => `<div class="factrow"><b>${f[0]}</b><span>${esc(f[1])}</span></div>`).join('')}
-        ${addedBy ? `<div class="factrow"><b>Added by</b><span><a style="color:var(--blue);cursor:pointer" onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a></span></div>` : '<div class="factrow"><b>Added by</b><span style="color:var(--muted)">Anonymous</span></div>'}
-      </div>
-    <div class="sec" style="display:flex;justify-content:space-between;align-items:center">
-      <span>Photos</span>
-      ${(() => {
-        if (!cur) return '';
-        if (cur.role === 'active' || cur.role === 'admin')
-          return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${s.id}')" title="Add a photo of this spot">📷 Add photo</button>`;
-        const left = NEWCOMER_PHOTO_LIMIT - myPhotoCount(cur.id);
-        if (left <= 0) return '';
-        return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${s.id}')" title="Add a photo — ${left} left as a newcomer">📷 Add photo</button>`;
-      })()}
-    </div>
-    <div class="photos" id="spotPhotos">${photoStripHTML(s)}</div>
-    <div class="sec" style="display:flex;justify-content:space-between;align-items:center">
-      <span>Reviews</span>
-      ${
-        s.reviews.length > 1
-          ? `<div style="display:flex;gap:4px" id="sortBtns">
-        <button class="sort-btn on" data-sort="newest" onclick="sortReviews('${s.id}','newest',this)">Newest</button>
-        <button class="sort-btn" data-sort="top" onclick="sortReviews('${s.id}','top',this)">Top rated</button>
-        <button class="sort-btn" data-sort="helpful" onclick="sortReviews('${s.id}','helpful',this)">Helpful</button>
-      </div>`
-          : ''
-      }
-    </div>
-    <div id="reviewList">${
-      s.reviews.length
-        ? sortedReviews(s, 'newest')
-            .map((r) => reviewHTML(s, r))
-            .join('')
-        : '<div style="color:var(--muted);font-size:13px">No reviews yet — be the first.</div>'
-    }</div>
-    <div class="sec" id="reviewFormHead">${myLatestReview(s) ? 'Your review' : 'Add your review'}</div>
-    ${reviewFormHTML(s.id)}
-  </div>`;
-  if (!_sd_reopen) document.getElementById('sidebar').scrollTop = 0;
+  // Votes and new reviews re-render this view, so keep the scroll and photo
+  // position then; a fresh open starts at the top.
+  const _sd_old = body.querySelector(`.sv[data-spot="${id}"]`);
+  const _sd_reopen = !!_sd_old && !_sd_fromPeek;
+  if (!_sd_fromPeek) {
+    const _oldSc = _sd_old && _sd_old.querySelector('.sv-scroll');
+    const _oldGal = _sd_old && _sd_old.querySelector('.sv-gallery');
+    const keepTop = _oldSc ? _oldSc.scrollTop : 0;
+    const keepLeft = _oldGal ? _oldGal.scrollLeft : 0;
+    body.innerHTML = spotViewHTML(s);
+    const sc = svScroller();
+    if (sc) sc.scrollTop = _sd_reopen ? keepTop : 0;
+    const gal = body.querySelector('.sv-gallery');
+    if (gal && _sd_reopen && keepLeft) {
+      gal.scrollLeft = keepLeft;
+      svGalScroll(gal);
+    }
+  } else {
+    const sc = svScroller();
+    if (sc) sc.scrollTop = 0;
+  }
+  _sd_sb.scrollTop = 0;
   restoreReviewDraft(id);
   // Async: fetch replies, then re-render review list
   if (s.reviews.length) {
@@ -2223,8 +2365,8 @@ async function deleteReply(replyId, rid, sid) {
 function reviewFormHTML(id) {
   if (!cur) {
     return `<div>
-      <div style="background:#fbf6ea;border:1px solid var(--line);border-radius:10px;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <p style="margin:0;font-size:13px;color:var(--ink);font-weight:600;line-height:1.4">Been here? Sign in to rate it<br><span style="font-weight:400;color:var(--muted)">It's free and takes seconds.</span></p>
+      <div class="rv-box">
+        <p>Been here? Sign in to rate it<br><span>It's free and takes seconds.</span></p>
         <div style="display:flex;gap:7px;flex-shrink:0">
           <button class="btn-gold btn-sm" onclick="authModal(true)">Join free</button>
           <button class="btn-line btn-sm" onclick="authModal(false)">Sign in</button>
@@ -2234,14 +2376,14 @@ function reviewFormHTML(id) {
   }
   const mine = myLatestReview(byId(id));
   if (mine) {
-    return `<div style="background:#fbf6ea;border:1px solid var(--line);border-radius:10px;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-      <p style="margin:0;font-size:13px;color:var(--ink);font-weight:600;line-height:1.4">You've reviewed this spot<br><span style="font-weight:400;color:var(--muted)">Been back? Update your review.</span></p>
+    return `<div class="rv-box">
+      <p>You've reviewed this spot<br><span>Been back? Update your review.</span></p>
       <button class="btn-gold btn-sm" onclick="editReview('${id}','${mine.id}')">Edit your review</button>
     </div>`;
   }
   const isNewcomer = cur.role === 'newcomer';
   const textNote = isNewcomer
-    ? `<span style="color:var(--orange)"> — ${NEWCOMER_CHAR_LIMIT} char limit until you reach Active status</span>`
+    ? `<span> — ${NEWCOMER_CHAR_LIMIT} char limit until you reach Active status</span>`
     : '';
   const charCounter = isNewcomer
     ? `<div class="char-count" id="charCount">0 / ${NEWCOMER_CHAR_LIMIT}</div>`
@@ -2254,13 +2396,13 @@ function reviewFormHTML(id) {
     <div class="rate-row"><span class="lbl">${c[1]}</span>
       <span class="gpick" id="gp_${c[0]}">${[1, 2, 3, 4, 5].map((i) => `<span onclick="pick('${c[0]}',${i})">🍺</span>`).join('')}<span class="clr" onclick="pick('${c[0]}',0)">clear</span></span></div>`,
     ).join('')}
-    <div style="background:#fbf6ea;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:6px">
-      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">Your thoughts${textNote}</div>
-      <textarea id="revTxt" placeholder="What's the crowd like? Best snacks? What makes it special…" ${oninput} style="width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:7px;font-size:14px;font-family:inherit;resize:vertical;min-height:72px;background:#fff;color:var(--ink);display:block"></textarea>
+    <div class="rv-thoughts">
+      <div class="rv-thoughts-lbl">Your thoughts${textNote}</div>
+      <textarea id="revTxt" class="rv-text" placeholder="What's the crowd like? Best snacks? What makes it special…" ${oninput}></textarea>
       ${charCounter}
     </div>
-    <div id="revError" style="display:none;color:#c62828;font-size:13px;font-weight:600;margin-top:8px;padding:8px 10px;background:#fdecea;border-radius:7px"></div>
-    <div style="font-size:12px;color:var(--muted);margin-top:8px;text-align:center">Rate at least 2 categories to post — written review is optional</div>
+    <div id="revError" class="rv-error" style="display:none"></div>
+    <div class="rv-note">Rate at least 2 categories to post — written review is optional</div>
     <button class="btn-gold" style="width:100%;margin-top:8px;padding:11px;font-size:15px;border-radius:10px" onclick="submitReview('${id}')">Post review</button>
   </div>`;
 }
@@ -2603,7 +2745,10 @@ async function proceedUpload() {
     const strip = document.querySelector(
       `#sidebarBody .detail[data-spot="${spotId}"] #spotPhotos`,
     );
-    if (strip && spot) strip.innerHTML = photoStripHTML(spot);
+    if (strip && spot) {
+      strip.innerHTML = photoStripHTML(spot);
+      svRefreshHero(spot);
+    }
     showToast('✅ Photo added.');
   };
   input.click();
@@ -6311,9 +6456,12 @@ function goHome() {
 function openSidebar() {
   if (innerWidth <= 680) {
     const _os = document.getElementById('sidebar');
+    clearTimeout(window._svMotionT);
+    _os.style.height = '';
+    _os.style.transition = '';
     _os.classList.remove('peek');
     _os.classList.add('open');
-    document.getElementById('sheetOverlay').classList.add('on');
+    setSheetDim('list');
     const _oi = document.getElementById('floatingIsland');
     if (_oi) _oi.style.display = 'none';
   }
@@ -6338,17 +6486,30 @@ document.addEventListener('keydown', (e) => {
     closeModal();
     return;
   }
-  if (
-    innerWidth <= 680 &&
-    document.getElementById('sidebar').classList.contains('open')
-  )
-    closeSidebar();
+  const _esb = document.getElementById('sidebar');
+  const _esv = document.querySelector('#sidebarBody .sv');
+  if (innerWidth <= 680 && _esv && _esb.classList.contains('spot')) {
+    if (_esb.classList.contains('peek') || _esb.classList.contains('open'))
+      svX(_esv.dataset.spot);
+    return;
+  }
+  if (innerWidth <= 680 && _esb.classList.contains('open')) closeSidebar();
 });
 function closeSidebar() {
   const _cs = document.getElementById('sidebar');
+  // The spot sheet keeps its height while it slides away.
+  if (innerWidth <= 680 && _cs.classList.contains('spot') && svShown(_cs)) {
+    clearTimeout(window._svMotionT);
+    _cs.style.height = _cs.getBoundingClientRect().height + 'px';
+    _cs.style.transition = 'transform var(--dur-sheet) var(--ease-out)';
+    window._svMotionT = setTimeout(() => {
+      _cs.style.height = '';
+      _cs.style.transition = '';
+    }, 460);
+  }
   _cs.classList.remove('open');
   _cs.classList.remove('peek');
-  document.getElementById('sheetOverlay').classList.remove('on');
+  setSheetDim(null);
   const _ci = document.getElementById('floatingIsland');
   if (_ci) _ci.style.display = '';
   clearMarkerHighlight();
@@ -9087,12 +9248,41 @@ function _navHome() {
   _navStack = [];
 }
 window.addEventListener('popstate', function () {
-  _navStack.pop();
+  // closeSpotSheet() already trimmed _navStack for this jump.
+  if (window._navSkipPop) {
+    window._navSkipPop = false;
+    return;
+  }
+  var _popped = _navStack.pop();
   var modalEl = document.getElementById('modal');
   if (modalEl) {
     // Only the modal goes away — whatever view was open underneath is untouched.
     closeModal();
     _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+    return;
+  }
+  // Back from a spot's full view to the peek it was opened from.
+  var _top = _navStack[_navStack.length - 1] || '';
+  if (
+    innerWidth <= 680 &&
+    _top.indexOf('peek:') === 0 &&
+    _popped === 'detail:' + _top.slice(5) &&
+    byId(_top.slice(5))
+  ) {
+    _navSig = _top;
+    peekDetail(_top.slice(5));
+    return;
+  }
+  // Back from a peek closes the sheet rather than drawing a list into it.
+  var _psb = document.getElementById('sidebar');
+  if (
+    innerWidth <= 680 &&
+    _popped &&
+    _popped.indexOf('peek:') === 0 &&
+    _psb.classList.contains('peek')
+  ) {
+    closeSidebar();
+    _navSig = _top;
     return;
   }
   clearResume(); // the user chose to leave; the draft stays for when they return
