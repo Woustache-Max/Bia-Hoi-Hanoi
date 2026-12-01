@@ -13,20 +13,49 @@
 (function(){var m='system';try{m=localStorage.getItem('bhMotion')||'system'}catch(e){}if(m!=='on'&&m!=='off')m='system';var c=document.documentElement.classList;c.remove('motion-system','motion-on','motion-off');c.add('motion-'+m);})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bác Hơi — Vietnam's bia hơi map | Find &amp; rate spots</title>
+<title>Bác Hơi: Vietnam's bia hơi map | Find &amp; rate spots</title>
 <meta name="description" content="Bác Hơi is Vietnam's crowdsourced map of the best bia hơi spots. Discover, rate, check in and share great cheap-beer spots across Hanoi and beyond.">
+<meta name="robots" content="max-image-preview:large">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bác Hơi">
-<meta property="og:title" content="Bác Hơi — Vietnam's bia hơi map">
+<meta property="og:title" content="Bác Hơi: Vietnam's bia hơi map">
 <meta property="og:description" content="Find, rate and share the best bia hơi spots across Vietnam. Crowdsourced, free, and made for beer lovers.">
 <meta property="og:url" content="https://bachoi.app/">
 <meta property="og:image" content="https://bachoi.app/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Bác Hơi — Vietnam's bia hơi map">
+<meta name="twitter:title" content="Bác Hơi: Vietnam's bia hơi map">
 <meta name="twitter:description" content="Find, rate and share the best bia hơi spots across Vietnam.">
 <meta name="twitter:image" content="https://bachoi.app/og-card.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://bachoi.app/#website",
+      "name": "Bác Hơi",
+      "url": "https://bachoi.app",
+      "inLanguage": "en",
+      "publisher": { "@id": "https://bachoi.app/#organization" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://bachoi.app/#organization",
+      "name": "Bác Hơi",
+      "url": "https://bachoi.app",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://bachoi.app/icon-512.png",
+        "width": 512,
+        "height": 512
+      },
+      "image": "https://bachoi.app/icon-512.png"
+    }
+  ]
+}
+</script>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#f5b301">
 <meta name="mobile-web-app-capable" content="yes">

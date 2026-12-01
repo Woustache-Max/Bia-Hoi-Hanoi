@@ -1,5 +1,5 @@
 /* Bác Hơi — Service Worker */
-const SHELL_CACHE = 'biahoi-shell-v122';
+const SHELL_CACHE = 'biahoi-shell-v123';
 const CDN_CACHE   = 'biahoi-cdn-v1';
 
 const SHELL_URLS = [
