@@ -47,7 +47,8 @@
   --tint-orange: color-mix(in srgb, var(--orange) 12%, var(--card));
   --tint-gold: color-mix(in srgb, var(--gold) 16%, var(--card));
   /* Motion: one easing; taps, state changes (hover, select), and panels or
-     sheets entering. All switched off under prefers-reduced-motion. */
+     sheets entering. Switched off by the Animations setting (see the end of
+     this file). */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --t-tap: 120ms;
   --t-state: 200ms;
@@ -1455,49 +1456,36 @@ form textarea {
   opacity: 0;
   pointer-events: none;
 }
-/* The splash's resting look is its finished state: logo, tagline and bubbles
-   all visible. Motion is added on top only for people who haven't asked
-   for less (see the no-preference block below), so with reduced motion
-   the splash still shows everything, just still. */
+/* The splash always animates: the motion rules at the end of this file skip
+   #splash, whatever the Animations setting or the device says. The logo and
+   tagline are visible at rest; their animations start them hidden. */
 .splash-logo {
   width: min(40vw, 150px);
   height: min(40vw, 150px);
   border-radius: 24px;
   z-index: 2;
+  animation: splashReveal 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 .splash-tag {
   font-size: 15px;
   font-weight: 600;
   color: #fff1cf;
   z-index: 2;
+  animation: splashTag 0.9s ease 0.7s both;
 }
 .splash-bubbles {
   position: absolute;
   inset: 0;
   z-index: 1;
 }
-/* Still bubbles sit at a random height (--sb-y, set where they're made in
-   index.html); rising ones start below the screen. */
 .sbub {
   position: absolute;
-  bottom: var(--sb-y, 40%);
+  bottom: -14px;
   border-radius: 50%;
-  opacity: 0.7;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .splash-logo {
-    animation: splashReveal 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
-  }
-  .splash-tag {
-    animation: splashTag 0.9s ease 0.7s both;
-  }
-  .sbub {
-    bottom: -14px;
-    opacity: 0;
-    animation-name: sRise;
-    animation-iteration-count: infinite;
-    animation-timing-function: ease-in;
-  }
+  opacity: 0;
+  animation-name: sRise;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in;
 }
 .fi-add-btn {
   color: var(--gold);
@@ -2771,37 +2759,6 @@ details[open] .quest-box {
   border-color: var(--gold);
   color: var(--tone-gold);
 }
-/* Seating picker in the add/edit form (seatingPickerHTML). */
-.seat-hint {
-  margin: 2px 0 10px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.seat-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.seat-pick .chip-pick {
-  font-size: 13.5px;
-  padding: 9px 15px;
-}
-.seat-pick .chip-pick:not([data-on='1']) {
-  color: var(--muted);
-}
-.seat-extra {
-  margin-top: 10px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.seat-unsure {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--line-2);
-}
-.seat-unsure .chip-pick {
-  width: 100%;
-}
 /* Selected chips carry a check, so the state doesn't rely on colour alone. */
 .lsort.on::before,
 .sort-btn.on::before,
@@ -3567,13 +3524,19 @@ details[open] .quest-box {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   }
 }
-/* For people who ask for less motion: no transitions or animations anywhere.
-   Durations go to near zero rather than none, so anything waiting for a
-   transition or animation to finish still hears that it did. */
+/* Animations setting (account menu). A class on <html>, set in index.html's
+   <head> before anything draws:
+     motion-system (default, also when there's no class): follow the device's
+       reduced-motion preference;
+     motion-on: always animate;
+     motion-off: never animate.
+   "Off" means no transitions or animations. Durations go to near zero rather
+   than none, so anything waiting for one to finish still hears that it did.
+   The splash (#splash) is never affected: it always animates. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html:not(.motion-on):not(.motion-off) :not(#splash, #splash *),
+  html:not(.motion-on):not(.motion-off) :not(#splash, #splash *)::before,
+  html:not(.motion-on):not(.motion-off) :not(#splash, #splash *)::after {
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
@@ -3581,4 +3544,59 @@ details[open] .quest-box {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
+}
+html.motion-off :not(#splash, #splash *),
+html.motion-off :not(#splash, #splash *)::before,
+html.motion-off :not(#splash, #splash *)::after {
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+
+/* The Animations control in the account menu. The menu is dark in both
+   themes, so the colours are set for a dark background. */
+.user-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 15px;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.motion-seg {
+  display: flex;
+  flex-shrink: 0;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--r-pill);
+}
+.motion-seg button {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.motion-seg button:hover {
+  color: #fff;
+}
+.motion-seg button[data-on='1'] {
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.motion-seg button[data-on='1']::before {
+  content: '✓ ';
+  font-weight: 800;
 }

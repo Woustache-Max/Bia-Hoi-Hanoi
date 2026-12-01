@@ -5,9 +5,13 @@
   Proprietary software. Not licensed for copying, reuse, or derivative works.
   Contact: contact@bachoi.app
 -->
-<html lang="en">
+<html lang="en" class="motion-system">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Animations setting: put the saved choice on <html> before the page draws. */
+(function(){var m='system';try{m=localStorage.getItem('bhMotion')||'system'}catch(e){}if(m!=='on'&&m!=='off')m='system';var c=document.documentElement.classList;c.remove('motion-system','motion-on','motion-off');c.add('motion-'+m);})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bác Hơi — Vietnam's bia hơi map | Find &amp; rate spots</title>
 <meta name="description" content="Bác Hơi is Vietnam's crowdsourced map of the best bia hơi spots. Discover, rate, check in and share great cheap-beer spots across Hanoi and beyond.">
@@ -49,7 +53,7 @@
 </div>
 <script>
 window._splashStart=Date.now();
-(function(){var w=document.getElementById('splashBubbles');if(w){for(var i=0;i<28;i++){var b=document.createElement('span');b.className='sbub';var sz=4+Math.random()*7;b.style.width=b.style.height=sz+'px';b.style.left=(Math.random()*100)+'%';b.style.setProperty('--sb-y',(6+Math.random()*82)+'%');b.style.background=Math.random()<0.4?'rgba(255,255,255,.55)':'rgba(255,240,205,.6)';var d=2.8+Math.random()*2.8;b.style.animationDuration=d+'s';b.style.animationDelay=(-Math.random()*d)+'s';w.appendChild(b);}}
+(function(){var w=document.getElementById('splashBubbles');if(w){for(var i=0;i<28;i++){var b=document.createElement('span');b.className='sbub';var sz=4+Math.random()*7;b.style.width=b.style.height=sz+'px';b.style.left=(Math.random()*100)+'%';b.style.background=Math.random()<0.4?'rgba(255,255,255,.55)':'rgba(255,240,205,.6)';var d=2.8+Math.random()*2.8;b.style.animationDuration=d+'s';b.style.animationDelay=(-Math.random()*d)+'s';w.appendChild(b);}}
 setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
 </script>
 <div id="app">

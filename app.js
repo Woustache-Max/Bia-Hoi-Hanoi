@@ -34,117 +34,28 @@ const DISTRICTS = [...URBAN_DISTRICTS, 'Other'];
 const VIBES = [
   'Touristy',
   'Local favourite',
+  'English-friendly',
   'Lively',
   'Chill',
   'Cheap',
+  'Great food',
   'Riverside',
   'Lakeside',
   'Rooftop',
   'Good View',
   'Balcony',
+  'Indoor',
+  'Outdoor',
+  'Air-conditioned',
+  'Shaded',
+  'Spacious',
   'Live music',
+  'Sports on TV',
+  'Late night',
   'Good for groups',
   'Street-side',
   'Friendly',
 ];
-// Seating chips in the add/edit form. Saved as readable text in spots.seating,
-// e.g. "Plastic chairs, Metal stools", so older values stay valid.
-const SEATING_OPTS = [
-  'Plastic chairs',
-  'Plastic stools',
-  'Plastic tables',
-  'Metal chairs',
-  'Metal stools',
-  'Metal tables',
-  'Wood chairs',
-  'Wood stools',
-  'Wood tables',
-];
-// Splits saved seating text into the chips it matches and anything else
-// (older values such as "Indoor"), which is kept as it was.
-// The chip a saved value means, or null. Accepts only clear variants of the
-// nine options: any capitals, "Wooden" for "Wood", singular or plural, and a
-// trailing full stop. "Stools" with no material, "Indoor" and the like
-// return null and stay as kept text.
-function seatingOption(value) {
-  const m = String(value || '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/[\s.]+$/, '')
-    .trim()
-    .match(/^(plastic|metal|wood|wooden) (chair|stool|table)s?$/);
-  if (!m) return null;
-  const key = (m[1] === 'wooden' ? 'wood' : m[1]) + ' ' + m[2] + 's';
-  return SEATING_OPTS.find((o) => o.toLowerCase() === key) || null;
-}
-function splitSeating(text) {
-  const picked = [],
-    extras = [];
-  String(text || '')
-    .split(',')
-    .map((x) => x.trim())
-    .filter(Boolean)
-    .forEach((x) => {
-      const opt = seatingOption(x);
-      if (opt) {
-        if (!picked.includes(opt)) picked.push(opt);
-      } else if (!extras.includes(x)) extras.push(x);
-    });
-  return { picked, extras };
-}
-function seatingPickerHTML(text, unsure) {
-  const { picked, extras } = splitSeating(text);
-  const chip = (v) => {
-    const on = picked.includes(v);
-    return `<button type="button" class="chip-pick" data-seat="${v}" data-on="${on ? 1 : 0}" aria-pressed="${on}" onclick="toggleSeat(this)">${v}</button>`;
-  };
-  return `<div class="seat-pick" id="f_seat" data-extra="${esc(extras.join(', '))}">
-    <div class="seat-hint">What can you sit on here? Select all that apply.</div>
-    <div class="seat-chips">${SEATING_OPTS.map(chip).join('')}</div>
-    ${extras.length ? `<div class="seat-extra">Also listed: ${esc(extras.join(', '))}. Kept as it is.</div>` : ''}
-    <div class="seat-unsure"><button type="button" class="chip-pick" data-seat-unsure="1" data-on="${unsure ? 1 : 0}" aria-pressed="${!!unsure}" onclick="toggleSeatUnsure(this)">🤷 I'm not sure</button></div>
-  </div>`;
-}
-function setChipOn(btn, on) {
-  btn.setAttribute('data-on', on ? '1' : '0');
-  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-}
-// Picking a seating type clears "I'm not sure", and the other way round.
-function toggleSeat(btn) {
-  const on = btn.getAttribute('data-on') !== '1';
-  setChipOn(btn, on);
-  if (on) {
-    const u = document.querySelector('#f_seat [data-seat-unsure]');
-    if (u) setChipOn(u, false);
-  }
-  saveAddDraft();
-}
-function toggleSeatUnsure(btn) {
-  const on = btn.getAttribute('data-on') !== '1';
-  setChipOn(btn, on);
-  if (on)
-    document
-      .querySelectorAll('#f_seat [data-seat]')
-      .forEach((b) => setChipOn(b, false));
-  saveAddDraft();
-}
-// The value to save: chosen chips in list order, then any kept older text.
-function readSeating() {
-  const box = document.getElementById('f_seat');
-  if (!box) return '';
-  const picked = [...box.querySelectorAll('[data-seat][data-on="1"]')].map(
-    (b) => b.getAttribute('data-seat'),
-  );
-  const extras = (box.getAttribute('data-extra') || '')
-    .split(',')
-    .map((x) => x.trim())
-    .filter(Boolean);
-  return [...picked, ...extras].join(', ');
-}
-function seatingUnsure() {
-  const u = document.querySelector('#f_seat [data-seat-unsure]');
-  return !!u && u.getAttribute('data-on') === '1';
-}
 const RCATS = [
   ['beer', 'Beer quality'],
   ['food', 'Food & snacks'],
@@ -411,7 +322,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.24.1';
+const APP_VERSION = '0.25.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -460,7 +371,6 @@ function dbToSpot(s) {
     pricePerGlass: s.price_per_glass || '',
     openH: s.open_h,
     closeH: s.close_h,
-    seating: s.seating || '',
     payment: s.payment || '',
     vibes: s.vibes || [],
     desc: s.description || '',
@@ -842,7 +752,6 @@ function spotIsComplete(s) {
     s.openH !== '' &&
     s.closeH != null &&
     s.closeH !== '' &&
-    s.seating &&
     s.payment &&
     s.vibes &&
     s.vibes.length &&
@@ -1321,7 +1230,7 @@ function svGalScroll(g) {
 }
 function svGalGo(btn, i) {
   const g = btn.closest('.sv-hero').querySelector('.sv-gallery');
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = motionReduced();
   g.scrollTo({ left: i * g.clientWidth, behavior: still ? 'auto' : 'smooth' });
 }
 function svGalleryHTML(s) {
@@ -1437,7 +1346,6 @@ function spotViewHTML(s) {
         : 'Unknown',
     ],
     ['Price / glass', s.pricePerGlass || 'Unknown'],
-    ['Seating', s.seating || 'Not listed'],
     ['Payment', s.payment || 'Not listed'],
     s.district ? ['Area', s.district] : null,
     distStr ? ['Distance', distStr] : null,
@@ -3786,7 +3694,6 @@ function renderAddForm(editId, lat, lng) {
       </div>
       <label class="form-unsure"><input type="checkbox" id="f_hours_unsure" onchange="applyHoursUnsure()"> I'm not sure</label>
       <div id="f_hours_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">⚠ Add both hours, or tick "I'm not sure"</div>
-      <div><label>Seating</label>${seatingPickerHTML(s ? s.seating : _fd.seat || '', !s && !!_fd.seatUnsure)}</div>
       <div><label>Payment</label><input id="f_pay" value="${s ? esc(s.payment) : 'Cash or QR code transfer'}"></div>
     </div>
 
@@ -3872,8 +3779,6 @@ function collectAddFields() {
     open: val('f_open'),
     close: val('f_close'),
     unsure: !!(document.getElementById('f_hours_unsure') || {}).checked,
-    seat: readSeating(),
-    seatUnsure: seatingUnsure(),
     pay: val('f_pay'),
     desc: val('f_desc'),
     vibes: checked('#f_vibes'),
@@ -3935,7 +3840,7 @@ function saveAddDraft() {
     (fields.name ||
       (fields.addr && fields.addr !== _autoAddr) ||
       (fields.district && fields.district !== _autoDistrict) ||
-      fields.desc || fields.price || fields.seat || fields.vibes.length);
+      fields.desc || fields.price || fields.vibes.length);
   // A pin that dropped by itself isn't work worth resuming; a moved one is.
   if (!(pin && window._pinChecked) && !typed) return;
   const c = map.getCenter();
@@ -4403,7 +4308,6 @@ async function saveSpot(editId) {
     price_per_glass: (document.getElementById('f_price') || {}).value || '',
     open_h: val('f_open') === '' ? null : +val('f_open'),
     close_h: val('f_close') === '' ? null : +val('f_close'),
-    seating: readSeating(),
     payment: val('f_pay'),
     vibes,
     description: val('f_desc'),
@@ -4430,7 +4334,6 @@ async function saveSpot(editId) {
       pricePerGlass: formData.price_per_glass,
       openH: formData.open_h,
       closeH: formData.close_h,
-      seating: formData.seating,
       payment: formData.payment,
       vibes,
       desc: formData.description,
@@ -4493,7 +4396,6 @@ async function saveSpot(editId) {
     pricePerGlass: formData.price_per_glass,
     openH: formData.open_h,
     closeH: formData.close_h,
-    seating: formData.seating,
     payment: formData.payment,
     vibes,
     desc: formData.description,
@@ -5851,6 +5753,7 @@ function setUserLabel() {
       ? ' on'
       : '') +
     '" id="dmSwitch" aria-hidden="true"></span></button>';
+  html += motionMenuHTML();
   html +=
     '<button class="user-menu-item danger menu-signout" onclick="closeUserMenu();logout()">Sign out</button>';
   html +=
@@ -6479,6 +6382,60 @@ function closeModal() {
     } catch (e) {}
   }
   window._modalReturnFocus = null;
+}
+/* ── Animations setting: Follow system (default), On, Off ──
+   A class on <html> (motion-system / motion-on / motion-off) decides whether
+   the reduced-motion rules in styles.css apply. index.html sets it before
+   the page draws, so there's no flash of the wrong state. The splash always
+   animates whatever this says. */
+const MOTION_KEY = 'bhMotion';
+const MOTION_MODES = [
+  ['system', 'Follow system'],
+  ['on', 'On'],
+  ['off', 'Off'],
+];
+function getMotion() {
+  let m = 'system';
+  try {
+    m = localStorage.getItem(MOTION_KEY) || 'system';
+  } catch (e) {}
+  return MOTION_MODES.some((x) => x[0] === m) ? m : 'system';
+}
+function applyMotion(m) {
+  const h = document.documentElement;
+  MOTION_MODES.forEach((x) => h.classList.remove('motion-' + x[0]));
+  h.classList.add('motion-' + m);
+}
+function setMotion(m) {
+  if (!MOTION_MODES.some((x) => x[0] === m)) return;
+  try {
+    localStorage.setItem(MOTION_KEY, m);
+  } catch (e) {}
+  applyMotion(m);
+  document.querySelectorAll('#motionSeg [data-motion]').forEach((b) => {
+    const on = b.getAttribute('data-motion') === m;
+    b.setAttribute('data-on', on ? '1' : '0');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+// For motion started from JS (smooth scrolling and the like).
+function motionReduced() {
+  const h = document.documentElement;
+  if (h.classList.contains('motion-off')) return true;
+  if (h.classList.contains('motion-on')) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+function motionMenuHTML() {
+  const m = getMotion();
+  return (
+    '<div class="user-menu-row" role="group" aria-labelledby="motionLbl"><span id="motionLbl">✨ Animations</span>' +
+    '<div class="motion-seg" id="motionSeg">' +
+    MOTION_MODES.map(
+      (x) =>
+        `<button type="button" data-motion="${x[0]}" data-on="${x[0] === m ? 1 : 0}" aria-pressed="${x[0] === m}" onclick="setMotion('${x[0]}')">${x[1]}</button>`,
+    ).join('') +
+    '</div></div>'
+  );
 }
 function toggleDark() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
