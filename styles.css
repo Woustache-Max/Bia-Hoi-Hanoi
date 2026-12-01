@@ -974,7 +974,7 @@ form textarea {
   bottom: 90px;
   left: 50%;
   transform: translateX(-50%) translateY(20px);
-  background: var(--ink);
+  background: var(--nav-bg); /* near-black in both themes; --ink turns light in dark mode */
   color: #fff;
   border-radius: var(--r-md);
   padding: 10px 18px;
@@ -997,6 +997,28 @@ form textarea {
 .badge-toast.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+/* "A new version is ready." with Refresh. Sits above where other toasts
+   appear, stays until tapped, and is dark in both themes (--nav-bg). */
+.update-toast {
+  bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+  background: var(--nav-bg);
+  color: #fff;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-lg);
+  pointer-events: auto;
+}
+.update-toast .btn-gold {
+  flex-shrink: 0;
+  min-height: 36px;
+}
+@media (min-width: 681px) {
+  .update-toast {
+    bottom: 24px;
+  }
 }
 .inline-badges {
   display: inline-flex;

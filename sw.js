@@ -1,5 +1,5 @@
 /* Bác Hơi — Service Worker */
-const SHELL_CACHE = 'biahoi-shell-v116';
+const SHELL_CACHE = 'biahoi-shell-v117';
 const CDN_CACHE   = 'biahoi-cdn-v1';
 
 const SHELL_URLS = [
@@ -21,12 +21,18 @@ const CDN_HOSTS = [
 ];
 
 /* ── Install: pre-cache app shell ── */
+// An update waits here until the user taps Refresh in the app (see below),
+// so a page never switches versions underneath someone.
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(SHELL_CACHE)
       .then(c => c.addAll(SHELL_URLS))
-      .then(() => self.skipWaiting())
   );
+});
+
+/* ── "A new version is ready" → Refresh: take over now ── */
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 /* ── Activate: purge old caches ── */

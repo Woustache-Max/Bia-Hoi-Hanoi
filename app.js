@@ -324,7 +324,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.22.0';
+const APP_VERSION = '0.23.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -9290,12 +9290,76 @@ window.addEventListener('popstate', function () {
   _navSig = _navStack[_navStack.length - 1];
 });
 
-/* ── Service Worker registration ── */
+/* ── Service Worker registration and the "new version" prompt ──
+   A new deploy installs a new worker, which waits. The app then offers
+   Refresh; tapping it lets the worker take over and reloads the page once.
+   Nothing reloads unless the user taps. */
 if ('serviceWorker' in navigator) {
+  let _swRefreshTapped = false;
+  let _swReloading = false;
+  let _swWaiting = null;
+  const swReloadOnce = () => {
+    if (_swReloading) return;
+    _swReloading = true;
+    window.location.reload();
+  };
+  // Fires when the new worker takes over. Another tab's Refresh can cause it
+  // too, so this page only reloads if Refresh was tapped here.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (_swRefreshTapped) swReloadOnce();
+  });
+  const swApplyUpdate = (btn) => {
+    _swRefreshTapped = true;
+    btn.disabled = true;
+    btn.textContent = 'Updating…';
+    // Still waiting: let it take over, and controllerchange reloads.
+    // Already active (another tab took it): just reload.
+    if (_swWaiting && _swWaiting.state === 'installed')
+      _swWaiting.postMessage({ type: 'SKIP_WAITING' });
+    else swReloadOnce();
+  };
+  const swShowUpdateToast = (worker) => {
+    _swWaiting = worker;
+    let el = document.getElementById('updateToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'updateToast';
+      el.className = 'badge-toast update-toast';
+      el.setAttribute('role', 'status');
+      el.innerHTML =
+        '<span>A new version is ready.</span><button type="button" class="btn-gold btn-sm">Refresh</button>';
+      const btn = el.querySelector('button');
+      btn.addEventListener('click', () => swApplyUpdate(btn));
+      document.body.appendChild(el);
+      void el.offsetWidth; // so the slide-in runs
+    }
+    el.classList.add('show');
+  };
+  // Only an update counts: with no controller yet, this is the first install.
+  const swWatch = (worker) => {
+    if (!worker) return;
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed' && navigator.serviceWorker.controller)
+        swShowUpdateToast(worker);
+    });
+  };
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('sw.js', { scope: '/' })
-      .then((r) => console.log('SW registered:', r.scope))
+      .then((reg) => {
+        console.log('SW registered:', reg.scope);
+        // An update that finished installing while the app was closed.
+        if (reg.waiting && navigator.serviceWorker.controller)
+          swShowUpdateToast(reg.waiting);
+        swWatch(reg.installing);
+        reg.addEventListener('updatefound', () => swWatch(reg.installing));
+        // Check for a new deploy whenever the app comes back to the screen,
+        // so the prompt shows soon after a deploy, not only on a cold start.
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible')
+            reg.update().catch(() => {});
+        });
+      })
       .catch((e) => console.warn('SW registration failed:', e));
   });
 }
