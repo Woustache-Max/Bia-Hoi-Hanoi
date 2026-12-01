@@ -47,17 +47,104 @@ const VIBES = [
   'Street-side',
   'Friendly',
 ];
+// Seating chips in the add/edit form. Saved as readable text in spots.seating,
+// e.g. "Plastic chairs, Metal stools", so older values stay valid.
 const SEATING_OPTS = [
-  'Indoor',
-  'Outdoor',
-  'Stools',
-  'Wooden chairs',
-  'Metal chairs',
   'Plastic chairs',
-  'Metal tables',
+  'Plastic stools',
   'Plastic tables',
-  'Comfortable',
+  'Metal chairs',
+  'Metal stools',
+  'Metal tables',
+  'Wood chairs',
+  'Wood stools',
+  'Wood tables',
 ];
+// Splits saved seating text into the chips it matches and anything else
+// (older values such as "Indoor"), which is kept as it was.
+// The chip a saved value means, or null. Accepts only clear variants of the
+// nine options: any capitals, "Wooden" for "Wood", singular or plural, and a
+// trailing full stop. "Stools" with no material, "Indoor" and the like
+// return null and stay as kept text.
+function seatingOption(value) {
+  const m = String(value || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/[\s.]+$/, '')
+    .trim()
+    .match(/^(plastic|metal|wood|wooden) (chair|stool|table)s?$/);
+  if (!m) return null;
+  const key = (m[1] === 'wooden' ? 'wood' : m[1]) + ' ' + m[2] + 's';
+  return SEATING_OPTS.find((o) => o.toLowerCase() === key) || null;
+}
+function splitSeating(text) {
+  const picked = [],
+    extras = [];
+  String(text || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .forEach((x) => {
+      const opt = seatingOption(x);
+      if (opt) {
+        if (!picked.includes(opt)) picked.push(opt);
+      } else if (!extras.includes(x)) extras.push(x);
+    });
+  return { picked, extras };
+}
+function seatingPickerHTML(text, unsure) {
+  const { picked, extras } = splitSeating(text);
+  const chip = (v) => {
+    const on = picked.includes(v);
+    return `<button type="button" class="chip-pick" data-seat="${v}" data-on="${on ? 1 : 0}" aria-pressed="${on}" onclick="toggleSeat(this)">${v}</button>`;
+  };
+  return `<div class="seat-pick" id="f_seat" data-extra="${esc(extras.join(', '))}">
+    <div class="seat-hint">What can you sit on here? Select all that apply.</div>
+    <div class="seat-chips">${SEATING_OPTS.map(chip).join('')}</div>
+    ${extras.length ? `<div class="seat-extra">Also listed: ${esc(extras.join(', '))}. Kept as it is.</div>` : ''}
+    <div class="seat-unsure"><button type="button" class="chip-pick" data-seat-unsure="1" data-on="${unsure ? 1 : 0}" aria-pressed="${!!unsure}" onclick="toggleSeatUnsure(this)">🤷 I'm not sure</button></div>
+  </div>`;
+}
+function setChipOn(btn, on) {
+  btn.setAttribute('data-on', on ? '1' : '0');
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+// Picking a seating type clears "I'm not sure", and the other way round.
+function toggleSeat(btn) {
+  const on = btn.getAttribute('data-on') !== '1';
+  setChipOn(btn, on);
+  if (on) {
+    const u = document.querySelector('#f_seat [data-seat-unsure]');
+    if (u) setChipOn(u, false);
+  }
+  saveAddDraft();
+}
+function toggleSeatUnsure(btn) {
+  const on = btn.getAttribute('data-on') !== '1';
+  setChipOn(btn, on);
+  if (on)
+    document
+      .querySelectorAll('#f_seat [data-seat]')
+      .forEach((b) => setChipOn(b, false));
+  saveAddDraft();
+}
+// The value to save: chosen chips in list order, then any kept older text.
+function readSeating() {
+  const box = document.getElementById('f_seat');
+  if (!box) return '';
+  const picked = [...box.querySelectorAll('[data-seat][data-on="1"]')].map(
+    (b) => b.getAttribute('data-seat'),
+  );
+  const extras = (box.getAttribute('data-extra') || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return [...picked, ...extras].join(', ');
+}
+function seatingUnsure() {
+  const u = document.querySelector('#f_seat [data-seat-unsure]');
+  return !!u && u.getAttribute('data-on') === '1';
+}
 const RCATS = [
   ['beer', 'Beer quality'],
   ['food', 'Food & snacks'],
@@ -324,7 +411,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.23.0';
+const APP_VERSION = '0.24.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -3699,14 +3786,7 @@ function renderAddForm(editId, lat, lng) {
       </div>
       <label class="form-unsure"><input type="checkbox" id="f_hours_unsure" onchange="applyHoursUnsure()"> I'm not sure</label>
       <div id="f_hours_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">⚠ Add both hours, or tick "I'm not sure"</div>
-      <div><label>Seating</label><div class="tagpick" id="f_seat_tags" style="margin-top:4px">${SEATING_OPTS.map(
-        (v) => {
-          const chk = (s && s.seating ? s.seating : _fd.seat || '')
-            .split(', ')
-            .includes(v);
-          return `<label class="${chk ? 'on' : ''}"><input type="checkbox" value="${v}" ${chk ? 'checked' : ''} onchange="this.parentElement.classList.toggle('on',this.checked)">${v}</label>`;
-        },
-      ).join('')}</div></div>
+      <div><label>Seating</label>${seatingPickerHTML(s ? s.seating : _fd.seat || '', !s && !!_fd.seatUnsure)}</div>
       <div><label>Payment</label><input id="f_pay" value="${s ? esc(s.payment) : 'Cash or QR code transfer'}"></div>
     </div>
 
@@ -3792,7 +3872,8 @@ function collectAddFields() {
     open: val('f_open'),
     close: val('f_close'),
     unsure: !!(document.getElementById('f_hours_unsure') || {}).checked,
-    seat: checked('#f_seat_tags').join(', '),
+    seat: readSeating(),
+    seatUnsure: seatingUnsure(),
     pay: val('f_pay'),
     desc: val('f_desc'),
     vibes: checked('#f_vibes'),
@@ -4322,9 +4403,7 @@ async function saveSpot(editId) {
     price_per_glass: (document.getElementById('f_price') || {}).value || '',
     open_h: val('f_open') === '' ? null : +val('f_open'),
     close_h: val('f_close') === '' ? null : +val('f_close'),
-    seating: [...document.querySelectorAll('#f_seat_tags input:checked')]
-      .map((i) => i.value)
-      .join(', '),
+    seating: readSeating(),
     payment: val('f_pay'),
     vibes,
     description: val('f_desc'),

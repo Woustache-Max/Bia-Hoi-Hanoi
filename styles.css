@@ -2257,14 +2257,19 @@ form textarea {
   color: #ff6b6b;
 }
 /* account menu sections */
+/* dvh is the visible height; in mobile browsers 100vh also counts the space
+   behind the address bar, which pushed the menu's end under the bottom bar.
+   The vh line is the fallback for browsers without dvh. */
 #userMenu {
   max-height: calc(100vh - 70px);
+  max-height: calc(100dvh - 70px);
   overflow-y: auto;
 }
 @media (max-width: 600px) {
   /* stop above the bottom bar, which sits on top of the header's menus */
   #userMenu {
     max-height: calc(100vh - 160px);
+    max-height: calc(100dvh - 160px);
   }
 }
 .menu-sec {
@@ -2745,6 +2750,37 @@ details[open] .quest-box {
   background: var(--tint-gold);
   border-color: var(--gold);
   color: var(--tone-gold);
+}
+/* Seating picker in the add/edit form (seatingPickerHTML). */
+.seat-hint {
+  margin: 2px 0 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.seat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.seat-pick .chip-pick {
+  font-size: 13.5px;
+  padding: 9px 15px;
+}
+.seat-pick .chip-pick:not([data-on='1']) {
+  color: var(--muted);
+}
+.seat-extra {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.seat-unsure {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line-2);
+}
+.seat-unsure .chip-pick {
+  width: 100%;
 }
 /* Selected chips carry a check, so the state doesn't rely on colour alone. */
 .lsort.on::before,
