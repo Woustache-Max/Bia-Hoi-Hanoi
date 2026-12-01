@@ -322,7 +322,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.25.0';
+const APP_VERSION = '0.26.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -7526,7 +7526,58 @@ async function adminRemoveReportedContent(id) {
    ============================================================ */
 DISTRICTS.forEach((d) => fDistrict.add(new Option(d, d)));
 
+/* ── Skeleton loaders ──
+   The list skeleton is in index.html. A deep link to a spot shows the detail
+   skeleton until the spot opens. Errors replace either with the usual note. */
+const DETAIL_SKELETON_HTML =
+  '<div class="panel sv sv-skel" aria-busy="true" aria-label="Loading spot">' +
+  '<div class="sk sk-hero"></div><div class="sk-pad">' +
+  '<div class="sk sk-l" style="width:70%;height:18px"></div>' +
+  '<div class="sk sk-l" style="width:40%;height:14px;margin-top:10px"></div>' +
+  [85, 70, 90]
+    .map(
+      (w) =>
+        `<div class="sk-score"><div class="sk sk-lbl"></div><div class="sk sk-bar" style="width:${w}%"></div></div>`,
+    )
+    .join('') +
+  '</div></div>';
+function showDetailSkeleton() {
+  document.getElementById('sidebarBody').innerHTML = DETAIL_SKELETON_HTML;
+  if (innerWidth <= 680) {
+    const sb = document.getElementById('sidebar');
+    sb.classList.remove('peek');
+    sb.classList.add('open', 'spot');
+    setSheetDim('full');
+    const isl = document.getElementById('floatingIsland');
+    if (isl) isl.style.display = 'none';
+  }
+}
+// If loading stops with a skeleton still up, show a note in its place.
+function showLoadError() {
+  const body = document.getElementById('sidebarBody');
+  if (body && body.querySelector('.sk-row, .sv-skel')) {
+    body.removeAttribute('aria-busy');
+    body.innerHTML =
+      '<div class="empty-note">⚠ Couldn\'t load the spots. Check your connection and reload.</div>';
+  }
+  if (typeof hideSplash === 'function') hideSplash();
+}
+// Photos: marks each one loaded (or failed) so its placeholder goes.
+const PH_IMG = 'img.list-thumb, img.popup-thumb, .sv-slide img, .sv-thumb img, #spotPhotos img';
+const _phSeen = new Set();
+function phDone(e) {
+  const t = e.target;
+  if (!t || t.tagName !== 'IMG' || !t.matches(PH_IMG)) return;
+  const src = t.currentSrc || t.src;
+  if (_phSeen.has(src)) t.classList.add('ph-instant');
+  else _phSeen.add(src);
+  t.classList.add('ph-loaded');
+}
+document.addEventListener('load', phDone, true);
+document.addEventListener('error', phDone, true);
 async function init() {
+  // A deep link to a spot shows the detail skeleton rather than the list one.
+  if (new URLSearchParams(location.search).get('spot')) showDetailSkeleton();
   if (/type=recovery/.test(location.hash)) setTimeout(setNewPasswordModal, 900);
   const {
     data: { session },
@@ -7594,6 +7645,7 @@ async function init() {
   const { data: spotsData, error } = await db.from('spots').select('*');
   if (error) {
     console.error('Load error:', error);
+    document.getElementById('sidebarBody').removeAttribute('aria-busy');
     document.getElementById('sidebarBody').innerHTML =
       '<div class="empty-note">⚠ ' +
       error.message +
@@ -7651,12 +7703,17 @@ async function init() {
   loadFilters();
   setupSwipe();
   renderList();
+  document.getElementById('sidebarBody').removeAttribute('aria-busy');
   if (!new URLSearchParams(location.search).get('spot')) fitMapToSpots();
   hideSplash();
   checkAnnouncement();
   // Deep-link: ?spot=ID opens that spot on load
   const params = new URLSearchParams(window.location.search);
   const deepSpot = params.get('spot');
+  // Keep the detail skeleton up until the spot opens; an unknown spot gets
+  // the list instead.
+  if (deepSpot && byId(deepSpot)) showDetailSkeleton();
+  else if (deepSpot && innerWidth <= 680) closeSidebar();
   if (deepSpot) {
     // Wait a tick for markers to render, then open
     setTimeout(() => {
@@ -9235,7 +9292,10 @@ function denyAge() {
   card.innerHTML =
     '<div class="welcome-logo">🔞</div><h2>Come back when you’re 18</h2><p class="sub" style="margin:8px 0 0">Sorry, Bác Hơi is only for adults of legal drinking age. Please close this page.</p>';
 }
-init();
+init().catch((e) => {
+  console.error('Load error:', e);
+  showLoadError();
+});
 window.addEventListener('DOMContentLoaded', function () {
   showWelcomeGate();
 });

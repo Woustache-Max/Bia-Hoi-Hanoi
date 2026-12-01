@@ -46,6 +46,10 @@
   --tint-green: color-mix(in srgb, var(--green) 13%, var(--card));
   --tint-orange: color-mix(in srgb, var(--orange) 12%, var(--card));
   --tint-gold: color-mix(in srgb, var(--gold) 16%, var(--card));
+  /* Skeleton loaders: the placeholder is the theme's border tint (light grey
+     in light mode, dark grey in dark), the sweep a soft white. */
+  --sk: var(--line);
+  --sk-hi: rgba(255, 255, 255, 0.55);
   /* Motion: one easing; taps, state changes (hover, select), and panels or
      sheets entering. Switched off by the Animations setting (see the end of
      this file). */
@@ -70,6 +74,7 @@
   --accent-dark: #2fa6a2;
   --accent-soft: #241d13;
   --shadow: rgba(0, 0, 0, 0.5);
+  --sk-hi: rgba(255, 255, 255, 0.07); /* a bright sweep would glare on dark grey */
 }
 /* Alpha borders: a tint of --ink (the spec's 9% and 15%), so one definition
    works on both themes. Replaces the solid fallbacks above where supported. */
@@ -2023,62 +2028,6 @@ form textarea {
   flex-shrink: 0;
   vertical-align: middle;
 }
-@keyframes shimmer {
-  0% {
-    background-position: -400px 0;
-  }
-  100% {
-    background-position: 400px 0;
-  }
-}
-.skel-item {
-  display: flex;
-  gap: 11px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--line);
-}
-.skel-thumb {
-  width: 62px;
-  height: 62px;
-  border-radius: var(--r-sm);
-  flex-shrink: 0;
-  background: linear-gradient(
-    90deg,
-    var(--line) 25%,
-    #f5efe0 50%,
-    var(--line) 75%
-  );
-  background-size: 800px 100%;
-  animation: shimmer 1.5s infinite;
-}
-.skel-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  justify-content: center;
-}
-.skel-line {
-  height: 11px;
-  border-radius: 6px;
-  background: linear-gradient(
-    90deg,
-    var(--line) 25%,
-    #f5efe0 50%,
-    var(--line) 75%
-  );
-  background-size: 800px 100%;
-  animation: shimmer 1.5s infinite;
-}
-.skel-line.wide {
-  width: 75%;
-}
-.skel-line.med {
-  width: 55%;
-}
-.skel-line.narrow {
-  width: 38%;
-}
 .bh-popup .leaflet-popup-content-wrapper {
   border-radius: var(--r-md);
   padding: 0;
@@ -3599,4 +3548,154 @@ html.motion-off :not(#splash, #splash *)::after {
 .motion-seg button[data-on='1']::before {
   content: '✓ ';
   font-weight: 800;
+}
+
+/* ============================================================
+   SKELETON LOADERS — shown only while something is loading
+   ============================================================ */
+.sk {
+  position: relative;
+  overflow: hidden;
+  background: var(--sk);
+  border-radius: 8px;
+}
+.sk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--sk-hi), transparent);
+  animation: skSweep 1.3s ease-in-out infinite;
+}
+@keyframes skSweep {
+  100% {
+    transform: translateX(100%);
+  }
+}
+/* Spot list: rows shaped like the real list rows, so nothing jumps. */
+.sk-row {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.sk-thumb {
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: var(--r-sm);
+}
+.sk-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 3px;
+}
+.sk-l {
+  height: 12px;
+}
+.sk-title {
+  width: 62%;
+  height: 15px;
+}
+.sk-meta {
+  width: 44%;
+}
+.sk-pills {
+  display: flex;
+  gap: 7px;
+}
+.sk-pill {
+  width: 62px;
+  height: 20px;
+  border-radius: var(--r-pill);
+}
+.sk-pill.s {
+  width: 48px;
+}
+/* Spot detail (a deep link while the spots load). */
+.sv-skel {
+  overflow: hidden;
+}
+.sk-hero {
+  height: 200px;
+  flex-shrink: 0;
+  border-radius: 0;
+}
+.sk-pad {
+  padding: 16px;
+}
+.sk-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.sk-score .sk-lbl {
+  width: 84px;
+  height: 12px;
+}
+.sk-score .sk-bar {
+  height: 8px;
+  border-radius: var(--r-pill);
+}
+@media (min-width: 681px) {
+  .sk-hero {
+    height: 220px;
+  }
+}
+/* Photos: a placeholder in the photo's own box until it has loaded (app.js
+   marks it .ph-loaded), then the photo fades in. A photo the browser already
+   had shows at once (.ph-instant), so redrawing a view doesn't flicker. */
+img.list-thumb,
+img.popup-thumb,
+.sv-slide img,
+.sv-thumb img,
+#spotPhotos img {
+  background-color: var(--sk);
+  background-image: linear-gradient(90deg, transparent 30%, var(--sk-hi) 50%, transparent 70%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  animation: skPhoto 1.3s ease-in-out infinite;
+}
+@keyframes skPhoto {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+img.list-thumb.ph-loaded,
+img.popup-thumb.ph-loaded,
+.sv-slide img.ph-loaded,
+.sv-thumb img.ph-loaded,
+#spotPhotos img.ph-loaded {
+  background: none;
+  animation: phIn var(--t-state) var(--ease) both;
+}
+img.ph-loaded.ph-instant {
+  animation: none;
+}
+@keyframes phIn {
+  from {
+    opacity: 0.3;
+  }
+}
+/* With motion off (the same gating as the rest of the app), skeletons are
+   still placeholders with no sweep. */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-on):not(.motion-off) .sk::after {
+    display: none;
+  }
+  html:not(.motion-on):not(.motion-off) img:not(.ph-loaded) {
+    background-image: none !important; /* outranks #spotPhotos img */
+  }
+}
+html.motion-off .sk::after {
+  display: none;
+}
+html.motion-off img:not(.ph-loaded) {
+  background-image: none !important; /* outranks #spotPhotos img */
 }
