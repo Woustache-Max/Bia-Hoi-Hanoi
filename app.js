@@ -324,7 +324,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.21.4';
+const APP_VERSION = '0.22.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -909,7 +909,7 @@ function openInbox() {
         .join('')
     : '<div style="text-align:center;color:var(--muted);padding:26px 0;font-size:14px">🔕 No notifications yet</div>';
   modal(
-    '<h2 style="margin:0 0 12px;font-size:18px">🔔 Notifications</h2><div style="max-height:60vh;overflow-y:auto;margin:0 -4px;padding:0 4px">' +
+    '<h2 style="margin:0 0 12px;font-size:18px">🔔 Notifications</h2><div class="scroll-fade" style="max-height:60vh;overflow-y:auto;margin:0 -4px;padding:0 4px">' +
       items +
       '</div>',
   );
@@ -1116,7 +1116,7 @@ function setSheetDim(mode) {
 function svSlideOnly(sb) {
   clearTimeout(window._svMotionT);
   sb.style.height = '';
-  sb.style.transition = 'transform var(--dur-sheet) var(--ease-out)';
+  sb.style.transition = 'transform var(--t-enter) var(--ease)';
   window._svMotionT = setTimeout(() => {
     sb.style.transition = '';
   }, 460);
@@ -1732,11 +1732,7 @@ function openVibeFilter() {
       esc(v) +
       '" data-on="' +
       (on ? '1' : '0') +
-      '" onclick="toggleVibePick(this)" style="padding:7px 12px;border-radius:20px;border:1.5px solid ' +
-      (on ? 'var(--gold)' : 'var(--line)') +
-      ';background:' +
-      (on ? 'rgba(245,179,1,.13)' : 'var(--card)') +
-      ';color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">' +
+      '" class="chip-pick" onclick="toggleVibePick(this)">' +
       esc(v) +
       '</button>'
     );
@@ -1754,8 +1750,6 @@ function openVibeFilter() {
 function toggleVibePick(btn) {
   const on = btn.getAttribute('data-on') === '1';
   btn.setAttribute('data-on', on ? '0' : '1');
-  btn.style.borderColor = on ? 'var(--line)' : 'var(--gold)';
-  btn.style.background = on ? 'var(--card)' : 'rgba(245,179,1,.13)';
 }
 function applyVibeFilter() {
   window._vibeFilter = [
@@ -2444,7 +2438,7 @@ function editReview(sid, rid) {
       (c) => `<div class="rate-row"><span class="lbl">${c[1]}</span>
       <span class="gpick" id="egp_${c[0]}">${[1, 2, 3, 4, 5].map((i) => `<span onclick="epick('${c[0]}',${i})">🍺</span>`).join('')}<span class="clr" onclick="epick('${c[0]}',0)">clear</span></span></div>`,
     ).join('')}
-    <textarea id="eRevTxt" style="width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:7px;font-size:14px;font-family:inherit;resize:vertical;min-height:72px;margin-top:8px">${esc(r.txt || '')}</textarea>
+    <textarea id="eRevTxt" style="width:100%;padding:8px 10px;border:1.5px solid var(--line-2);border-radius:var(--r-sm);font-size:14px;font-family:inherit;resize:vertical;min-height:72px;margin-top:8px">${esc(r.txt || '')}</textarea>
     <button class="btn-gold" style="width:100%;margin-top:10px" onclick="saveReviewEdit()">Save changes</button>
     <button class="btn-line" style="width:100%;margin-top:6px" onclick="closeModal()">Cancel</button>`);
   RCATS.forEach((c) => epick(c[0], eChosen[c[0]]));
@@ -4880,7 +4874,7 @@ function renderTopEditor() {
     sel.length +
     '/5)</div>' +
     selHtml +
-    '<div style="font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 4px">Your spots</div><div style="max-height:220px;overflow-y:auto">' +
+    '<div style="font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 4px">Your spots</div><div class="scroll-fade" style="max-height:220px;overflow-y:auto">' +
     candHtml +
     '</div>';
 }
@@ -5306,7 +5300,7 @@ async function changeAvatar() {
    ============================================================ */
 function pwField(id, placeholder, mb = '10px', autocomplete = 'new-password') {
   return `<div style="position:relative;margin-bottom:${mb}">
-    <input id="${id}" type="password" autocomplete="${autocomplete}" placeholder="${placeholder}" style="width:100%;padding:8px 36px 8px 8px;border:1px solid var(--line);border-radius:7px">
+    <input id="${id}" type="password" autocomplete="${autocomplete}" placeholder="${placeholder}" style="width:100%;padding:8px 36px 8px 8px;border:1px solid var(--line-2);border-radius:var(--r-sm)">
     <span onclick="togglePw('${id}')" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:16px;user-select:none" id="${id}_eye">👁</span>
   </div>`;
 }
@@ -5379,18 +5373,18 @@ function authModal(signup) {
   modal(`<h2>${signup ? 'Create a free account 🍺' : 'Welcome back 🍺'}</h2>
    <p>${signup ? 'Free to join. Rate spots, write reviews, and track your contributions.' : 'Sign in to your account.'}</p>
    <form class="auth-form" novalidate onsubmit="${signup ? 'doSignup()' : 'doLogin()'};return false">
-     ${signup ? '<input id="a_name" type="text" autocomplete="nickname" placeholder="Display name" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;margin-bottom:6px">' : ''}
-     <input id="a_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;margin-bottom:6px">
+     ${signup ? '<input id="a_name" type="text" autocomplete="nickname" placeholder="Display name" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">' : ''}
+     <input id="a_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">
      ${pwField('a_pw', 'Password', '6px', signup ? 'new-password' : 'current-password')}
      ${signup ? `${pwField('a_pw2', 'Confirm password', '6px')}` : ''}
-     ${signup ? '<input id="a_code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invite code (optional)" placeholder="Invite code (optional)" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;margin-bottom:6px">' : ''}
+     ${signup ? '<input id="a_code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invite code (optional)" placeholder="Invite code (optional)" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">' : ''}
      <div id="cfTurnstile" style="margin:8px 0;display:flex;justify-content:center"></div>
      <button type="submit" class="btn-gold" style="width:100%;margin-bottom:8px">
        ${signup ? 'Create account' : 'Sign in'}
      </button>
      <div id="authErr" class="auth-err" role="alert"></div>
-     <p style="text-align:center;margin:0;font-size:13px">${signup ? 'Have an account? <a style="color:var(--gold-dark);cursor:pointer" onclick="authModal(false)">Sign in</a>' : 'New here? <a style="color:var(--gold-dark);cursor:pointer" onclick="authModal(true)">Create a free account</a>'}</p>
-     ${!signup ? '<p style="text-align:center;margin:6px 0 0;font-size:13px"><a style="color:var(--gold-dark);cursor:pointer" onclick="forgotPasswordModal()">Forgot password?</a></p>' : ''}
+     <p style="text-align:center;margin:0;font-size:13px">${signup ? 'Have an account? <a style="color:var(--tone-gold);cursor:pointer" onclick="authModal(false)">Sign in</a>' : 'New here? <a style="color:var(--tone-gold);cursor:pointer" onclick="authModal(true)">Create a free account</a>'}</p>
+     ${!signup ? '<p style="text-align:center;margin:6px 0 0;font-size:13px"><a style="color:var(--tone-gold);cursor:pointer" onclick="forgotPasswordModal()">Forgot password?</a></p>' : ''}
      <p style="text-align:center;margin:9px 0 0;font-size:11px;color:var(--muted)">By continuing you agree to our <a style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="showTerms()">Terms</a> and <a style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="showPrivacy()">Privacy Policy</a>.</p>
    </form>`);
   renderCaptcha();
@@ -5638,7 +5632,7 @@ function forgotPasswordModal() {
     '<h2 style="margin:0 0 6px">Reset your password 🔑</h2>' +
       '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">Enter your email and we\'ll send you a link to set a new password.</p>' +
       '<form class="auth-form" novalidate onsubmit="sendReset();return false">' +
-      '<input id="fp_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:7px;margin-bottom:8px;font-family:inherit;background:var(--card);color:var(--ink)">' +
+      '<input id="fp_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:8px;font-family:inherit;background:var(--card);color:var(--ink)">' +
       '<div id="cfTurnstile" style="margin:8px 0;display:flex;justify-content:center"></div>' +
       '<button type="submit" class="btn-gold" style="width:100%">Send reset link</button>' +
       '<div id="authErr" class="auth-err" role="alert"></div>' +
@@ -6013,7 +6007,7 @@ function gameTab(i) {
   modal(`<div style="text-align:left">
     <h2 style="margin:0 0 10px;font-size:18px">🎲 Games at the Hơi</h2>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${tabs}</div>
-    <div style="max-height:62vh;overflow-y:auto">${GAMES[i].html}</div>
+    <div class="scroll-fade" style="max-height:62vh;overflow-y:auto">${GAMES[i].html}</div>
   </div>
   <button class="btn-line" style="width:100%;margin-top:12px" onclick="closeModal()">Close</button>`);
 }
@@ -6501,7 +6495,7 @@ function closeSidebar() {
   if (innerWidth <= 680 && _cs.classList.contains('spot') && svShown(_cs)) {
     clearTimeout(window._svMotionT);
     _cs.style.height = _cs.getBoundingClientRect().height + 'px';
-    _cs.style.transition = 'transform var(--dur-sheet) var(--ease-out)';
+    _cs.style.transition = 'transform var(--t-enter) var(--ease)';
     window._svMotionT = setTimeout(() => {
       _cs.style.height = '';
       _cs.style.transition = '';
@@ -6822,7 +6816,7 @@ async function manageAnnouncements() {
         .join('')
     : '<div style="color:var(--muted);font-size:13px">No announcements yet.</div>';
   modal(
-    `<h2 style="margin:0 0 10px">📣 Manage announcements</h2><div style="max-height:60vh;overflow-y:auto">${rows}</div><button class="btn-line" style="width:100%;margin-top:10px" onclick="closeModal()">Close</button>`,
+    `<h2 style="margin:0 0 10px">📣 Manage announcements</h2><div class="scroll-fade" style="max-height:60vh;overflow-y:auto">${rows}</div><button class="btn-line" style="width:100%;margin-top:10px" onclick="closeModal()">Close</button>`,
   );
 }
 function editAnnouncement(id) {
@@ -6927,7 +6921,7 @@ function renderAdmin(tab) {
   } else if (tab === 'spots') {
     body = `<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
       <b style="font-size:13px">${d.spots.length} spots total</b>
-      <select id="adminSpotFilter" onchange="filterAdminSpots()" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px">
+      <select id="adminSpotFilter" onchange="filterAdminSpots()" style="padding:5px 8px;border:1px solid var(--line-2);border-radius:var(--r-sm);font-size:13px">
         <option value="all">All spots</option>
         <option value="unverified">Unverified only</option>
         <option value="reported">Reported only</option>
@@ -8995,7 +8989,7 @@ function maybeShowEmailVerified() {
 }
 function showAbout() {
   modal(
-    '<div style="text-align:center;max-height:76vh;overflow-y:auto">' +
+    '<div class="scroll-fade" style="text-align:center;max-height:76vh;overflow-y:auto">' +
       '<div style="font-size:42px;margin-bottom:4px">🍺</div>' +
       '<h2 style="margin:0 0 2px">About Bác Hơi</h2>' +
       '<div style="font-size:12px;color:var(--muted);margin-bottom:14px">v' +
@@ -9019,7 +9013,7 @@ function showHelp() {
     b +
     '</div></details>';
   modal(
-    '<div style="max-height:78vh;overflow-y:auto;text-align:left;padding-right:4px">' +
+    '<div class="scroll-fade" style="max-height:78vh;overflow-y:auto;text-align:left;padding-right:4px">' +
       '<h2 style="margin:0 0 4px">❓ Help &amp; FAQ</h2>' +
       '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Everything you can do on Bác Hơi — tap a topic to expand.</p>' +
       s('🚀 Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely — you only need a free account to add spots, write reviews, or upload photos.') +
@@ -9047,7 +9041,7 @@ function showHelp() {
 }
 function policyModal(title, updated, bodyHtml) {
   modal(
-    '<div style="max-height:76vh;overflow-y:auto;text-align:left;padding-right:4px">' +
+    '<div class="scroll-fade" style="max-height:76vh;overflow-y:auto;text-align:left;padding-right:4px">' +
       '<h2 style="margin:0 0 2px">' +
       title +
       '</h2>' +
