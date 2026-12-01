@@ -1,5 +1,5 @@
 /* Bác Hơi — Service Worker */
-const SHELL_CACHE = 'biahoi-shell-v118';
+const SHELL_CACHE = 'biahoi-shell-v119';
 const CDN_CACHE   = 'biahoi-cdn-v1';
 
 const SHELL_URLS = [
@@ -23,10 +23,12 @@ const CDN_HOSTS = [
 /* ── Install: pre-cache app shell ── */
 // An update waits here until the user taps Refresh in the app (see below),
 // so a page never switches versions underneath someone.
+// {cache: 'reload'} skips the browser's HTTP cache, so a new version caches
+// the files actually on the server, not older copies the browser kept.
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(SHELL_CACHE)
-      .then(c => c.addAll(SHELL_URLS))
+      .then(c => c.addAll(SHELL_URLS.map(u => new Request(u, { cache: 'reload' }))))
   );
 });
 
@@ -71,7 +73,10 @@ self.addEventListener('fetch', e => {
   // App shell — network-first, fall back to cache when offline
   if (url.hostname === self.location.hostname && e.request.method === 'GET') {
     e.respondWith(
-      fetch(e.request)
+      // 'no-cache' checks with the server every time (a small "not modified"
+      // reply when nothing changed), so a refresh after a deploy gets the new
+      // files rather than a copy the browser may keep for up to 10 minutes.
+      fetch(e.request, { cache: 'no-cache' })
         .then(res => {
           if (res.ok) {
             // Copy now: the browser starts reading res as soon as it's returned.

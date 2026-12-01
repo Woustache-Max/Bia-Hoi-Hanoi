@@ -49,7 +49,7 @@
 </div>
 <script>
 window._splashStart=Date.now();
-(function(){var w=document.getElementById('splashBubbles');if(w){for(var i=0;i<28;i++){var b=document.createElement('span');b.className='sbub';var sz=4+Math.random()*7;b.style.width=b.style.height=sz+'px';b.style.left=(Math.random()*100)+'%';b.style.background=Math.random()<0.4?'rgba(255,255,255,.55)':'rgba(255,240,205,.6)';var d=2.8+Math.random()*2.8;b.style.animationDuration=d+'s';b.style.animationDelay=(-Math.random()*d)+'s';w.appendChild(b);}}
+(function(){var w=document.getElementById('splashBubbles');if(w){for(var i=0;i<28;i++){var b=document.createElement('span');b.className='sbub';var sz=4+Math.random()*7;b.style.width=b.style.height=sz+'px';b.style.left=(Math.random()*100)+'%';b.style.setProperty('--sb-y',(6+Math.random()*82)+'%');b.style.background=Math.random()<0.4?'rgba(255,255,255,.55)':'rgba(255,240,205,.6)';var d=2.8+Math.random()*2.8;b.style.animationDuration=d+'s';b.style.animationDelay=(-Math.random()*d)+'s';w.appendChild(b);}}
 setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
 </script>
 <div id="app">

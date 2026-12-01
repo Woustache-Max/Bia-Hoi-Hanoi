@@ -1455,34 +1455,49 @@ form textarea {
   opacity: 0;
   pointer-events: none;
 }
+/* The splash's resting look is its finished state: logo, tagline and bubbles
+   all visible. Motion is added on top only for people who haven't asked
+   for less (see the no-preference block below), so with reduced motion
+   the splash still shows everything, just still. */
 .splash-logo {
   width: min(40vw, 150px);
   height: min(40vw, 150px);
   border-radius: 24px;
   z-index: 2;
-  animation: splashReveal 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 .splash-tag {
   font-size: 15px;
   font-weight: 600;
   color: #fff1cf;
   z-index: 2;
-  opacity: 0;
-  animation: splashTag 0.9s ease 0.7s both;
 }
 .splash-bubbles {
   position: absolute;
   inset: 0;
   z-index: 1;
 }
+/* Still bubbles sit at a random height (--sb-y, set where they're made in
+   index.html); rising ones start below the screen. */
 .sbub {
   position: absolute;
-  bottom: -14px;
+  bottom: var(--sb-y, 40%);
   border-radius: 50%;
-  opacity: 0;
-  animation-name: sRise;
-  animation-iteration-count: infinite;
-  animation-timing-function: ease-in;
+  opacity: 0.7;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .splash-logo {
+    animation: splashReveal 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  .splash-tag {
+    animation: splashTag 0.9s ease 0.7s both;
+  }
+  .sbub {
+    bottom: -14px;
+    opacity: 0;
+    animation-name: sRise;
+    animation-iteration-count: infinite;
+    animation-timing-function: ease-in;
+  }
 }
 .fi-add-btn {
   color: var(--gold);
@@ -1822,7 +1837,12 @@ form textarea {
       0 0 18px 6px rgba(255, 215, 64, 0.55);
   }
 }
+/* The ring's first frame is also its resting look, so it stays when
+   animations are off for reduced motion. */
 .gold-anim {
+  box-shadow:
+    0 0 0 3px #f5a623,
+    0 0 10px 3px rgba(245, 166, 35, 0.4);
   animation: goldBorder 2s linear infinite;
   border-radius: 50%;
 }
