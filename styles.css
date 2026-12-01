@@ -3743,3 +3743,55 @@ html.motion-off img:not(.ph-loaded) {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
+
+/* ============================================================
+   ORIGIN-AWARE MOTION — popovers grow out of their trigger and
+   shrink back into it. Motion off (the guard above) makes these
+   instant; app.js also skips the close wait.
+   ============================================================ */
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes popOut {
+  to {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
+  }
+}
+@keyframes panelOut {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
+  }
+}
+/* Account menu: out of the avatar (top right). Logo menu: out of the
+   menu button (top left). */
+.user-menu {
+  transform-origin: top right;
+  animation: popIn var(--t-enter) var(--ease);
+}
+#logoMenu {
+  transform-origin: top left;
+}
+.user-menu.pop-out {
+  animation: popOut var(--t-state) var(--ease) forwards;
+  pointer-events: none;
+}
+/* Filter panel: out of the Filters button (app.js sets --pop-x). */
+.filters.open {
+  transform-origin: var(--pop-x, 0px) 0;
+  animation: panelIn var(--t-enter) var(--ease);
+}
+.filters.open.pop-out {
+  animation: panelOut var(--t-state) var(--ease) forwards;
+  pointer-events: none;
+}

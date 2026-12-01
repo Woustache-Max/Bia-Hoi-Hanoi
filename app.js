@@ -322,7 +322,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.27.1';
+const APP_VERSION = '0.28.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -1315,7 +1315,7 @@ function svGalleryHTML(s) {
   const slides = order
     .map(
       (pi, k) =>
-        `<button type="button" class="sv-slide" onclick="viewPhoto('${s.id}',${pi})" aria-label="Open photo ${k + 1} of ${n}"><img src="${esc(photos[pi].url)}" alt=""${k ? ' loading="lazy"' : ''} decoding="async"></button>`,
+        `<button type="button" class="sv-slide" onclick="viewPhoto('${s.id}',${pi},this)" aria-label="Open photo ${k + 1} of ${n}"><img src="${esc(photos[pi].url)}" alt=""${k ? ' loading="lazy"' : ''} decoding="async"></button>`,
     )
     .join('');
   const dots =
@@ -1394,7 +1394,7 @@ function spotViewHTML(s) {
       )
     : 0;
   const thumb = cover
-    ? `<button type="button" class="sv-thumb" onclick="event.stopPropagation();viewPhoto('${id}',${coverIdx})" aria-label="Open photo of ${esc(s.name)}"><img src="${esc(cover)}" alt=""></button>`
+    ? `<button type="button" class="sv-thumb" onclick="event.stopPropagation();viewPhoto('${id}',${coverIdx},this)" aria-label="Open photo of ${esc(s.name)}"><img src="${esc(cover)}" alt=""></button>`
     : '<span class="sv-thumb sv-thumb-ph" aria-hidden="true">🍺</span>';
   const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
   const dm = window._me
@@ -2223,7 +2223,7 @@ function restoreReviewDraft(id) {
 }
 function photoStripHTML(s) {
   const admin = cur && cur.role === 'admin';
-  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img src="${esc(p.url)}" onclick="viewPhoto('${s.id}',${i})" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">✕</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? '★ Cover' : '☆ Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? '❤️' : '🤍'}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet — be the first to add one!</div>';
+  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img src="${esc(p.url)}" onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">✕</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? '★ Cover' : '☆ Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? '❤️' : '🤍'}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet — be the first to add one!</div>';
 }
 async function showDetail(id) {
   clearEditPin();
@@ -2858,15 +2858,201 @@ async function likePhoto(photoId, spotId) {
   }
   showDetail(spotId);
 }
-function viewPhoto(spotId, i) {
+function viewPhoto(spotId, i, origin) {
   const s = byId(spotId);
   if (!s || !s.photos || !s.photos.length) return;
+  lbStopMotion();
   _lbPhotos = s.photos;
   _lbIdx = i || 0;
   window._lbSpotId = spotId;
+  _lbOrigin = { el: origin || null, idx: _lbIdx };
   renderLightbox();
   document.getElementById('photoLightbox').classList.add('open');
   document.addEventListener('keydown', lbKey);
+  lbAnimateOpen(origin);
+}
+
+/* Lightbox motion: the photo grows out of the thumbnail that was tapped and
+   shrinks back into it on close (FLIP with a crop that matches the
+   thumbnail's cover crop and corners). Uses the --t-enter/--t-state and
+   --ease tokens; with motion off it opens and closes at once. */
+let _lbOrigin = null;
+let _lbAnims = [];
+let _lbGen = 0;
+function cssToken(name) {
+  return getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
+}
+function cssMs(name, fallback) {
+  const v = cssToken(name);
+  const n = parseFloat(v);
+  if (!isFinite(n)) return fallback;
+  return /ms$/.test(v) ? n : n * 1000;
+}
+function lbStopMotion() {
+  _lbGen++;
+  _lbAnims.forEach((a) => a.cancel());
+  _lbAnims = [];
+  const box = document.getElementById('photoLightbox');
+  const img = document.getElementById('lbImg');
+  if (box) box.style.pointerEvents = '';
+  if (img) img.style.visibility = '';
+}
+// Shown on screen and not clipped away (a carousel slide scrolled out of view).
+function lbOnScreen(el) {
+  if (!el || !el.isConnected) return false;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  if (cx < 0 || cy < 0 || cx > innerWidth || cy > innerHeight) return false;
+  for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+    const cs = getComputedStyle(a);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+      const ar = a.getBoundingClientRect();
+      if (cx < ar.left || cx > ar.right || cy < ar.top || cy > ar.bottom)
+        return false;
+    }
+  }
+  return true;
+}
+// The on-screen thumbnail for the photo now showing, if there is one.
+function lbOriginNow() {
+  const o = _lbOrigin && _lbOrigin.idx === _lbIdx ? _lbOrigin.el : null;
+  const pick = (el) => (el && el.tagName !== 'IMG' && el.querySelector('img')) || el;
+  if (o && lbOnScreen(pick(o))) return pick(o);
+  const sid = window._lbSpotId;
+  if (!sid) return null;
+  const box = document.getElementById('photoLightbox');
+  const list = document.querySelectorAll(
+    '[onclick*="viewPhoto(\'' + sid + '\',' + _lbIdx + ',"]',
+  );
+  for (const el of list) {
+    if (box.contains(el)) continue;
+    if (lbOnScreen(pick(el))) return pick(el);
+  }
+  return null;
+}
+// Transform + crop that make the full photo sit exactly over the thumbnail.
+function lbFlip(thumb, img) {
+  if (!thumb) return null;
+  const T = thumb.getBoundingClientRect();
+  const F = img.getBoundingClientRect();
+  if (!T.width || !T.height || !F.width || !F.height) return null;
+  const s = Math.max(T.width / F.width, T.height / F.height);
+  const ix = Math.max(0, (F.width - T.width / s) / 2);
+  const iy = Math.max(0, (F.height - T.height / s) / 2);
+  const rad = (parseFloat(getComputedStyle(thumb).borderTopLeftRadius) || 0) / s;
+  const dx = T.left + T.width / 2 - (F.left + F.width / 2);
+  const dy = T.top + T.height / 2 - (F.top + F.height / 2);
+  return {
+    transform: `translate(${dx}px,${dy}px) scale(${s})`,
+    clipPath: `inset(${iy}px ${ix}px round ${rad}px)`,
+  };
+}
+const LB_SHUT = { transform: 'none', clipPath: 'inset(0px 0px round 8px)' };
+function lbAnimateOpen(origin) {
+  if (motionReduced()) return;
+  const gen = _lbGen;
+  const box = document.getElementById('photoLightbox');
+  const img = document.getElementById('lbImg');
+  const dur = cssMs('--t-enter', 320);
+  const ease = cssToken('--ease') || 'ease-out';
+  const opt = { duration: dur, easing: ease };
+  _lbAnims.push(
+    box.animate(
+      [{ backgroundColor: 'rgba(0,0,0,0)' }, { backgroundColor: 'rgba(0,0,0,0.92)' }],
+      opt,
+    ),
+  );
+  [...box.children]
+    .filter((c) => c !== img)
+    .forEach((c) =>
+      _lbAnims.push(
+        c.animate([{ opacity: 0 }, { opacity: 1 }], {
+          ...opt,
+          delay: dur * 0.35,
+          fill: 'backwards',
+        }),
+      ),
+    );
+  const thumb =
+    origin && lbOnScreen((origin.tagName !== 'IMG' && origin.querySelector('img')) || origin)
+      ? (origin.tagName !== 'IMG' && origin.querySelector('img')) || origin
+      : null;
+  const grow = () => {
+    if (gen !== _lbGen) return;
+    img.style.visibility = '';
+    const from = lbFlip(thumb, img);
+    _lbAnims.push(
+      from
+        ? img.animate([from, LB_SHUT], opt)
+        : img.animate(
+            [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }],
+            opt,
+          ),
+    );
+  };
+  // The full photo's size is only known once it has loaded (usually at once:
+  // it is the same file as the thumbnail).
+  if (img.complete && img.naturalWidth) grow();
+  else {
+    img.style.visibility = 'hidden';
+    let fired = false;
+    const once = () => {
+      if (fired) return;
+      fired = true;
+      grow();
+    };
+    img.decode().then(once, once);
+    setTimeout(once, 400);
+  }
+}
+function lbAnimateClose(done) {
+  if (motionReduced()) {
+    done();
+    return;
+  }
+  const gen = _lbGen;
+  const box = document.getElementById('photoLightbox');
+  const img = document.getElementById('lbImg');
+  const opt = {
+    duration: cssMs('--t-state', 200),
+    easing: cssToken('--ease') || 'ease-out',
+    fill: 'forwards',
+  };
+  box.style.pointerEvents = 'none';
+  const to = img.naturalWidth ? lbFlip(lbOriginNow(), img) : null;
+  const main = to
+    ? img.animate([LB_SHUT, to], opt)
+    : img.animate(
+        [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)' }],
+        opt,
+      );
+  _lbAnims.push(main);
+  _lbAnims.push(
+    box.animate(
+      [{ backgroundColor: 'rgba(0,0,0,0.92)' }, { backgroundColor: 'rgba(0,0,0,0)' }],
+      opt,
+    ),
+  );
+  [...box.children]
+    .filter((c) => c !== img)
+    .forEach((c) =>
+      _lbAnims.push(
+        c.animate([{ opacity: 1 }, { opacity: 0 }], { ...opt, duration: opt.duration * 0.6 }),
+      ),
+    );
+  main.finished.then(
+    () => {
+      if (gen !== _lbGen) return;
+      done();
+      lbStopMotion();
+    },
+    () => {},
+  );
 }
 function renderLightbox() {
   const p = _lbPhotos[_lbIdx];
@@ -2934,8 +3120,12 @@ function lbReport() {
   reportContent('photo', p.id, 'photo');
 }
 function closeLightbox() {
-  document.getElementById('photoLightbox').classList.remove('open');
+  const box = document.getElementById('photoLightbox');
   document.removeEventListener('keydown', lbKey);
+  if (!box.classList.contains('open') || box.style.pointerEvents === 'none')
+    return;
+  lbStopMotion();
+  lbAnimateClose(() => box.classList.remove('open'));
 }
 function lbKey(e) {
   if (e.key === 'ArrowLeft') lbStep(-1);
@@ -5860,17 +6050,61 @@ function setUserLabel() {
   el.innerHTML = html;
   updateBell();
 }
+/* Popovers grow out of their trigger (transform-origin in styles.css) and
+   shrink back into it on close. Closing waits for the animation; with motion
+   off it is instant. A menu that is closing counts as closed. */
+function popIsOpen(el) {
+  return !!el && getComputedStyle(el).display !== 'none' && !el.classList.contains('pop-out');
+}
+function popShow(el, show) {
+  if (!el) return;
+  if (el._popDone) {
+    el.removeEventListener('animationend', el._popDone);
+    clearTimeout(el._popT);
+    el._popDone = null;
+  }
+  el.classList.remove('pop-out');
+  if (show) show();
+  else el.style.display = 'block';
+}
+function popHide(el, hide) {
+  hide = hide || (() => (el.style.display = 'none'));
+  if (!el || el.classList.contains('pop-out')) return;
+  // Already hidden (or hidden by its container): nothing to animate.
+  if (getComputedStyle(el).display === 'none') {
+    hide();
+    return;
+  }
+  if (motionReduced()) {
+    hide();
+    return;
+  }
+  el.classList.add('pop-out');
+  const done = (e) => {
+    if (e && e.target !== el) return;
+    el.removeEventListener('animationend', done);
+    clearTimeout(el._popT);
+    el._popDone = null;
+    if (!el.classList.contains('pop-out')) return;
+    el.classList.remove('pop-out');
+    hide();
+  };
+  el._popDone = done;
+  el.addEventListener('animationend', done);
+  el._popT = setTimeout(done, cssMs('--t-state', 200) + 150);
+}
 function toggleUserMenu() {
   const m = document.getElementById('userMenu');
   if (!m) return;
-  const open = m.style.display !== 'none';
-  m.style.display = open ? 'none' : 'block';
+  const open = popIsOpen(m);
+  if (open) popHide(m);
+  else popShow(m);
   setUserMenuExpanded(!open);
   if (!open) {
     setTimeout(() => {
       function outsideClick(e) {
         if (!document.getElementById('userDropWrap')?.contains(e.target)) {
-          m.style.display = 'none';
+          popHide(m);
           setUserMenuExpanded(false);
           document.removeEventListener('click', outsideClick);
         }
@@ -5881,7 +6115,7 @@ function toggleUserMenu() {
 }
 function closeUserMenu() {
   const m = document.getElementById('userMenu');
-  if (m) m.style.display = 'none';
+  if (m) popHide(m);
   setUserMenuExpanded(false);
 }
 function setUserMenuExpanded(open) {
@@ -5892,15 +6126,16 @@ function setUserMenuExpanded(open) {
 function toggleLogoMenu() {
   const m = document.getElementById('logoMenu');
   if (!m) return;
-  const open = m.style.display !== 'none';
-  m.style.display = open ? 'none' : 'block';
+  const open = popIsOpen(m);
+  if (open) popHide(m);
+  else popShow(m);
   setLogoMenuExpanded(!open);
   if (!open) {
     updateArchiveStat();
     setTimeout(() => {
       function outsideClick(e) {
         if (!document.getElementById('logoWrap')?.contains(e.target)) {
-          m.style.display = 'none';
+          popHide(m);
           setLogoMenuExpanded(false);
           document.removeEventListener('click', outsideClick);
         }
@@ -5911,7 +6146,7 @@ function toggleLogoMenu() {
 }
 function closeLogoMenu() {
   const m = document.getElementById('logoMenu');
-  if (m) m.style.display = 'none';
+  if (m) popHide(m);
   setLogoMenuExpanded(false);
 }
 function setLogoMenuExpanded(open) {
@@ -6600,7 +6835,20 @@ function openExplore() {
   }, 80);
 }
 function toggleFilters() {
-  document.getElementById('filters').classList.toggle('open');
+  const f = document.getElementById('filters');
+  const b = document.getElementById('filtersBtn');
+  const open = f.classList.contains('open') && !f.classList.contains('pop-out');
+  if (open) popHide(f, () => f.classList.remove('open'));
+  else {
+    popShow(f, () => f.classList.add('open'));
+    // The panel grows out of the Filters button.
+    if (b) {
+      const br = b.getBoundingClientRect();
+      const fr = f.getBoundingClientRect();
+      f.style.setProperty('--pop-x', Math.round(br.left + br.width / 2 - fr.left) + 'px');
+    }
+  }
+  if (b) b.setAttribute('aria-expanded', open ? 'false' : 'true');
 }
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;

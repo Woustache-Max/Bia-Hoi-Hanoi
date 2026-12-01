@@ -124,7 +124,7 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
           <input class="search" id="searchBox" placeholder="Search spots…" oninput="onSearch()">
           <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
         </div>
-        <button class="btn-line btn-sm" onclick="toggleFilters()">⚲ Filters</button>
+        <button class="btn-line btn-sm" id="filtersBtn" onclick="toggleFilters()" aria-expanded="false" aria-controls="filters">⚲ Filters</button>
         <button class="btn-line btn-sm tool-desktop" onclick="fiNav('new')" aria-label="What's New" title="What's New">✨<span class="near-lbl"> Latest</span></button>
         <button class="btn-line btn-sm tool-desktop" onclick="surpriseSpot()" aria-label="Random spot" title="Random spot — picks one on your screen">🔀<span class="near-lbl"> Random</span></button>
         <button class="btn-line btn-sm tool-desktop" id="nearMeBtn" onclick="nearMe()">📍<span class="near-lbl"> Near me</span></button>
