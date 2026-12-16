@@ -4758,6 +4758,43 @@ function wherePickPoint(lat, lng) {
 let _geoSeq = 0,
   _autoAddr = '',
   _autoDistrict = '';
+// Address in the app's style from Nominatim's Vietnamese address parts:
+// "Trịnh Công Sơn Street, Tây Hồ Ward". "Phố X" is "X Street", "Đường X" is
+// "X Road", "Đại lộ X" is "X Avenue"; lanes (Ngõ, Ngách, Hẻm, Kiệt) and generic
+// roads ("Đường tỉnh 356", "Quốc lộ 5") stay as they are. Outside Hanoi the city or
+// province is added. No house number: the one on the map is often not the sign's.
+function viAddress(a) {
+  const road = (r) => {
+    if (!r) return '';
+    const m = r.match(/^(Phố|Đường|Đại lộ)\s+(.+)$/);
+    // Only a proper name after the prefix: "Đường tỉnh 356" stays whole.
+    if (!m || !/^\p{Lu}/u.test(m[2])) return r;
+    return m[2] + ({ Phố: ' Street', Đường: ' Road', 'Đại lộ': ' Avenue' })[m[1]];
+  };
+  const UNITS = [
+    [/^Phường\s+/, ' Ward'],
+    [/^Xã\s+/, ' Commune'],
+    [/^Thị trấn\s+/, ' Town'],
+    [/^Đặc khu\s+/, ' Special Zone'],
+  ];
+  const unit = (u) => {
+    for (const [re, suf] of UNITS) if (re.test(u)) return u.replace(re, '') + suf;
+    return '';
+  };
+  // The ward is whichever part is a ward, commune, town or special zone; a
+  // residential group ("Tổ dân phố …") can sit where the ward usually is.
+  const ward = [a.suburb, a.city_district, a.quarter, a.village, a.town, a.county]
+    .filter(Boolean)
+    .map(unit)
+    .find(Boolean);
+  const cityRaw = a.city || a.state || a.province || '';
+  const city = cityRaw.replace(/^(Thành phố|Tỉnh)\s+/, '');
+  const inHanoi = areaKey(city).replace(/ /g, '') === 'hanoi';
+  return [road(a.road), ward || '', inHanoi ? '' : city]
+    .filter(Boolean)
+    .filter((x, i, arr) => arr.indexOf(x) === i)
+    .join(', ');
+}
 async function reverseGeocode(lat, lng, force) {
   const el = document.getElementById('f_addr');
   if (!el) return;
@@ -4767,16 +4804,14 @@ async function reverseGeocode(lat, lng, force) {
   el.placeholder = 'Looking up address…';
   try {
     const r = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=en`,
+      `https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat=${lat}&lon=${lng}&accept-language=vi`,
     );
     const d = await r.json();
     if (seq !== _geoSeq) return; // the pin moved again while this was loading
     const a = d.address || {};
-    const parts = [a.road, a.suburb || a.neighbourhood || a.quarter].filter(
-      Boolean,
-    );
-    if (fillAddr && parts.length) {
-      el.value = parts.join(', ');
+    const addr = viAddress(a);
+    if (fillAddr && addr) {
+      el.value = addr;
       _autoAddr = el.value;
     } else if (force) {
       showToast("Couldn't find an address for that spot.");
