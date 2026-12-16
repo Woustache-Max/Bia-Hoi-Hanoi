@@ -805,6 +805,12 @@ form textarea {
 .auth-err:empty {
   display: none;
 }
+.pw-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 4px 2px 0;
+}
 .auth-form .auth-err-action {
   min-height: 0;
   padding: 0;

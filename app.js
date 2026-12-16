@@ -5574,11 +5574,15 @@ async function changeAvatar() {
 /* ============================================================
    AUTH — sign up, login, logout
    ============================================================ */
-function pwField(id, placeholder, mb = '10px', autocomplete = 'new-password') {
-  return `<div style="position:relative;margin-bottom:${mb}">
-    <input id="${id}" type="password" autocomplete="${autocomplete}" placeholder="${placeholder}" style="width:100%;padding:8px 36px 8px 8px;border:1px solid var(--line-2);border-radius:var(--r-sm)">
+// Supabase → Authentication is set to the same minimum.
+const PW_MIN = 8;
+const PW_RULE = `At least ${PW_MIN} characters.`;
+// With hint set, the password rule shows under the field before anyone types.
+function pwField(id, placeholder, mb = '10px', autocomplete = 'new-password', hint = false) {
+  return `<div style="position:relative;margin-bottom:${hint ? '0' : mb}">
+    <input id="${id}" type="password" autocomplete="${autocomplete}" placeholder="${placeholder}"${hint ? ` minlength="${PW_MIN}" aria-describedby="${id}_hint"` : ''} style="width:100%;padding:8px 36px 8px 8px;border:1px solid var(--line-2);border-radius:var(--r-sm)">
     <span onclick="togglePw('${id}')" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:16px;user-select:none" id="${id}_eye">👁</span>
-  </div>`;
+  </div>${hint ? `<div class="pw-hint" id="${id}_hint" style="margin-bottom:${mb}">${PW_RULE}</div>` : ''}`;
 }
 function togglePw(id) {
   const el = document.getElementById(id);
@@ -5624,6 +5628,8 @@ function authErrorMessage(error, fallback) {
     return "Couldn't create your account with that display name. Please try a different one.";
   if (code === 'email_address_invalid' || msg.includes('validate email'))
     return 'Please enter a valid email address.';
+  if (code === 'weak_password' || msg.includes('password should be'))
+    return `Password must be at least ${PW_MIN} characters.`;
   return fallback;
 }
 function isUnconfirmedEmail(error) {
@@ -5651,7 +5657,7 @@ function authModal(signup) {
    <form class="auth-form" novalidate onsubmit="${signup ? 'doSignup()' : 'doLogin()'};return false">
      ${signup ? '<input id="a_name" type="text" autocomplete="nickname" placeholder="Display name" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">' : ''}
      <input id="a_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">
-     ${pwField('a_pw', 'Password', '6px', signup ? 'new-password' : 'current-password')}
+     ${pwField('a_pw', 'Password', '6px', signup ? 'new-password' : 'current-password', signup)}
      ${signup ? `${pwField('a_pw2', 'Confirm password', '6px')}` : ''}
      ${signup ? '<input id="a_code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invite code (optional)" placeholder="Invite code (optional)" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">' : ''}
      <div id="cfTurnstile" style="margin:8px 0;display:flex;justify-content:center"></div>
@@ -5827,8 +5833,8 @@ async function submitSignup() {
   if (!name || !email || !pw)
     return showAuthError('Please fill in name, email, and password.');
   if (pw !== pw2) return showAuthError("Passwords don't match.");
-  if (pw.length < 6)
-    return showAuthError('Password must be at least 6 characters.');
+  if (pw.length < PW_MIN)
+    return showAuthError(`Password must be at least ${PW_MIN} characters.`);
   const _ni = await nameIssue(name, null);
   if (_ni) return showAuthError(_ni);
   if (captchaPending()) return showAuthError(CAPTCHA_PENDING_MSG);
@@ -5947,7 +5953,7 @@ function setNewPasswordModal() {
     '<h2 style="margin:0 0 6px">Set a new password 🔒</h2>' +
       '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">Enter a new password for your account.</p>' +
       '<form class="auth-form" novalidate onsubmit="savePassword();return false">' +
-      pwField('np_pw', 'New password', '8px') +
+      pwField('np_pw', 'New password', '8px', 'new-password', true) +
       pwField('np_pw2', 'Confirm new password', '8px') +
       '<button type="submit" class="btn-gold" style="width:100%">Update password</button>' +
       '<div id="authErr" class="auth-err" role="alert"></div>' +
@@ -5961,13 +5967,13 @@ async function submitNewPassword() {
   const pw = val('np_pw'),
     pw2 = val('np_pw2');
   showAuthError('');
-  if (!pw || pw.length < 8)
-    return showAuthError('Password must be at least 8 characters.');
+  if (!pw || pw.length < PW_MIN)
+    return showAuthError(`Password must be at least ${PW_MIN} characters.`);
   if (pw !== pw2) return showAuthError("Passwords don't match.");
   const { error } = await db.auth.updateUser({ password: pw });
   if (error) return showAuthError(authErrorMessage(error, error.message));
   closeModal();
-  showToast("✅ Password updated — you're signed in.");
+  showToast("✅ Password updated. You're signed in.");
 }
 
 async function logout() {
