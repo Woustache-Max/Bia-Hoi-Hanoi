@@ -8,6 +8,30 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.29.0 (2026-12-16, cache v125)
+
+**Added**
+- **Mark closed** in Admin → Reports: closes the spot (it moves to Lost spots with its reviews and photos) and clears its reports in one tap.
+- **New badges:** Hơi Hopper (check in at 10 different spots), Bia Crawl (check in at 3 different spots in one night), Curator (a list with 5 or more spots), Keeper of the Candle (report a spot as closed, and an admin confirms it), Hoarder (save 10 spots).
+- Help lists every badge.
+- Two new areas: **Outer Hanoi** (inside Hanoi, outside the 12 urban areas) and **Outside Hanoi** (other provinces), picked automatically from the pin when adding a spot.
+- The password rule ("At least 8 characters.") shows under the password field when signing up or setting a new password.
+
+**Changed**
+- A spot creator's own review still shows, but no longer counts toward the spot's score or its place in Top rated.
+- Badges: 40 in all. Area Explorer is now City-Wide (6 areas), Area Champion is Deep in the Districts (all 12), Regular is Opinionated (10 reviews), Crowd Favourite is Uncle Approved (20 helpful votes) and Community Pillar is Full Uncle (50). Foodie needs 10 spots. Only Hanoi's 12 urban areas count toward the area badges. Everyone keeps the badges they earned under the old names.
+- Retired badges: the Uncle Approved and Full Uncle photo tags (and their checkboxes), Lensman, Streak, Safety Inspector and the 10-area City-Wide. King of Thumbs is gone from the Quests screen.
+- The Hall of Fame needs every badge except Keeper of the Candle.
+- Delete is now "Delete forever" on Reports, the admin Spots tab and the spot page, with a confirmation that suggests closing instead.
+- Sign-up needs 8 characters, the same as a password reset.
+- The welcome card reads "Vietnam's bia hơi map, born in Hanoi".
+- A spot without hours says "Hours not confirmed".
+
+**Fixed**
+- Closing a spot now clears its at-risk flag for good, not only on screen.
+
+---
+
 ## v0.28.0 (2026-12-01, cache v124)
 
 **Changed**
