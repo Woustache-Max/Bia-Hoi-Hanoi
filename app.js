@@ -1270,7 +1270,7 @@ function spotViewHTML(s) {
       'Hours',
       s.openH != null && s.closeH != null
         ? fmtHr(s.openH) + ' – ' + fmtHr(s.closeH)
-        : 'Unknown',
+        : 'Hours not confirmed',
     ],
     ['Price / glass', s.pricePerGlass || 'Unknown'],
     ['Payment', s.payment || 'Not listed'],
