@@ -122,8 +122,8 @@ const BADGES = [
   { id: 'curator', icon: '📋', name: 'Curator', desc: 'Made a list with 5 or more spots', goal: 5, sec: 'lists' },
   { id: 'hoarder', icon: '🔖', name: 'Hoarder', desc: 'Saved 10 spots', goal: 10, sec: 'lists' },
   /* Verified */
-  { id: 'verified_spot', icon: '✅', name: 'Legit', desc: 'Had one of your spots verified', goal: 1, sec: 'verified' },
-  { id: 'trusted', icon: '🌟', name: 'Trusted Local', desc: 'Had 10 of your spots verified', goal: 10, sec: 'verified' },
+  { id: 'verified_spot', icon: '✅', name: 'Legit', desc: 'Had one of your spots verified by someone else', goal: 1, sec: 'verified' },
+  { id: 'trusted', icon: '🌟', name: 'Trusted Local', desc: 'Had 10 of your spots verified by others', goal: 10, sec: 'verified' },
   /* Explorer: only Hanoi's 12 urban areas count toward the two area badges */
   { id: 'district_explorer', icon: '🗺️', name: 'City-Wide', desc: 'Reviewed spots in 6 of Hanoi’s 12 urban areas', goal: 6, sec: 'explorer' },
   { id: 'all_districts', icon: '👑', name: 'Deep in the Districts', desc: 'Reviewed a spot in all 12 Hanoi urban areas', goal: 12, sec: 'explorer' },
@@ -180,7 +180,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.29.0';
+const APP_VERSION = '0.29.1';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -1232,7 +1232,7 @@ function svRatingsHTML(s) {
 }
 function spotViewHTML(s) {
   const id = s.id;
-  const canVerify = canVerifySpots() && !s.verified;
+  const canVerify = canVerifySpot(s) && !s.verified;
   const avg = spotAvg(s);
   const n = reviewCount(s);
   const pill = avg
@@ -2192,9 +2192,15 @@ async function showDetail(id) {
 function canVerifySpots() {
   return !!cur && (cur.role === 'active' || cur.role === 'admin');
 }
+// Nobody verifies their own spot by hand (the database refuses it for Active
+// members). Active members' new spots are still verified when they add them, but
+// Legit and Trusted Local only count spots someone else verified.
+function canVerifySpot(s) {
+  return canVerifySpots() && !!s && s.createdBy !== cur.id;
+}
 async function verifySpot(id) {
-  if (!canVerifySpots()) return;
   const s = byId(id);
+  if (!canVerifySpot(s)) return;
   const verifiedAt = new Date().toISOString().slice(0, 10);
   const { error } = await db
     .from('spots')
@@ -4490,7 +4496,7 @@ async function saveSpot(editId) {
   if (editId) {
     const existing = byId(editId);
     const update = { ...formData };
-    if (canVerifySpots() && !existing.verified) {
+    if (canVerifySpot(existing) && !existing.verified) {
       update.verified = true;
       update.verified_by = cur.id;
       update.verified_at = new Date().toISOString().slice(0, 10);
@@ -4513,7 +4519,7 @@ async function saveSpot(editId) {
       vibes,
       desc: formData.description,
     });
-    if (canVerifySpots() && !existing.verified) {
+    if (canVerifySpot(existing) && !existing.verified) {
       existing.verified = true;
       existing.verifiedBy = cur.id;
       existing.verifiedAt = update.verified_at;
@@ -8121,7 +8127,10 @@ function badgeCounts(uid) {
   const myPhotos = spots.flatMap((s) =>
     (s.photos || []).filter((p) => p.uploaded_by === uid),
   );
-  const myVerified = mySpots.filter((s) => s.verified).length;
+  // Only spots someone else verified: auto-verified spots don't count.
+  const myVerified = mySpots.filter(
+    (s) => s.verified && s.verifiedBy && s.verifiedBy !== uid,
+  ).length;
   const helpfulVotes = myReviews.reduce(
     (a, r) => a + (r.helpful || []).length,
     0,

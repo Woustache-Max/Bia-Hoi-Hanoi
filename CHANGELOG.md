@@ -8,6 +8,17 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.29.1 (2026-12-16, cache v126)
+
+**Changed**
+- Legit and Trusted Local count only spots verified by someone else. Active members' new spots are still verified when they add them, but that no longer earns these badges.
+- Nobody can verify their own spot by hand: the Verify button doesn't show on your own spots, and editing your own spot no longer verifies it.
+
+**Security**
+- Only admins can change a spot's status and its other admin-only details. A spot's creator can edit only its normal details.
+
+---
+
 ## v0.29.0 (2026-12-16, cache v125)
 
 **Added**
