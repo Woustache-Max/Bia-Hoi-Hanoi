@@ -4,7 +4,383 @@ A running log of notable changes to the Bác Hơi app. Newest first.
 Format: date → Added / Changed / Fixed / Ops.
 Outstanding work is in the "Planned / Outstanding" section below and, with priorities, in `PROGRESS-CHECKLIST.md`.
 
-**Versioning rule:** bump `APP_VERSION` in `app.js` on *every* change — patch (0.9.**x**) for fixes/tweaks, minor (0.**x**.0) for new features — alongside the `sw.js` cache bump. Promote to **1.0.0** at the public launch.
+**Versioning rule:** bump `APP_VERSION` in `app.js` for every release, together with the `sw.js` cache (`SHELL_CACHE`): patch (0.27.**x**) for fixes and tweaks, minor (0.**x**.0) for new features. When a batch of work spans several commits, bump once, in the batch's last commit. Promote to **1.0.0** at the public launch. Each entry below notes its service worker cache version.
+
+---
+
+## v0.28.0 (2026-12-01, cache v124)
+
+**Changed**
+- Menus, the filter panel and the photo viewer now grow out of the button that opened them, and shrink back into it when closed.
+- The Filters button tells screen readers whether the panel is open.
+
+---
+
+## v0.27.1 (2026-12-01, cache v123)
+
+**Changed**
+- Page titles use a colon instead of a dash.
+- Search engines may show large image previews, and the site now describes itself (name, address, logo) in structured data.
+
+---
+
+## v0.27.0 (2026-12-01, cache v122)
+
+**Added**
+- Empty states (icon, title, a line of help and a button) for Saved spots, a spot with no reviews, Notifications, your profile's Spots added, and searches with no results.
+
+**Changed**
+- Notifications name their spot ("found your review of Bia X helpful") and open the spot at that review.
+- Badge counts only include the 41 real badges, and every total reads 41.
+- The bottom bar says "Nearby" so it stays on one line on small phones.
+- Spot rows only put "·" between details that are there.
+
+---
+
+## v0.26.0 (2026-12-01, cache v121)
+
+**Added**
+- Skeleton loaders: placeholder rows while the spot list loads, a detail skeleton when opening a spot from a link, and a placeholder in each photo's box until it loads, then a short fade-in.
+- Placeholders follow the theme and stay still when animations are off. The old list skeleton, which glared in dark mode, is gone.
+
+---
+
+## v0.25.0 (2026-12-01, cache v120)
+
+**Added**
+- Nine new vibes: English-friendly, Great food, Indoor, Outdoor, Air-conditioned, Shaded, Spacious, Sports on TV and Late night.
+- **Animations** setting in the account menu: Follow system (default), On or Off. Applies at once and is remembered on the device.
+
+**Changed**
+- Seating removed from the app. Spots keep any seating already saved, but it is no longer shown or asked for, and no longer counts towards a "complete" spot.
+- The splash always animates, whatever the Animations setting.
+
+---
+
+## v0.24.1 (2026-12-01, cache v119)
+
+**Fixed**
+- After a deploy, a new version now picks up the files actually on the server instead of older copies the browser kept, and a refresh gets the new files.
+- With reduced motion, the splash shows its logo and bubbles (still) instead of a blank screen. The Hall of Fame gold ring keeps its ring when animations are off.
+
+---
+
+## v0.24.0 (2026-12-01, cache v118)
+
+**Added**
+- A seating picker in the add-a-spot form (removed again in v0.25.0).
+
+**Fixed**
+- On phones, the account menu stops above the bottom bar and scrolls to its last item.
+
+---
+
+## v0.23.0 (2026-12-01, cache v117)
+
+**Added**
+- **"A new version is ready"** prompt with a Refresh button when an update has installed. Nothing reloads without a tap. The app checks for updates whenever it comes back into view.
+
+**Fixed**
+- Toasts are readable in dark mode.
+
+---
+
+## v0.22.0 (2026-12-01, cache v116)
+
+**Changed**
+- **Design system** across the app: one scale for corner radii, layered shadows, soft borders and motion timing. Buttons and chips press in slightly when tapped; gold buttons get a gold shadow.
+- One selected state for chips (gold outline, gold tint and a check).
+- Scrolling areas in modals, the admin panel and the desktop list fade at their edges.
+- Reduced-motion users get no transitions or animations.
+
+**Fixed**
+- Sign-in links and error text are easier to read in both themes.
+
+---
+
+## v0.21.4 (2026-12-01, cache v115)
+
+**Added**
+- Favicons, a `robots.txt`, a sitemap and a styled 404 page (available offline).
+
+**Changed**
+- Borderless app icons.
+- About and the Privacy Policy no longer use em dashes.
+
+---
+
+## v0.21.3 (2026-12-01, cache v114)
+
+_v0.21.0 to v0.21.2 were never released; the version went straight from 0.20.2 to 0.21.3._
+
+**Changed**
+- **Spot view redesign.** On phones, one sheet opens at about a third of the screen (cover, name, rating, chips, and Check in / Directions / Share) and expands to nearly full height with a swipeable photo gallery, all five rating categories as bars, Good to know, Vibe, Last checked in and reviews. Close with ✕, by dragging down or by tapping the map; Back steps full, then peek, then closed. Desktop keeps its side panel.
+
+**Fixed**
+- Dark-mode contrast in the spot view, the review form, gold buttons and the bottom-bar Add button.
+
+---
+
+## v0.20.2 (2026-11-01, cache v110)
+
+**Fixed**
+- Add sits exactly in the centre of the bottom bar, and the bar clears the phone's home indicator.
+
+---
+
+## v0.20.1 (2026-10-31, cache v109)
+
+**Changed**
+- Check-ins are private: other people see totals and "last checked in", not who checked in. "This week" and The Usual's progress use totals.
+- Privacy Policy and Terms explain private check-ins and give a contact address.
+
+---
+
+## v0.20.0 (2026-10-31, cache v108)
+
+**Changed**
+- The server now confirms check-ins (within 250 m, at most every 8 hours) and Hall of Fame titles. Your location is used for the check and not stored.
+- Trying to post a second review for a spot offers to edit your existing one.
+- Admin panel: a Badge check list that flags saved badges the rules can't confirm. It only reports.
+- The Privacy Policy now says exactly when your location is used (Near me, check-ins, Hết bia, and the address lookup for a new pin).
+
+---
+
+## v0.19.1 (2026-10-31, cache v107)
+
+**Security**
+- Stored text and links are escaped everywhere they're shown, and photo links must point at the app's own storage.
+
+**Fixed**
+- Hết bia shows once on the spot page, not twice.
+
+---
+
+## v0.19.0 (2026-10-31, cache v106)
+
+**Added**
+- **Hết bia** ("out of beer"): signed-in users within 250 m of a spot can flag that it has run out, or say the beer's back. The pin fades and gets a red tag, the list and popup show it, and the spot leaves "Open now". A flag clears at 6am Hanoi time. Explained in Help.
+
+---
+
+## v0.18.1 (2026-10-31, cache v105)
+
+**Changed**
+- "District" is now "Area" in filters, forms, spot details, badges (Area Explorer, Area Champion; everyone keeps what they earned), Help, the Admin panel and the spots CSV.
+
+**Fixed**
+- Cancelling an edit no longer throws away an add-a-spot draft.
+
+---
+
+## v0.18.0 (2026-10-31, cache v104)
+
+**Added**
+- The edit form can move a spot's pin (drag on desktop, "Move pin on map" on phones), with Undo and an optional address update.
+- One-line hints on the vibe and verified filters.
+
+**Changed**
+- Distance options are 500m, 1km, 5km and Any (saved choices move to the nearest option).
+- Reviews and notifications show relative dates ("4 months ago"), with the exact date on hover.
+- Notifications name their spot.
+- "No food rating yet" instead of a missing row.
+- Guests see one sign-in card instead of a review form they can't use.
+- On phones the search bar hides on spot details and spot forms.
+- Screen readers get names for every close, clear and delete button and for map markers.
+
+**Fixed**
+- Pages are saved for offline use reliably (fixed a service worker error).
+- The Near me label stays on one line.
+
+---
+
+## v0.17.0 (2026-10-31, cache v103)
+
+**Changed**
+- The invite code is gone from sign-up; roles are set by the server.
+- Only Active members and admins can verify spots.
+- Readable messages when a name is taken, reserved, blank or too long (on sign-up and rename), and when a check-in comes too soon.
+
+---
+
+## v0.16.0 (2026-10-31, cache v102)
+
+**Changed**
+- **Add a spot:** a draggable pin drops as the form opens; the form shows the pin and address instead of coordinates; hours start empty with an "I'm not sure" option; price is picked with chips; afterwards the app offers "Rate it now?".
+- The account button is a pill, and both menus are labelled.
+
+**Fixed**
+- Buttons on light map popups were invisible.
+- An auto-filled address no longer starts a draft on its own.
+
+---
+
+## v0.15.0 (2026-10-31, cache v101)
+
+**Changed**
+- A burger menu button replaces the arrow next to the title.
+- The age check is part of the welcome card (one screen instead of two).
+- The install banner appears only after you save a spot or check in.
+- Games and Add spot each have one entry point.
+- Like is for photos, Save is for spots, and the wording says so.
+- Lost spots and Ghost pins are one page.
+- The account menu is grouped into sections.
+- The Usual now means 5 check-ins at the same spot; badge wording and counts corrected.
+
+---
+
+## v0.14.0 (2026-10-31, cache v100)
+
+**Changed**
+- The list shows only the spots inside the current map view.
+- Top rated needs reviews from at least two different people and weights rating counts more firmly.
+
+**Fixed**
+- Spots failing to open after a quick Back.
+
+---
+
+## v0.13.0 (2026-10-31, cache v99)
+
+**Changed**
+- **Top rated** uses a weighted score, counts only each person's latest review, leaves out a spot creator's own review, and explains its order.
+- If you've already reviewed a spot, the app offers to edit your review instead of adding a second.
+- Beer Sommelier is earned for rating beer at 10 spots, whatever the score.
+- "No check-ins yet" instead of "Not yet confirmed".
+
+---
+
+## v0.12.0 (2026-10-31, cache v98)
+
+**Added**
+- Drafts: an unfinished add-a-spot form (fields, pin and map view) and an unfinished review (text and ratings) survive closing or losing the page.
+
+**Fixed**
+- An unsaved review is kept when a photo finishes uploading.
+- The open panel no longer rebuilds itself when the phone wakes up.
+
+---
+
+## v0.11.0 (2026-10-31, cache v97)
+
+Version set for the sign-in and UX fixes batch (v0.10.10 to v0.10.22). No further changes.
+
+---
+
+## v0.10.10 to v0.10.22 (2026-10-31, cache v85 to v97)
+
+**Changed**
+- **Sign-in:** real forms (Enter submits, password managers work), 16px fields 44px tall, a loading state, and specific errors shown inline instead of in popups. The captcha uses the light theme, resets after a failed attempt and offers a retry if it fails.
+- Announcements show to returning visitors only.
+- Spot details and the add-a-spot form open scrolled to the top.
+- The opening map view frames all the spots, and the map resizes properly on rotation.
+- Added a proprietary licence and copyright notice.
+
+**Fixed**
+- Grey map when zooming in on spots close together.
+
+---
+
+## v0.10.9 (2026-10-10, cache v84)
+
+**Changed**
+- The "Local-only" vibe is now "Local favourite".
+
+---
+
+## v0.10.8 (2026-10-10, cache v83)
+
+**Added**
+- A celebration when you confirm your email after signing up.
+
+---
+
+## v0.10.7 (2026-10-10, cache v82)
+
+**Ops**
+- **Moved to bachoi.app.** The app is served from the custom domain at the root; share, invite and preview links all use the new address.
+
+---
+
+## v0.10.6 (2026-10-10, cache v81)
+
+**Fixed**
+- The basemap no longer shows a watermark.
+
+---
+
+## v0.10.5 (2026-07-12, cache v80)
+
+**Fixed**
+- Removed a duplicate welcome-card style.
+
+---
+
+## v0.10.4 (2026-07-12, cache v79)
+
+**Changed**
+- Code cleanup: removed a dead function and unused CSS.
+
+---
+
+## v0.10.3 (2026-07-12, cache v78)
+
+**Added**
+- **Part of the Family** badge, with an onboarding checklist that leads up to it.
+
+---
+
+## v0.10.2 (2026-07-12, cache v77)
+
+**Ops**
+- Added privacy-friendly Cloudflare Web Analytics.
+
+---
+
+## v0.10.1 (2026-07-11, cache v76)
+
+**Changed**
+- Newcomers can upload photos, up to 3 in total.
+
+---
+
+## v0.10.0 (2026-07-11, cache v75)
+
+**Added**
+- **Invite friends:** shareable invite links, credited to you when a friend signs up.
+
+---
+
+## v0.9.9 (2026-07-11, cache v74)
+
+**Added**
+- **Lists:** curated, shareable lists of spots.
+
+---
+
+## v0.9.8 (2026-07-11, cache v73)
+
+**Fixed**
+- A second Back after opening a panel no longer exits the app.
+
+---
+
+## v0.9.7 (2026-07-11, cache v72)
+
+**Added**
+- **Bia Hơi Wrapped**, a personal recap, and a tracker of the areas you've explored.
+
+---
+
+## v0.9.4 to v0.9.6 (2026-07-11, cache v71)
+
+_These were not logged one by one; they reached the repo together in a single sync commit._
+
+**Added**
+- List sorting: Top rated (weighted, so one 5-star review doesn't beat several good ones), 🔥 This week (most check-ins in the last 7 days) and Newest.
+
+**Ops**
+- The public repo now tracks only the files the live site needs; internal docs, database scripts and backups stay private.
 
 ---
 
@@ -52,15 +428,13 @@ Milestone marking the app as feature-complete and security-hardened, entering th
 
 ## Planned / Outstanding (not yet built)
 
-_Full prioritised list lives in `PROGRESS-CHECKLIST.md`._
+_Written at v0.9.0. Since then the custom domain (v0.10.7), analytics (v0.10.2), Privacy Policy, Terms and the 18+ check have shipped. The current prioritised list is kept privately in `PROGRESS-CHECKLIST.md`._
 
-- **Backups** — regular export of spots / reviews / photos / profiles (top priority).
+- **Automated backups** (an in-app one-click backup exists; automation is still to do).
 - **Bucket file-size + image-type limit** (Supabase → Storage → `spot-photos` → Settings).
-- **Privacy policy + Terms of use.**
-- **18+ age confirmation / disclaimer** (alcohol app) — before public launch.
-- **Cross-device test pass** — iOS Safari, Android, desktop.
-- Act on **tester feedback** (`BiaHoi_Feedback_Form`).
-- _Later:_ code cleanup / split, custom domain (`bachoi.app`), analytics (Plausible), push notifications.
+- **Cross-device test pass**: iOS Safari, Android, desktop.
+- Act on **tester feedback**.
+- _Later:_ push notifications.
 
 ---
 
