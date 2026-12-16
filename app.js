@@ -665,14 +665,25 @@ function countedReviews(s) {
       return true;
     });
 }
+// A spot creator's own review still shows, but it doesn't count toward the spot's
+// score or its place in Top rated.
+function scoredReviews(s) {
+  return countedReviews(s).filter(
+    (r) => !(r.userId && r.userId !== 'anon' && r.userId === s.createdBy),
+  );
+}
 function reviewCount(s) {
   return countedReviews(s).length;
+}
+// The number shown next to a score: the reviews that make up that score.
+function ratingCount(s) {
+  return scoredReviews(s).filter((r) => revAvg(r) > 0).length;
 }
 function myLatestReview(s) {
   return cur && s ? countedReviews(s).find((r) => r.userId === cur.id) : null;
 }
 function spotAvg(s) {
-  const a = countedReviews(s)
+  const a = scoredReviews(s)
     .map(revAvg)
     .filter((x) => x > 0);
   return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -1622,7 +1633,7 @@ function drawMarkers() {
         : '';
     const popAvg = spotAvg(s);
     m.bindPopup(
-      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(s.name)}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:700;padding:1px 7px;border-radius:12px">${popAvg.toFixed(1)} 🍺</span> <span style="color:#888;font-size:11px">(${reviewCount(s)} review${reviewCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No reviews yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details →</button></div>`,
+      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(s.name)}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:700;padding:1px 7px;border-radius:12px">${popAvg.toFixed(1)} 🍺</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details →</button></div>`,
       {
         maxWidth: 220,
         autoPanPaddingBottomRight: L.point(0, 80),
@@ -1868,7 +1879,7 @@ function sortBarHTML(sortByDist) {
     chip('new', 'Newest') +
     '</div>' +
     (m === 'top' && !sortByDist
-      ? '<div style="font-size:11px;color:var(--muted);padding:0 12px 6px">Ranked by rating and number of reviews. A spot needs reviews from 2 different people.</div>'
+      ? '<div style="font-size:11px;color:var(--muted);padding:0 12px 6px">Ranked by rating and number of reviews. A spot needs reviews from 2 different people, and its creator&#39;s own review doesn&#39;t count.</div>'
       : '')
   );
 }
@@ -1877,7 +1888,7 @@ function setSort(mode) {
   renderList();
 }
 function rankingAvg(s) {
-  const a = countedReviews(s)
+  const a = scoredReviews(s)
     .map(revAvg)
     .filter((x) => x > 0);
   return {
@@ -1885,11 +1896,11 @@ function rankingAvg(s) {
     avg: a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0,
   };
 }
-// Ranked spots need two different people. Anonymous reviews still count toward the
-// score, but they can't show that a second person was there.
+// Ranked spots need two different people besides the creator. Anonymous reviews still
+// count toward the score, but they can't show that a second person was there.
 function isRanked(s) {
   const people = new Set(
-    countedReviews(s)
+    scoredReviews(s)
       .filter((r) => r.userId && r.userId !== 'anon' && revAvg(r) > 0)
       .map((r) => r.userId),
   );
@@ -2099,7 +2110,7 @@ function renderListBody(sortByDist) {
           return a
             ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 7px;border-radius:20px">${a.toFixed(1)} 🍺</span>`
             : '<i style="color:var(--muted)">new</i>';
-        })()}&nbsp;${reviewCount(s) ? '(' + reviewCount(s) + ') ' : ''}${dtxt}${hotTag ? ' ' + hotTag : ''}</span>
+        })()}&nbsp;${ratingCount(s) ? '(' + ratingCount(s) + ') ' : ''}${dtxt}${hotTag ? ' ' + hotTag : ''}</span>
         <span>${[s.district ? esc(s.district) : '', s.pricePerGlass ? esc(s.pricePerGlass) : '', s.openH != null && s.closeH != null && !closed ? fmtHr(s.openH) + '–' + fmtHr(s.closeH) : ''].filter(Boolean).join(' · ')}</span></div>
       </div></div>`;
       })
@@ -4975,7 +4986,7 @@ function showSaved() {
             av.toFixed(1) +
             ' \u{1F37A}</span>'
           : '';
-        var rv = reviewCount(s) ? ' (' + reviewCount(s) + ')' : '';
+        var rv = ratingCount(s) ? ' (' + ratingCount(s) + ')' : '';
         return (
           '<div class="list-item" onclick="showDetail(\'' +
           s.id +
@@ -5299,7 +5310,7 @@ async function showProfile(uid) {
               esc(s.name) +
               '</h3><div class="meta"><span>' +
               avHtml +
-              (reviewCount(s) ? ' (' + reviewCount(s) + ')' : '') +
+              (ratingCount(s) ? ' (' + ratingCount(s) + ')' : '') +
               '</span><span>' +
               esc(s.district || '') +
               '</span></div></div></div>'
@@ -5397,7 +5408,7 @@ async function showProfile(uid) {
           return a
             ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 6px;border-radius:20px">${a.toFixed(1)} 🍺</span>`
             : '';
-        })()}&nbsp;${reviewCount(s) ? '(' + reviewCount(s) + ')' : ''}</span><span>${esc(s.district || '')}</span></div></div></div>`;
+        })()}&nbsp;${ratingCount(s) ? '(' + ratingCount(s) + ')' : ''}</span><span>${esc(s.district || '')}</span></div></div></div>`;
             })
             .join('')
         : isOwn
@@ -5455,7 +5466,7 @@ async function showProfile(uid) {
                 av.toFixed(1) +
                 ' \u{1F37A}</span>'
               : '';
-            const rv = reviewCount(s) ? ' (' + reviewCount(s) + ')' : '';
+            const rv = ratingCount(s) ? ' (' + ratingCount(s) + ')' : '';
             const dt = esc(s.district || '');
             return (
               '<div class="list-item" onclick="showDetail(\'' +
