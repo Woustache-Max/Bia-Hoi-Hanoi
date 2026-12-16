@@ -180,7 +180,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.29.1';
+const APP_VERSION = '0.29.2';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -606,6 +606,20 @@ function isOpen(s) {
   if (t < o) t += 24;
   return t >= o && t < c;
 }
+// An active spot with no hours set. "Open now" lists these last, labelled, rather
+// than hiding them (Hết bia still hides a spot).
+function hoursUnconfirmed(s) {
+  return (
+    s.status === 'active' &&
+    (s.openH == null || s.closeH == null) &&
+    !hetBiaActive(s)
+  );
+}
+function openNowOn() {
+  return !!(document.getElementById('fOpen') || {}).checked;
+}
+const HOURS_UNCONFIRMED_TAG =
+  '<span class="hours-unconfirmed">Hours not confirmed</span>';
 function rolePill(role) {
   return `<span class="pill role-${role}">${role}</span>`;
 }
@@ -965,6 +979,25 @@ function fitMapToSpots() {
     maxZoom: 15,
     animate: false,
   });
+}
+// Picking an area frames the map on its spots, so Outer Hanoi and Outside Hanoi
+// spots (which the opening view leaves out) show on the map and in the list.
+function frameAreaSpots() {
+  if (!(document.getElementById('fDistrict') || {}).value) return;
+  const pts = visibleSpots().map((s) => [s.lat, s.lng]);
+  if (!pts.length) return;
+  map.invalidateSize();
+  map.fitBounds(L.latLngBounds(pts), {
+    paddingTopLeft: [24, 24],
+    paddingBottomRight: [24, innerWidth <= 680 ? 90 : 24],
+    maxZoom: 15,
+    animate: false,
+  });
+}
+function onAreaFilter() {
+  frameAreaSpots();
+  renderList();
+  saveFilters();
 }
 // Reload tiles for the new size, or resized and rotated screens show grey areas.
 let _mapResizeTimer = null;
@@ -1478,7 +1511,9 @@ function drawMarkers() {
       ? '<span style="color:#c62828;font-weight:700;font-size:11px"> · ' + hetBiaLabel(s) + '</span>'
       : isOpen(s)
         ? '<span style="color:#2e7d32;font-weight:700;font-size:11px"> · Open now</span>'
-        : '';
+        : openNowOn() && hoursUnconfirmed(s)
+          ? ' · ' + HOURS_UNCONFIRMED_TAG
+          : '';
     const popAvg = spotAvg(s);
     m.bindPopup(
       `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(s.name)}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:700;padding:1px 7px;border-radius:12px">${popAvg.toFixed(1)} 🍺</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details →</button></div>`,
@@ -1632,7 +1667,7 @@ function visibleSpots() {
       const p = parseInt((s.pricePerGlass || '').replace(/\D/g, '')) || 0;
       if (!p || p > maxP) return false;
     }
-    if (openOnly && !isOpen(s)) return false;
+    if (openOnly && !isOpen(s) && !hoursUnconfirmed(s)) return false;
     if (verifiedOnly && !s.verified) return false;
     return true;
   });
@@ -1844,6 +1879,17 @@ function renderListBody(sortByDist) {
       if (unranked.length) dividerAt = ranked.length;
     }
   }
+  // Open now: spots with confirmed hours first, then those without, labelled.
+  let hoursDividerAt = -1;
+  if (openNowOn()) {
+    const known = list.filter((s) => !hoursUnconfirmed(s));
+    const unknown = list.filter(hoursUnconfirmed);
+    if (unknown.length) {
+      list = known.concat(unknown);
+      hoursDividerAt = known.length;
+      dividerAt = -1;
+    }
+  }
   if (!window._weekLoaded) loadWeekPopular();
   const body = document.getElementById('sidebarBody');
   // Update result count bar
@@ -1913,10 +1959,14 @@ function renderListBody(sortByDist) {
     _newSec +
     list
       .map((s, _i) => {
+        const _dividerStyle =
+          'font-size:12px;font-weight:700;color:var(--muted);padding:14px 12px 8px;border-top:1px solid var(--line);margin-top:6px';
         const _divider =
           _i === dividerAt
-            ? '<div style="font-size:12px;font-weight:700;color:var(--muted);padding:14px 12px 8px;border-top:1px solid var(--line);margin-top:6px">Not enough reviews yet</div>'
-            : '';
+            ? '<div style="' + _dividerStyle + '">Not enough reviews yet</div>'
+            : _i === hoursDividerAt
+              ? '<div style="' + _dividerStyle + '">Hours not confirmed: may be open</div>'
+              : '';
         const open = isOpen(s),
           closed = s.status !== 'active';
         const d = window._me
@@ -1959,7 +2009,7 @@ function renderListBody(sortByDist) {
             ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 7px;border-radius:20px">${a.toFixed(1)} 🍺</span>`
             : '<i style="color:var(--muted)">new</i>';
         })()}&nbsp;${ratingCount(s) ? '(' + ratingCount(s) + ') ' : ''}${dtxt}${hotTag ? ' ' + hotTag : ''}</span>
-        <span>${[s.district ? esc(s.district) : '', s.pricePerGlass ? esc(s.pricePerGlass) : '', s.openH != null && s.closeH != null && !closed ? fmtHr(s.openH) + '–' + fmtHr(s.closeH) : ''].filter(Boolean).join(' · ')}</span></div>
+        <span>${[s.district ? esc(s.district) : '', s.pricePerGlass ? esc(s.pricePerGlass) : '', s.openH != null && s.closeH != null && !closed ? fmtHr(s.openH) + '–' + fmtHr(s.closeH) : openNowOn() && hoursUnconfirmed(s) ? HOURS_UNCONFIRMED_TAG : ''].filter(Boolean).join(' · ')}</span></div>
       </div></div>`;
       })
       .join('');
@@ -7836,7 +7886,10 @@ async function init() {
   setupSwipe();
   renderList();
   document.getElementById('sidebarBody').removeAttribute('aria-busy');
-  if (!new URLSearchParams(location.search).get('spot')) fitMapToSpots();
+  if (!new URLSearchParams(location.search).get('spot')) {
+    fitMapToSpots();
+    frameAreaSpots(); // a saved area filter, e.g. Outside Hanoi
+  }
   hideSplash();
   checkAnnouncement();
   // Deep-link: ?spot=ID opens that spot on load
@@ -9025,7 +9078,7 @@ function showHelp() {
       '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Everything you can do on Bác Hơi. Tap a topic to expand.</p>' +
       s('🚀 Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely; you only need a free account to add spots, write reviews, or upload photos.') +
       s('📲 Install it on your phone', 'Add Bác Hơi to your home screen so it opens full-screen like an app.<br><b>iPhone (Safari):</b> tap the Share button (□↑) at the bottom → “Add to Home Screen” → Add.<br><b>Android (Chrome):</b> tap the ⋮ menu → “Install app” → Install.') +
-      s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, or <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. <b>📍 Near me</b> sorts spots by distance using your location. <b>🔀 Random</b> picks a surprise spot from whatever’s on your screen.') +
+      s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, or <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. <b>📍 Near me</b> sorts spots by distance using your location. <b>🔀 Random</b> picks a surprise spot from whatever’s on your screen.') +
       s('➕ Adding a spot', 'Tap <b>+ Add spot</b>, move the pin to the right place on the map, and fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s('⭐ Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as 👍 Helpful and reply to them.') +
       s('📷 Photos', 'On a spot, tap “Add photo” to upload one. Photos are automatically shrunk so they load fast and save space. Tap ❤️ to like a photo.') +

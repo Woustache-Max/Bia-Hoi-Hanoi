@@ -829,6 +829,11 @@ form textarea {
 .auth-err:empty {
   display: none;
 }
+.hours-unconfirmed {
+  color: var(--muted);
+  font-style: italic;
+  font-weight: 600;
+}
 .pw-hint {
   color: var(--muted);
   font-size: 12px;

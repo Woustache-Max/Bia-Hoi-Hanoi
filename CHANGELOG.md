@@ -8,6 +8,14 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.29.2 (2026-12-16, cache v127)
+
+**Changed**
+- **Open now** no longer hides spots without confirmed hours. They come last, under "Hours not confirmed: may be open", each marked "Hours not confirmed". Spots flagged Hết bia or temporarily closed still stay out.
+- Picking an area in Filters moves the map to that area's spots, so Outer Hanoi and Outside Hanoi spots (for example in Cao Bằng or on Cát Bà) show on the map and in the list. A saved area filter does the same when the app opens.
+
+---
+
 ## v0.29.1 (2026-12-16, cache v126)
 
 **Changed**
