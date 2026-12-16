@@ -66,7 +66,9 @@ If a release needs a database change, the SQL is run by hand in the Supabase SQL
 ## User-facing copy
 
 - **Never use em dashes (—) in user-facing copy.** Use a comma, colon, full stop or parentheses instead. This covers anything a visitor can see: UI text, toasts, Help, About, Privacy, Terms, page titles, meta tags and structured data.
-- Plain, friendly, short sentences. Say "Area", not "District". The app is framed as Vietnam-wide, born in Hanoi.
+- Plain, friendly, short sentences. Say "Area", not "District".
+- The app is framed as Vietnam-wide, born in Hanoi. Its tagline (splash screen and welcome card) is "Vietnam's bia hơi map, born in Hanoi". Keep "Vietnam" in the page title, meta description, share previews and manifest: they rank on Google.
+- Areas: Hanoi's 12 old urban districts, plus "Outer Hanoi" (inside Hanoi, outside those 12) and "Outside Hanoi" (any other province). Only the 12 count toward the area badges and the areas-explored tracker.
 - Keep Vietnamese terms with their diacritics.
 
 ## Known gotchas

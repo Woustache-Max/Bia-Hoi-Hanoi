@@ -30,7 +30,28 @@ const URBAN_DISTRICTS = [
   'Bắc Từ Liêm',
   'Hà Đông',
 ];
-const DISTRICTS = [...URBAN_DISTRICTS, 'Other'];
+// Area labels. The 12 urban areas are Hanoi's old urban districts (before the 2025
+// reforms). Outer Hanoi: inside Hanoi but outside those 12. Outside Hanoi: any other
+// province. Only the 12 count toward the area badges and the areas-explored tracker.
+const OUTER_HANOI = 'Outer Hanoi';
+const OUTSIDE_HANOI = 'Outside Hanoi';
+const DISTRICTS = [...URBAN_DISTRICTS, OUTER_HANOI, OUTSIDE_HANOI];
+// Hanoi's other 18 old districts and towns: a spot in one of these is Outer Hanoi.
+const OUTER_HANOI_DISTRICTS = [
+  'Sơn Tây', 'Ba Vì', 'Phúc Thọ', 'Đan Phượng', 'Hoài Đức', 'Quốc Oai',
+  'Thạch Thất', 'Chương Mỹ', 'Thanh Oai', 'Thường Tín', 'Phú Xuyên', 'Ứng Hòa',
+  'Mỹ Đức', 'Thanh Trì', 'Gia Lâm', 'Đông Anh', 'Sóc Sơn', 'Mê Linh',
+];
+// Compares place names with or without accents: "Hoàn Kiếm" and "Hoan Kiem" match.
+function areaKey(t) {
+  return String(t || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 const VIBES = [
   'Touristy',
   'Local favourite',
@@ -3814,7 +3835,7 @@ function renderAddForm(editId, lat, lng) {
     <div class="form-sec-title">Basic info</div>
     <div class="form-section">
       <div><label>Name *</label><input id="f_name" value="${s ? esc(s.name) : esc(_fd.name || '')}" placeholder="e.g. Bia Hơi Minh"><div id="f_name_err" style="display:none;color:#c62828;font-size:12px;margin-top:4px;font-weight:600">⚠ Spot name is required</div></div>
-      <div><label>Area</label><select id="f_district"><option value="">Auto-detect…</option>${DISTRICTS.map((d) => `<option value="${d}" ${(s && s.district === d) || (_fd.district && _fd.district === d) ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+      <div><label>Area</label><select id="f_district"><option value="">Auto-detect…</option>${(s && s.district && !DISTRICTS.includes(s.district) ? [...DISTRICTS, s.district] : DISTRICTS).map((d) => `<option value="${d}" ${(s && s.district === d) || (_fd.district && _fd.district === d) ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
       <div><label>Price per glass</label>
         <div class="price-chips" id="f_price_chips">${PRICE_CHIPS.map((p) => `<button type="button" class="lsort" data-price="${p[1]}" aria-pressed="false" onclick="pickPrice('${p[1]}')">${p[0]}</button>`).join('')}<button type="button" class="lsort" data-price="other" aria-pressed="false" onclick="pickPrice('other')">Other</button></div>
         <select id="f_price" onchange="syncPriceChips(true)" aria-label="Other price" style="display:none;width:100%;margin-top:8px;padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;font-family:inherit;background:#fff;color:var(--ink)">${(() => {
@@ -4325,16 +4346,21 @@ async function reverseGeocode(lat, lng, force) {
     } else if (force) {
       showToast("Couldn't find an address for that spot.");
     }
-    // Match district
-    const rawDist = (a.city_district || a.suburb || '')
-      .replace(/^(Quận|Huyện|Thị xã)\s+/i, '')
-      .trim();
-    if (rawDist) {
-      const match = DISTRICTS.find(
-        (d) =>
-          d.toLowerCase() === rawDist.toLowerCase() ||
-          rawDist.toLowerCase().includes(d.toLowerCase()),
-      );
+    // Match an urban area, else Outer Hanoi / Outside Hanoi. Nominatim may give the
+    // old district or a newer ward; a Hanoi address it can't place stays unfilled
+    // rather than guessing.
+    const rawDist = [a.city_district, a.suburb, a.county, a.town]
+      .filter(Boolean)
+      .join(' ');
+    const where = [a.city, a.state, a.province].filter(Boolean).join(' ');
+    {
+      let match = URBAN_DISTRICTS.find((d) => areaKey(rawDist).includes(areaKey(d)));
+      if (!match && areaKey(where).replace(/ /g, '').includes('hanoi')) {
+        if (OUTER_HANOI_DISTRICTS.some((d) => areaKey(rawDist).includes(areaKey(d))))
+          match = OUTER_HANOI;
+      } else if (!match && where) {
+        match = OUTSIDE_HANOI;
+      }
       if (match) {
         const sel = document.getElementById('f_district');
         if (sel && (force || !sel.value || sel.value === _autoDistrict)) {
@@ -8284,7 +8310,8 @@ async function setTitle(t) {
 function reviewedDistrictsSet(uid) {
   const set = new Set();
   spots.forEach((s) => {
-    if (s.district && s.reviews.some((r) => r.userId === uid)) set.add(s.district);
+    if (URBAN_DISTRICTS.includes(s.district) && s.reviews.some((r) => r.userId === uid))
+      set.add(s.district);
   });
   return set;
 }
