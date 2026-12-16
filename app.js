@@ -229,6 +229,7 @@ function dbToSpot(s) {
     pricePerGlass: s.price_per_glass || '',
     openH: s.open_h,
     closeH: s.close_h,
+    hoursNote: s.hours_note || '',
     payment: s.payment || '',
     vibes: s.vibes || [],
     desc: s.description || '',
@@ -620,6 +621,28 @@ function openNowOn() {
 }
 const HOURS_UNCONFIRMED_TAG =
   '<span class="hours-unconfirmed">Hours not confirmed</span>';
+// Under the hours in Good to know: the hours note, or, when there are no hours,
+// a nudge to add them (the creator and admins) or suggest them (anyone else).
+function hoursExtraHTML(s) {
+  const hasHours = s.openH != null && s.closeH != null;
+  if (hasHours)
+    return s.hoursNote
+      ? '<div class="hours-note">' + esc(s.hoursNote) + '</div>'
+      : '';
+  if (s.status !== 'active') return '';
+  const label = !cur
+    ? 'Sign in to suggest'
+    : canSetHours(s)
+      ? 'Add hours'
+      : 'Suggest hours';
+  return (
+    '<div class="hours-nudge"><span>Know them?</span> <button type="button" class="btn-line btn-sm" onclick="' +
+    (cur ? "suggestHours('" + s.id + "')" : 'authModal(false)') +
+    '">' +
+    label +
+    '</button></div>'
+  );
+}
 function rolePill(role) {
   return `<span class="pill role-${role}">${role}</span>`;
 }
@@ -693,7 +716,9 @@ function notifIcon(t) {
         ? '👍'
         : t === 'verified'
           ? '✅'
-          : '🔔';
+          : t === 'hours'
+            ? '🕓'
+            : '🔔';
 }
 // "4 months ago" for a date or timestamp.
 function relDate(when) {
@@ -1303,7 +1328,8 @@ function spotViewHTML(s) {
       'Hours',
       s.openH != null && s.closeH != null
         ? fmtHr(s.openH) + ' – ' + fmtHr(s.closeH)
-        : 'Hours not confirmed',
+        : 'Hours not confirmed.',
+      hoursExtraHTML(s),
     ],
     ['Price / glass', s.pricePerGlass || 'Unknown'],
     ['Payment', s.payment || 'Not listed'],
@@ -1363,7 +1389,7 @@ function spotViewHTML(s) {
         ${!s.verified ? `<div class="hint-verify">Added anonymously — not yet verified.${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
         <section class="sv-sec"><h3 class="sv-stitle">Ratings</h3>${svRatingsHTML(s)}</section>
         <section class="sv-sec"><h3 class="sv-stitle">Good to know</h3>
-          <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}</div></div>`).join('')}</div>
+          <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}${f[2] || ''}</div></div>`).join('')}</div>
           <div class="sv-added">Added by ${addedBy ? `<a onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a>` : 'Anonymous'}</div>
         </section>
         ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${esc(v)}</span>`).join('')}</div></section>` : ''}
@@ -2247,6 +2273,101 @@ function canVerifySpots() {
 // Legit and Trusted Local only count spots someone else verified.
 function canVerifySpot(s) {
   return canVerifySpots() && !!s && s.createdBy !== cur.id;
+}
+/* ── HOURS: add them (creator, admin) or suggest them (anyone else) ── */
+function canSetHours(s) {
+  return !!cur && !!s && (s.createdBy === cur.id || cur.role === 'admin');
+}
+function suggestHours(id) {
+  const s = byId(id);
+  if (!s) return;
+  if (!cur) return authModal(false);
+  const direct = canSetHours(s);
+  modal(
+    '<h2 style="margin:0 0 4px">' +
+      (direct ? 'Add hours' : 'Suggest hours') +
+      '</h2>' +
+      '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">' +
+      esc(s.name) +
+      (direct
+        ? ''
+        : '. An admin checks suggestions before they go on the map.') +
+      '</p>' +
+      '<form class="hours-form" novalidate onsubmit="saveHours(\'' +
+      id +
+      '\');return false">' +
+      '<div class="row2">' +
+      '<div><label for="h_open">Opens (24h)</label><input id="h_open" type="number" inputmode="numeric" min="0" max="23" placeholder="e.g. 16"></div>' +
+      '<div><label for="h_close">Closes (24h)</label><input id="h_close" type="number" inputmode="numeric" min="0" max="30" placeholder="e.g. 23"></div>' +
+      '</div>' +
+      '<div class="pw-hint" style="margin-bottom:10px">Use 24 or more for after midnight, e.g. 25 for 1am.</div>' +
+      '<label for="h_note">Different on some days? (optional)</label>' +
+      '<input id="h_note" maxlength="120" placeholder="e.g. Closed Mondays">' +
+      '<div id="authErr" class="auth-err" role="alert"></div>' +
+      '<button type="submit" class="btn-gold" style="width:100%;margin-top:10px">' +
+      (direct ? 'Save hours' : 'Send suggestion') +
+      '</button>' +
+      '<button type="button" class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal()">Cancel</button>' +
+      '</form>',
+  );
+  setTimeout(() => (document.getElementById('h_open') || {}).focus?.(), 50);
+}
+async function saveHours(id) {
+  const s = byId(id);
+  if (!s || !cur) return;
+  const o = val('h_open'),
+    c = val('h_close');
+  const note = val('h_note');
+  const open = +o,
+    close = +c;
+  if (
+    o === '' ||
+    c === '' ||
+    !Number.isInteger(open) ||
+    !Number.isInteger(close) ||
+    open < 0 ||
+    open > 23 ||
+    close < 0 ||
+    close > 30 ||
+    open === close
+  )
+    return showAuthError(
+      'Add an opening hour (0 to 23) and a closing hour (0 to 30) that differ.',
+    );
+  if (note.length > 120) return showAuthError('Keep the note to 120 characters.');
+  if (canSetHours(s)) {
+    const { error } = await db
+      .from('spots')
+      .update({ open_h: open, close_h: close, hours_note: note || null })
+      .eq('id', id);
+    if (error) return showAuthError("Couldn't save the hours. Please try again.");
+    Object.assign(s, { openH: open, closeH: close, hoursNote: note });
+    closeModal();
+    showDetail(id);
+    drawMarkers();
+    showToast('🕓 Hours saved');
+    return;
+  }
+  const { data, error } = await db.rpc('suggest_hours', {
+    p_spot_id: id,
+    p_open: open,
+    p_close: close,
+    p_note: note || null,
+  });
+  const msg = {
+    ok: null,
+    already: "You've already suggested hours for this spot. An admin will look at it soon.",
+    'too many': "You've sent a lot of suggestions today. Please try again tomorrow.",
+    closed: "This spot isn't open any more.",
+    'own spot': 'This is your spot, so you can add the hours yourself.',
+    'bad hours': 'Add an opening hour (0 to 23) and a closing hour (0 to 30) that differ.',
+    'note too long': 'Keep the note to 120 characters.',
+  };
+  if (error || !(data in msg))
+    return showAuthError("Couldn't send that. Please try again.");
+  if (msg[data]) return showAuthError(msg[data]);
+  closeModal();
+  showToast('🕓 Thanks! An admin will check your suggestion.');
 }
 async function verifySpot(id) {
   const s = byId(id);
@@ -3885,9 +4006,10 @@ function renderAddForm(editId, lat, lng) {
   body.innerHTML = `<div class="panel spot-form" style="padding-bottom:28px"><form ${s ? '' : 'id="addSpotForm" oninput="saveAddDraft()" onchange="saveAddDraft()"'} onsubmit="return false">
     <span class="back" onclick="${s ? 'cancelEdit()' : 'cancelAdd()'}">← Cancel</span>
     <h2 style="font-size:20px;margin:4px 0 2px;font-weight:800">${s ? 'Edit spot' : 'Add a spot'}</h2>
-    <p style="font-size:13px;color:var(--muted);margin:0 0 4px">${s ? 'Update the details below.' : 'Fill in what you know — every field helps!'}</p>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 4px">${s ? 'Update the details below.' : 'Fill in what you know. Every field helps!'}</p>
     ${!s && innerWidth > 680 ? '<div class="hint" style="margin:8px 0 2px">📌 Drag the pin or click the map to move it.</div>' : ''}
 
+    ${s ? '' : whereSearchHTML()}
     <div class="form-sec-title">Basic info</div>
     <div class="form-section">
       <div><label>Name *</label><input id="f_name" value="${s ? esc(s.name) : esc(_fd.name || '')}" placeholder="e.g. Bia Hơi Minh"><div id="f_name_err" style="display:none;color:#c62828;font-size:12px;margin-top:4px;font-weight:600">⚠ Spot name is required</div></div>
@@ -3920,13 +4042,14 @@ function renderAddForm(editId, lat, lng) {
       </div>
       <label class="form-unsure"><input type="checkbox" id="f_hours_unsure" onchange="applyHoursUnsure()"> I'm not sure</label>
       <div id="f_hours_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">⚠ Add both hours, or tick "I'm not sure"</div>
+      <div><label for="f_hours_note">Different on some days? (optional)</label><input id="f_hours_note" maxlength="120" placeholder="e.g. Closed Mondays" value="${s ? esc(s.hoursNote || '') : ''}"></div>
       <div><label>Payment</label><input id="f_pay" value="${s ? esc(s.payment) : 'Cash or QR code transfer'}"></div>
     </div>
 
     <div class="form-sec-title">Vibe</div>
     <div class="tagpick" id="f_vibes" style="margin:0 0 4px">${VIBES.map((v) => `<label class="${s && (s.vibes || []).includes(v) ? 'on' : ''}"><input type="checkbox" value="${v}" ${s && (s.vibes || []).includes(v) ? 'checked' : ''} onchange="this.parentElement.classList.toggle('on',this.checked)">${v}</label>`).join('')}</div>
 
-    <div class="form-sec-title">${s ? 'Description' : 'Describe this place — neutral facts, not a review'}</div>
+    <div class="form-sec-title">${s ? 'Description' : 'Describe this place: neutral facts, not a review'}</div>
     <textarea id="f_desc" placeholder="${s ? 'Atmosphere, crowd, what makes it special…' : 'What is this place? e.g. street-side bia hơi on a busy corner, serves grilled snacks, popular with locals after work…'}">${s ? esc(s.desc) : ''}</textarea>
     ${s ? '' : '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">This is a neutral description so people know what the place is. After you submit, open the spot to add your personal ⭐ review separately.</p>'}
 
@@ -4374,6 +4497,262 @@ function addCoordsTyped() {
   map.panTo([lat, lng]);
   addPinMoved(lat, lng);
 }
+/* ── ADD A SPOT: "Where is it?" search ──
+   Suggestions come from Photon (photon.komoot.io) as you type: 300 ms after typing
+   stops, from 3 characters, older requests cancelled, results cached. If Photon
+   finds nothing, Enter runs one Nominatim search (never as you type: its rules).
+   A pasted Google Maps link is read for its coordinates. Picking a result moves
+   the pin; the address and area then fill in as they do when the pin is dragged. */
+const VN_BBOX = '102.1,8.1,109.6,23.4'; // west,south,east,north
+const _whereCache = new Map();
+let _whereTimer = null,
+  _whereCtl = null,
+  _whereItems = [],
+  _whereActive = -1,
+  _whereQuery = '',
+  _whereEmpty = false;
+function whereSearchHTML() {
+  return `<div class="where">
+    <label for="f_where">Where is it?</label>
+    <div class="where-box">
+      <input id="f_where" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="whereList" aria-describedby="whereNote" autocomplete="off" spellcheck="false" placeholder="Street, place or Google Maps link" oninput="whereInput()" onkeydown="whereKey(event)">
+      <ul id="whereList" class="where-list" role="listbox" aria-label="Places" hidden></ul>
+    </div>
+    <div id="whereNote" class="where-note" aria-live="polite"></div>
+  </div>`;
+}
+function whereNote(msg) {
+  const el = document.getElementById('whereNote');
+  if (el) el.textContent = msg || '';
+}
+function whereClose() {
+  const list = document.getElementById('whereList'),
+    inp = document.getElementById('f_where');
+  if (list) {
+    list.hidden = true;
+    list.innerHTML = '';
+  }
+  if (inp) {
+    inp.setAttribute('aria-expanded', 'false');
+    inp.removeAttribute('aria-activedescendant');
+  }
+  _whereItems = [];
+  _whereActive = -1;
+}
+// Coordinates from a Google Maps link, or null. The place (!3d!4d) beats the
+// view centre (@lat,lng). Also takes plain "21.03, 105.85".
+function coordsFromLink(t) {
+  const s = decodeURIComponent(String(t || ''));
+  const pats = [
+    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    /[?&](?:q|ll|query|center|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /^\s*(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{2,3}\.\d{3,})\s*$/,
+  ];
+  for (const p of pats) {
+    const m = s.match(p);
+    if (m) return { lat: +m[1], lng: +m[2] };
+  }
+  return null;
+}
+function inVietnam(lat, lng) {
+  return lat > 8 && lat < 23.5 && lng > 102 && lng < 110;
+}
+function whereInput() {
+  const inp = document.getElementById('f_where');
+  const q = (inp.value || '').trim();
+  clearTimeout(_whereTimer);
+  if (_whereCtl) _whereCtl.abort();
+  _whereEmpty = false;
+  whereNote('');
+  if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(q)) {
+    whereClose();
+    whereNote(
+      "Short links can't be opened here. In Google Maps, open the place, then copy the full link from your browser's address bar.",
+    );
+    return;
+  }
+  const c = coordsFromLink(q);
+  if (c) {
+    whereClose();
+    if (!inVietnam(c.lat, c.lng)) {
+      whereNote('That link points to a place outside Vietnam.');
+      return;
+    }
+    wherePickPoint(c.lat, c.lng, '');
+    whereNote('Pin placed from the link. Drag it if it needs adjusting.');
+    return;
+  }
+  if (/^https?:\/\//i.test(q)) {
+    whereClose();
+    whereNote("We couldn't find a place in that link. Try the full Google Maps link, or type the address.");
+    return;
+  }
+  if (q.length < 3) {
+    whereClose();
+    return;
+  }
+  _whereTimer = setTimeout(() => wherePhoton(q), 300);
+}
+function whereLabel(p) {
+  const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+  const title = p.name || street || p.city || '';
+  const sub = [p.name && street !== p.name ? street : '', p.district || p.locality || p.suburb, p.city || p.state]
+    .filter(Boolean)
+    .filter((x, i, a) => a.indexOf(x) === i && x !== title)
+    .join(', ');
+  return { title, sub };
+}
+async function wherePhoton(q) {
+  if (!navigator.onLine) {
+    whereClose();
+    whereNote('Search needs an internet connection.');
+    return;
+  }
+  const c = map.getCenter();
+  const key = q.toLowerCase() + '|' + c.lat.toFixed(1) + ',' + c.lng.toFixed(1);
+  let items = _whereCache.get(key);
+  if (!items) {
+    _whereCtl = new AbortController();
+    try {
+      const url =
+        'https://photon.komoot.io/api/?q=' +
+        encodeURIComponent(q) +
+        '&limit=8&lat=' +
+        c.lat.toFixed(4) +
+        '&lon=' +
+        c.lng.toFixed(4) +
+        '&bbox=' +
+        VN_BBOX;
+      const r = await fetch(url, { signal: _whereCtl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      items = (j.features || [])
+        .filter((f) => (f.properties || {}).countrycode === 'VN')
+        .slice(0, 6)
+        .map((f) => {
+          const p = f.properties;
+          const [lng, lat] = f.geometry.coordinates;
+          return { lat, lng, ...whereLabel(p), street: !p.housenumber && (p.type === 'street' || p.osm_key === 'highway') };
+        });
+      _whereCache.set(key, items);
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      whereClose();
+      whereNote(navigator.onLine ? "Search isn't working right now. Try again, or drag the pin." : 'Search needs an internet connection.');
+      return;
+    }
+  }
+  if ((document.getElementById('f_where') || {}).value?.trim() !== q) return;
+  _whereQuery = q;
+  if (!items.length) {
+    whereClose();
+    _whereEmpty = true;
+    whereNote('No matches yet. Press Enter to search more widely.');
+    return;
+  }
+  whereShow(items);
+}
+function whereShow(items) {
+  const list = document.getElementById('whereList'),
+    inp = document.getElementById('f_where');
+  if (!list || !inp) return;
+  _whereItems = items;
+  _whereActive = -1;
+  list.innerHTML = items
+    .map(
+      (it, i) =>
+        `<li id="where_${i}" role="option" aria-selected="false" class="where-item" onmousedown="event.preventDefault()" onclick="wherePick(${i})"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</li>`,
+    )
+    .join('') +
+    '<li class="where-credit" role="presentation">© OpenStreetMap contributors</li>';
+  list.hidden = false;
+  inp.setAttribute('aria-expanded', 'true');
+  whereNote(items.length + ' place' + (items.length === 1 ? '' : 's') + ' found. Use the arrow keys to choose.');
+}
+function whereKey(e) {
+  const n = _whereItems.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!n) return;
+    e.preventDefault();
+    _whereActive = (_whereActive + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+    document.querySelectorAll('#whereList .where-item').forEach((li, i) => {
+      li.classList.toggle('on', i === _whereActive);
+      li.setAttribute('aria-selected', i === _whereActive ? 'true' : 'false');
+    });
+    document.getElementById('f_where').setAttribute('aria-activedescendant', 'where_' + _whereActive);
+  } else if (e.key === 'Enter') {
+    e.preventDefault(); // never submit the spot form from here
+    if (n) wherePick(_whereActive >= 0 ? _whereActive : 0);
+    else if (_whereEmpty) whereNominatim(_whereQuery);
+  } else if (e.key === 'Escape') {
+    if (n) {
+      e.preventDefault();
+      whereClose();
+    }
+  }
+}
+// One search on Enter, only after Photon found nothing.
+async function whereNominatim(q) {
+  if (!q) return;
+  if (!navigator.onLine) return whereNote('Search needs an internet connection.');
+  _whereEmpty = false;
+  whereNote('Searching…');
+  try {
+    const c = map.getCenter();
+    const r = await fetch(
+      'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=vn&accept-language=vi&q=' +
+        encodeURIComponent(q) +
+        '&viewbox=' +
+        (c.lng - 0.3).toFixed(3) + ',' + (c.lat + 0.3).toFixed(3) + ',' + (c.lng + 0.3).toFixed(3) + ',' + (c.lat - 0.3).toFixed(3),
+    );
+    const j = await r.json();
+    const items = (j || []).map((x) => {
+      const a = x.address || {};
+      const street = [a.house_number, a.road].filter(Boolean).join(' ');
+      const title = x.name || street || x.display_name.split(',')[0];
+      return {
+        lat: +x.lat,
+        lng: +x.lon,
+        title,
+        sub: [street !== title ? street : '', a.suburb || a.city_district, a.city || a.state].filter(Boolean).join(', '),
+        street: !a.house_number && x.class === 'highway',
+      };
+    });
+    if (!items.length) {
+      whereNote('No places found. Try a street name, or drag the pin to the spot.');
+      return;
+    }
+    whereShow(items);
+  } catch (e) {
+    whereNote("Search isn't working right now. Try again, or drag the pin.");
+  }
+}
+function wherePick(i) {
+  const it = _whereItems[i];
+  if (!it) return;
+  const typedNumber = /(^|\s)\d+[a-z]?(\s|\/|$)/i.test(_whereQuery);
+  document.getElementById('f_where').value = it.title + (it.sub ? ', ' + it.sub : '');
+  whereClose();
+  wherePickPoint(it.lat, it.lng);
+  whereNote(
+    it.street && typedNumber
+      ? 'We found the street, not the number. Drag the pin to the exact spot.'
+      : 'Pin moved. Drag it if it needs adjusting.',
+  );
+}
+function wherePickPoint(lat, lng) {
+  placeAddPin(lat, lng);
+  // Animations setting: Off, or Follow system with reduced motion, jumps instead.
+  const h = document.documentElement.classList;
+  const calm =
+    h.contains('motion-off') ||
+    (!h.contains('motion-on') && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const z = Math.max(map.getZoom(), 17);
+  if (calm) map.setView([lat, lng], z);
+  else map.flyTo([lat, lng], z, { duration: 0.8 });
+  addPinMoved(lat, lng);
+}
 // Fills the address and district from the pin, but never over what someone typed:
 // only when the field is empty or still holds the last auto-filled value.
 let _geoSeq = 0,
@@ -4542,6 +4921,7 @@ async function saveSpot(editId) {
     payment: val('f_pay'),
     vibes,
     description: val('f_desc'),
+    hours_note: val('f_hours_note') || null,
   };
   if (editId) {
     const existing = byId(editId);
@@ -4565,6 +4945,7 @@ async function saveSpot(editId) {
       pricePerGlass: formData.price_per_glass,
       openH: formData.open_h,
       closeH: formData.close_h,
+      hoursNote: formData.hours_note || '',
       payment: formData.payment,
       vibes,
       desc: formData.description,
@@ -4627,6 +5008,7 @@ async function saveSpot(editId) {
     pricePerGlass: formData.price_per_glass,
     openH: formData.open_h,
     closeH: formData.close_h,
+    hoursNote: formData.hours_note || '',
     payment: formData.payment,
     vibes,
     desc: formData.description,
@@ -6724,7 +7106,7 @@ async function openAdmin() {
   bg.innerHTML =
     '<div class="modal modal-admin"><div style="text-align:center;padding:40px;color:var(--muted)">🍺 Loading admin data…</div></div>';
   document.body.appendChild(bg);
-  const [sr, ur, rr, pr, cr] = await Promise.all([
+  const [sr, ur, rr, pr, cr, hs] = await Promise.all([
     db.from('spots').select('*'),
     db.from('profiles').select('*'),
     db.from('reviews').select('*'),
@@ -6733,6 +7115,10 @@ async function openAdmin() {
       .select('*')
       .eq('status', 'open')
       .order('created_at', { ascending: false }),
+    db.from('hours_suggestions')
+      .select('*')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: true }),
   ]);
   adminData = {
     spots: safeIdRows(sr.data),
@@ -6740,6 +7126,7 @@ async function openAdmin() {
     reviews: safeIdRows(rr.data),
     photos: pr.data || [],
     contentReports: (cr && cr.data) || [],
+    hoursSuggestions: (hs && !hs.error && hs.data) || [],
   };
   renderAdmin('overview');
 }
@@ -6748,28 +7135,30 @@ async function downloadFullBackup() {
   if (!cur || cur.role !== 'admin') return;
   showToast('⏳ Preparing backup…');
   try {
-    const [sp, rv, ph, pr, an] = await Promise.all([
-      db.from('spots').select('*'),
-      db.from('reviews').select('*'),
-      db.from('photos').select('*'),
-      db.from('profiles').select('*'),
-      db.from('announcements').select('*'),
-    ]);
+    // Every table an admin can read. Check-ins are private to each person, so the
+    // backup can't include them; the database's own copy is the only one.
+    const TABLES = [
+      'spots', 'reviews', 'photos', 'profiles', 'announcements',
+      'review_replies', 'photo_likes', 'follows', 'lists', 'list_items',
+      'content_reports', 'monthly_awards', 'closure_credits', 'hours_suggestions',
+    ];
+    const res = await Promise.all(
+      TABLES.map((t) => db.from(t).select('*').then((r) => r, (e) => ({ error: e }))),
+    );
     const data = {
       app: 'Bac Hoi',
       exported_at: new Date().toISOString(),
-      counts: {
-        spots: (sp.data || []).length,
-        reviews: (rv.data || []).length,
-        photos: (ph.data || []).length,
-        profiles: (pr.data || []).length,
-      },
-      spots: sp.data || [],
-      reviews: rv.data || [],
-      photos: ph.data || [],
-      profiles: pr.data || [],
-      announcements: an.data || [],
+      counts: {},
+      missing: {},
     };
+    TABLES.forEach((t, i) => {
+      const r = res[i];
+      if (r.error) data.missing[t] = (r.error && r.error.message) || 'not readable';
+      data[t] = (r && r.data) || [];
+      data.counts[t] = data[t].length;
+    });
+    if (data.missing.spots || data.missing.profiles || data.missing.reviews)
+      throw new Error('could not read ' + Object.keys(data.missing).join(', '));
     const blob = new Blob([JSON.stringify(data, null, 2)], {
       type: 'application/json',
     });
@@ -6786,7 +7175,7 @@ async function downloadFullBackup() {
     } catch (e) {}
     localStorage.setItem('bhLastBackup', new Date().toISOString());
     checkBackupReminder();
-    showToast('✅ Backup downloaded — save it somewhere safe.');
+    showToast('✅ Backup downloaded. Save it somewhere safe.');
   } catch (e) {
     showToast('Backup failed: ' + ((e && e.message) || e));
   }
@@ -7058,7 +7447,10 @@ function renderAdmin(tab) {
   const d = adminData;
   const reported = d.spots.filter((s) => (s.reports || []).length > 0);
   const unverified = d.spots.filter((s) => !s.verified);
-  const _repTotal = reported.length + ((d.contentReports) || []).length;
+  const _repTotal =
+    reported.length +
+    (d.contentReports || []).length +
+    (d.hoursSuggestions || []).length;
   const tabDefs = {
     overview: '📊 Overview',
     spots: '📍 Spots',
@@ -7080,7 +7472,7 @@ function renderAdmin(tab) {
 
   let body = '';
   if (tab === 'overview') {
-    body = `<div style="margin-bottom:12px;padding:10px 12px;background:#fbf6ea;border:1px solid var(--line);border-radius:8px"><button class="btn-gold btn-sm" onclick="downloadFullBackup()">⬇ Download full backup</button> <span style="font-size:12px;color:var(--muted)">Run this weekly &amp; save the file (computer/Drive) — your data safety net.</span></div><div class="stat-grid">
+    body = `<div style="margin-bottom:12px;padding:10px 12px;background:#fbf6ea;border:1px solid var(--line);border-radius:8px"><button class="btn-gold btn-sm" onclick="downloadFullBackup()">⬇ Download full backup</button> <span style="font-size:12px;color:var(--muted)">Run this weekly and save the file (computer or Drive). It's your data safety net.</span></div><div class="stat-grid">
       <div class="stat-card"><div class="num">${d.spots.length}</div><div class="lbl">Total spots</div></div>
       <div class="stat-card"><div class="num">${unverified.length}</div><div class="lbl">Unverified</div></div>
       <div class="stat-card"><div class="num">${d.users.length}</div><div class="lbl">Registered users</div></div>
@@ -7237,7 +7629,10 @@ function renderAdmin(tab) {
         .join('')}
     </table>`
       : '';
-    body = _spotRep + contentReportsHTML(cReports);
+    body =
+      hoursSuggestionsHTML(d.hoursSuggestions || []) +
+      _spotRep +
+      contentReportsHTML(cReports);
   } else if (tab === 'activity') {
     const evts = [];
     d.spots.forEach((s) => {
@@ -7630,6 +8025,92 @@ async function adminDismissReports(id) {
   renderAdmin('reports');
 }
 
+// Pending hours suggestions, grouped by spot so agreement shows at a glance.
+function hoursSuggestionsHTML(list) {
+  if (!list.length) return '';
+  const name = (uid) =>
+    ((adminData.users || []).find((u) => u.id === uid) || {}).name || 'Someone';
+  const hrs = (x) => fmtHr(x.open_h) + ' – ' + fmtHr(x.close_h);
+  const groups = {};
+  list.forEach((x) => (groups[x.spot_id] = groups[x.spot_id] || []).push(x));
+  const blocks = Object.entries(groups)
+    .map(([sid, items]) => {
+      const sp =
+        byId(sid) || (adminData.spots || []).find((x) => x.id === sid) || {};
+      const counts = {};
+      items.forEach((x) => (counts[hrs(x)] = (counts[hrs(x)] || 0) + 1));
+      const agree = Object.entries(counts)
+        .filter(([, n]) => n > 1)
+        .map(([h, n]) => n + ' people say ' + h)
+        .join(' · ');
+      return (
+        '<div class="hs-group"><div class="hs-head"><a style="color:var(--blue);cursor:pointer;font-weight:700" onclick="closeModal();showDetail(\'' +
+        sid +
+        '\')">' +
+        esc(sp.name || sid) +
+        '</a> <span class="txt-muted" style="font-size:12px">' +
+        esc(sp.district || '') +
+        '</span>' +
+        (agree ? '<div class="hs-agree">✓ ' + esc(agree) + '</div>' : '') +
+        '</div>' +
+        items
+          .map(
+            (x) =>
+              '<div class="hs-row"><div><b>' +
+              esc(hrs(x)) +
+              '</b>' +
+              (x.note ? ' · ' + esc(x.note) : '') +
+              '<div class="txt-muted" style="font-size:12px">' +
+              esc(name(x.user_id)) +
+              ' · ' +
+              timeAgo(x.created_at) +
+              '</div></div><div class="report-actions" style="flex-direction:row">' +
+              '<button class="btn-gold btn-sm" onclick="adminApplyHours(' +
+              x.id +
+              ')">Apply</button>' +
+              '<button class="btn-line btn-sm" onclick="adminDismissHours(' +
+              x.id +
+              ')">Dismiss</button></div></div>',
+          )
+          .join('') +
+        '</div>'
+      );
+    })
+    .join('');
+  return (
+    '<div class="form-sec-title" style="margin-bottom:8px">🕓 Hours suggested (' +
+    list.length +
+    ')</div>' +
+    blocks
+  );
+}
+async function adminApplyHours(id) {
+  const x = (adminData.hoursSuggestions || []).find((h) => h.id === id);
+  const { data, error } = await db.rpc('apply_hours_suggestion', { p_id: id });
+  if (error || data !== 'ok') {
+    showToast("Couldn't apply that: " + ((error && error.message) || data));
+    return;
+  }
+  // The database dismisses the spot's other suggestions; mirror that here.
+  adminData.hoursSuggestions = adminData.hoursSuggestions.filter(
+    (h) => !x || h.spot_id !== x.spot_id,
+  );
+  const s = x && byId(x.spot_id);
+  if (s) Object.assign(s, { openH: x.open_h, closeH: x.close_h, hoursNote: x.note || '' });
+  showToast('🕓 Hours applied. The suggester has been thanked.');
+  renderAdmin('reports');
+  renderList();
+  drawMarkers();
+}
+async function adminDismissHours(id) {
+  const { data, error } = await db.rpc('dismiss_hours_suggestion', { p_id: id });
+  if (error || (data !== 'ok' && data !== 'not pending')) {
+    showToast("Couldn't dismiss that: " + ((error && error.message) || data));
+    return;
+  }
+  adminData.hoursSuggestions = adminData.hoursSuggestions.filter((h) => h.id !== id);
+  renderAdmin('reports');
+}
 function contentReportsHTML(list) {
   if (!list || !list.length) return '';
   const typeLbl = { review: '📝 Review', photo: '📷 Photo', reply: '💬 Reply' };
@@ -9079,7 +9560,8 @@ function showHelp() {
       s('🚀 Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely; you only need a free account to add spots, write reviews, or upload photos.') +
       s('📲 Install it on your phone', 'Add Bác Hơi to your home screen so it opens full-screen like an app.<br><b>iPhone (Safari):</b> tap the Share button (□↑) at the bottom → “Add to Home Screen” → Add.<br><b>Android (Chrome):</b> tap the ⋮ menu → “Install app” → Install.') +
       s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, or <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. <b>📍 Near me</b> sorts spots by distance using your location. <b>🔀 Random</b> picks a surprise spot from whatever’s on your screen.') +
-      s('➕ Adding a spot', 'Tap <b>+ Add spot</b>, move the pin to the right place on the map, and fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
+      s('➕ Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a full Google Maps link, or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
+      s('🕓 Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
       s('⭐ Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as 👍 Helpful and reply to them.') +
       s('📷 Photos', 'On a spot, tap “Add photo” to upload one. Photos are automatically shrunk so they load fast and save space. Tap ❤️ to like a photo.') +
       s('🕓 Check-ins & freshness', 'Sitting at a spot? Tap <b>✓ Check in</b> to confirm it’s still open. You need to be nearby for it to count. Each spot shows when it was “last checked in,” so everyone can trust the info is fresh.') +
@@ -9125,7 +9607,7 @@ function _ph(t) {
 function showPrivacy() {
   policyModal(
     'Privacy Policy',
-    '31 October 2026',
+    '16 December 2026',
     _pp(
       'Bác Hơi ("we", "us") is a free, community-run, crowdsourced map of bia hơi and draft-beer spots. This policy explains what we collect and how we use it.',
     ) +
@@ -9146,7 +9628,7 @@ function showPrivacy() {
         '<b>Who can see your check-ins.</b> Your check-ins are private: other users cannot see which spots you checked in at or when. They can see how many check-ins a spot had this week and when it was last checked in, but not by whom, and any badges you earn. The people who run Bác Hơi can access these records to operate the app.',
       ) +
       _pp(
-        '<b>Adding a spot.</b> When you place a pin, its position is sent to OpenStreetMap\'s address service to look up the address. If you use "Use my location", that position is your own.',
+        '<b>Adding a spot.</b> When you place a pin, its position is sent to OpenStreetMap\'s address service (Nominatim) to look up the address. If you use "Use my location", that position is your own. What you type in "Where is it?" is sent to Photon, a search service run by komoot, to suggest places, along with the area your map is showing. If Photon finds nothing and you press Enter, it is sent once to OpenStreetMap\'s Nominatim instead. Neither service receives your account details.',
       ) +
       _pp(
         "<b>Device storage.</b> We use your browser's local storage to remember preferences such as your theme, filters and age confirmation. We do not use advertising cookies or trackers.",
