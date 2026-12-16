@@ -33,7 +33,7 @@ It's a static site, so any local web server works. From the project folder:
 ```bash
 # Option A (Python)
 python -m http.server 8080
-# then open http://localhost:8080/index.html
+# then open http://localhost:8080/
 
 # Option B (Node)
 npx serve
@@ -41,14 +41,14 @@ npx serve
 
 Notes:
 - The app talks to the **live** Supabase backend over the internet, so data and sign-in work locally.
-- **Offline/PWA caching won't fully work locally.** The service worker caches absolute paths under `/Bia-Hoi-Hanoi/` (the real deploy path), which don't match `localhost` at the root. Test offline behaviour on the deployed site, not locally. Everything else (map, forms, buttons) tests fine locally.
+- The app is served from the site root (`/`) both locally and in production, so the service worker and offline caching work on `localhost` too. While developing, use a private window or DevTools → Application → "Update on reload" so the service worker doesn't serve you stale files.
 
 ## Deploy it
-The app is hosted on **GitHub Pages** at a path ending in `/Bia-Hoi-Hanoi/`.
+The app is hosted on **GitHub Pages** from the `main` branch, on the custom domain **bachoi.app** (see `CNAME`), served at the root (`/`).
 
-1. Upload the changed static files to the GitHub repo (typically `index.html`, `styles.css`, `app.js`, `sw.js`; plus `manifest.json` / icons if they changed). **If you changed which JS/CSS files exist, upload all of them together.**
-2. Every deploy that changes the app should **bump the `SHELL_CACHE` version string in `sw.js`** (e.g. `biahoi-shell-v57` → `v58`). This is what makes browsers pick up the new version instead of a stale cache.
-3. After it publishes, hard-refresh (Ctrl/Cmd+Shift+R) or clear site data to load the new version.
+1. Merge the change into `main` and push. Pushing `main` deploys the site; GitHub Pages publishes within a minute or two.
+2. Every deploy that changes the app should **bump the `SHELL_CACHE` version string in `sw.js`** (e.g. `biahoi-shell-v57` → `v58`) and `APP_VERSION` in `app.js`. Without the `sw.js` change, installed copies never pick up the new version.
+3. After it publishes, installed copies show "A new version is ready" with a Refresh button. In a normal browser tab, a refresh loads the new version.
 
 ## The backend (Supabase)
 - Auth is email + password. User records live in the `profiles` table; roles are `newcomer`, `active`, `admin`.

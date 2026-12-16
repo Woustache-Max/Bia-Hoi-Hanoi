@@ -2,7 +2,7 @@
 
 Guidance for Claude Code (and anyone else) working on **Bác Hơi**, a crowdsourced map of bia hơi spots across Vietnam, live at https://bachoi.app. It is a small, community-run app used by real people, so prefer small, tested changes.
 
-See `README.md` (start here) and `ARCHITECTURE.md` (how the code and backend fit together) for more depth. Where those disagree with this file on the deploy path, this file is current: the app moved from GitHub Pages' `/Bia-Hoi-Hanoi/` path to the custom domain at the root in v0.10.7.
+See `README.md` (start here) and `ARCHITECTURE.md` (how the code and backend fit together) for more depth.
 
 ## Stack
 
@@ -95,5 +95,5 @@ This repository is public. Never commit:
 ## Other docs
 
 - `CHANGELOG.md`: history of changes, newest first.
-- `README.md`, `ARCHITECTURE.md`: overview and internals (note the older base path, see the top of this file).
+- `README.md`, `ARCHITECTURE.md`: overview and internals.
 - `LICENSE`: proprietary, all rights reserved.

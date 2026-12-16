@@ -69,7 +69,7 @@ Roles: `newcomer` → `active` → `admin`.
 - **Image uploads are compressed client-side** (`compressImage`, ~1280px / iterative quality to stay under ~900 KB; avatars ~400px). This is the main control on storage + bandwidth cost — keep it.
 - **`helpful` is a Postgres `text[]`,** not JSON — array operators, not JSON operators.
 - **Encoding:** files are UTF-8 and contain Vietnamese diacritics. On Windows tooling, always read/write as UTF-8 (PowerShell’s default `Get-Content` can mangle them).
-- **Deploy base path** is `/Bia-Hoi-Hanoi/`; the service worker caches absolute paths under it, so offline caching only works on the deployed site, not local preview.
+- **Deploy base path** is the site root (`/`) on the custom domain `bachoi.app`. The service worker caches absolute paths from the root, so offline caching works the same on `localhost` as on the live site.
 
 ## 8. Capacity notes
 On the Supabase free tier the practical limits are **photo storage (1 GB)** and **monthly egress (5 GB)** — not the database (text data is tiny). Client-side image compression is what keeps both in check. See `STATUS-AND-ROADMAP.md` for the plan to move to a paid tier + custom domain + Cloudflare when traffic grows.

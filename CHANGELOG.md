@@ -736,7 +736,7 @@ Amber stays the single hero accent throughout — the "neutral base + one accent
 
 ### Ops
 - Service-worker cache → v18. New DB functions: `add_report` (`reports_rpc_setup.sql`) and `toggle_helpful` (`helpful_votes_rpc_setup.sql`); `reviews_created_at.sql` ensures reviews have a timestamp (for Golden Hours).
-- **After deploy:** Stein runs admin → **Recalc all badges** to apply the new tougher rules (this overwrites, so users drop badges they no longer qualify for — intended).
+- **After deploy:** an admin runs admin → **Recalc all badges** to apply the new tougher rules (this overwrites, so users drop badges they no longer qualify for — intended).
 - **Deploy note:** cache → **v20**. The label/progress mismatch was a real bug, not a bad upload: the **Quests screen (`showQuests`) had its own hardcoded copy of every threshold** (separate from `badgesFor`/`badgeProgressList`), still on the old numbers and missing the 7 new badges. Now rewritten to match. **Lesson: badge thresholds live in THREE places — `badgesFor`, `badgeProgressList`, and `showQuests` — keep all three in sync.**
 - New/updated SQL this round: `helpful_votes_rpc_setup.sql` (fixed for text[]), `review_replies_setup.sql`.
 
