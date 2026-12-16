@@ -3198,9 +3198,9 @@ function spotMoreMenu(id) {
       '<button class="btn-line" style="width:100%;margin-bottom:8px" onclick="closeModal();setStatus(\'' +
       id +
       '\')">⚙ Status</button>' +
-      '<button class="btn-line" style="width:100%;margin-bottom:8px;color:var(--red)" onclick="closeModal();delSpot(\'' +
+      '<button class="btn-delete-forever" style="width:100%;margin-bottom:8px" onclick="closeModal();delSpot(\'' +
       id +
-      '\')">🗑 Delete</button>';
+      '\')">Delete forever</button>';
   modal(
     '<h2 style="margin:0 0 12px;font-size:18px">Options</h2>' +
       btns +
@@ -3887,22 +3887,81 @@ async function setStatus(id) {
 }
 
 async function applyStatus(id, st) {
-  const upd = { status: st };
-  if (st === 'perm_closed')
-    upd.closed_at = new Date().toISOString().slice(0, 10);
-  const { error } = await db.from('spots').update(upd).eq('id', id);
+  if (st === 'perm_closed') {
+    if (!(await closeSpot(id, false))) return;
+    closeModal();
+    showDetail(id);
+    return;
+  }
+  const { error } = await db.from('spots').update({ status: st }).eq('id', id);
   if (error) {
     alert('Error: ' + error.message);
     return;
   }
-  const s = byId(id);
-  s.status = st;
-  if (st === 'perm_closed') {
-    s.closedAt = upd.closed_at;
-    s.atRisk = false;
-  }
+  byId(id).status = st;
   closeModal();
   showDetail(id);
+}
+// Closing keeps the spot, its reviews and photos; it moves to Lost spots. Used by
+// ⚙ Status → Closed and by Mark closed in Admin → Reports (which also clears the
+// reports). Returns true when the spot was closed.
+async function closeSpot(id, clearReports) {
+  const local = byId(id);
+  const adm =
+    typeof adminData !== 'undefined' && adminData && adminData.spots
+      ? adminData.spots.find((x) => x.id === id)
+      : null;
+  const reports = (adm && adm.reports) || (local && local.reports) || [];
+  const upd = {
+    status: 'perm_closed',
+    closed_at: new Date().toISOString().slice(0, 10),
+    at_risk: false,
+  };
+  if (clearReports) upd.reports = [];
+  const { error } = await db.from('spots').update(upd).eq('id', id);
+  if (error) {
+    alert('Error: ' + error.message);
+    return false;
+  }
+  await creditClosureReporters(id, reports);
+  [local, adm].forEach((s) => {
+    if (!s) return;
+    s.status = 'perm_closed';
+    s.at_risk = false;
+    if (clearReports) s.reports = [];
+  });
+  if (local) {
+    local.closedAt = upd.closed_at;
+    local.atRisk = false;
+  }
+  return true;
+}
+// Everyone who reported the spot as "Closed down" gets credit toward Keeper of the
+// Candle. Older reports only carry a name, so those are matched to a profile by name.
+async function creditClosureReporters(spotId, reports) {
+  const users = (typeof adminData !== 'undefined' && adminData && adminData.users) || [];
+  const ids = new Set();
+  (reports || []).forEach((r) => {
+    const reason = r.reason || String(r.why || '').split(' — ')[0];
+    if (reason !== 'Closed down') return;
+    let uid = r.user_id;
+    if (!uid && r.by) {
+      const u =
+        users.find((x) => x.name === r.by) ||
+        Object.values(profilesCache).find((x) => x && x.name === r.by);
+      uid = u && u.id;
+    }
+    if (uid) ids.add(uid);
+  });
+  if (!ids.size) return;
+  const rows = [...ids].map((user_id) => ({ spot_id: spotId, user_id }));
+  const { error } = await db
+    .from('closure_credits')
+    .upsert(rows, { onConflict: 'spot_id,user_id', ignoreDuplicates: true });
+  if (error) {
+    console.error('closure_credits', error);
+    showToast('⚠ Spot closed, but the reporters could not be credited.');
+  }
 }
 async function applyAtRisk(id, val) {
   const { error } = await db
@@ -3918,8 +3977,10 @@ async function applyAtRisk(id, val) {
   showDetail(id);
 }
 
+const DELETE_FOREVER_CONFIRM =
+  "Delete this spot forever? Its reviews and photos go too, and this can't be undone.\n\nIf it has shut down, use Closed instead: it moves to Lost spots and keeps its reviews and photos.";
 async function delSpot(id) {
-  if (!confirm('Permanently delete this spot and all its reviews?')) return;
+  if (!confirm(DELETE_FOREVER_CONFIRM)) return;
   const { error } = await db.from('spots').delete().eq('id', id);
   if (error) {
     alert('Error deleting: ' + error.message);
@@ -7296,7 +7357,7 @@ function renderAdmin(tab) {
         <td>${esc(s.district || '—')}</td>
         <td style="color:var(--muted)">${esc(s.created_by === 'anon' || s.created_by === 'seed' ? 'Anonymous' : s.created_by)}</td>
         <td><button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">✓ Verify</button>
-            <button class="btn-line btn-sm" title="Permanently delete this spot" style="margin-left:4px;color:var(--red)" onclick="adminDeleteSpot('${s.id}')">🗑 Delete</button></td>
+            <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" style="margin-left:4px" onclick="adminDeleteSpot('${s.id}')">Delete forever</button></td>
       </tr>`,
         )
         .join('')}
@@ -7422,8 +7483,11 @@ function renderAdmin(tab) {
         </td>
         <td>${(s.reports || []).map((r) => `<div style="font-size:12px;padding:2px 0"><b>${esc(r.by)}</b>: "${esc(r.why)}" <span style="color:var(--muted)">${esc(r.when || '')}</span></div>`).join('')}</td>
         <td style="white-space:nowrap">
-          <button class="btn-line btn-sm" title="Clear all reports for this spot" onclick="adminDismissReports('${s.id}')">✓ Dismiss</button><br style="margin:3px 0">
-          <button class="btn-line btn-sm" title="Permanently delete this spot" style="color:var(--red);margin-top:4px" onclick="adminDeleteSpot('${s.id}')">🗑 Delete spot</button>
+          <div class="report-actions">
+            <button class="btn-gold btn-sm" title="Move to Lost spots, keeping its reviews and photos, and clear the reports" onclick="adminMarkClosed('${s.id}')">Mark closed</button>
+            <button class="btn-line btn-sm" title="Clear all reports for this spot" onclick="adminDismissReports('${s.id}')">✓ Dismiss</button>
+            <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" onclick="adminDeleteSpot('${s.id}')">Delete forever</button>
+          </div>
         </td>
       </tr>`,
         )
@@ -7533,7 +7597,7 @@ function renderAdminSpotTable(list) {
       <td>${(s.reports || []).length ? `<span style="color:var(--red);font-weight:700">${s.reports.length}</span>` : '—'}</td>
       <td style="white-space:nowrap">
         ${!s.verified ? `<button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">✓ Verify</button> ` : `<button class="btn-line btn-sm" title="Remove verification" onclick="adminUnverify('${s.id}')" style="color:var(--orange)">✗ Unverify</button> `}
-        <button class="btn-line btn-sm" title="Permanently delete this spot" onclick="adminDeleteSpot('${s.id}')" style="color:var(--red)">🗑 Delete</button>
+        <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" onclick="adminDeleteSpot('${s.id}')">Delete forever</button>
       </td>
     </tr>`,
       )
@@ -7610,7 +7674,7 @@ async function adminUnverify(id) {
 }
 
 async function adminDeleteSpot(id) {
-  if (!confirm('Permanently delete this spot and all its reviews?')) return;
+  if (!confirm(DELETE_FOREVER_CONFIRM)) return;
   const { error } = await db.from('spots').delete().eq('id', id);
   if (error) {
     alert('Error: ' + error.message);
@@ -7793,6 +7857,14 @@ async function adminDeletePhoto(id, path) {
     if (s) s.photos = (s.photos || []).filter((p) => p.id !== id);
   }
   renderAdmin('photos');
+}
+async function adminMarkClosed(id) {
+  if (!(await closeSpot(id, true))) return;
+  const s = byId(id) || adminData.spots.find((x) => x.id === id);
+  showToast('🕯 ' + (s && s.name ? s.name : 'Spot') + ' moved to Lost spots');
+  renderAdmin('reports');
+  renderList();
+  drawMarkers();
 }
 async function adminDismissReports(id) {
   const { error } = await db.from('spots').update({ reports: [] }).eq('id', id);

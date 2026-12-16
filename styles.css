@@ -282,6 +282,30 @@ button {
 .btn-sm.btn-line {
   border-radius: var(--r-sm);
 }
+/* Deleting a spot is rare and can't be undone, so it is a quiet text button
+   rather than one that competes with Mark closed or Dismiss. */
+.btn-delete-forever {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--tone-red);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+.btn-delete-forever:hover {
+  color: var(--red);
+}
+.report-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
 /* Tactile press on the app's buttons and chips. Buttons that already use
    transform for positioning (photo viewer arrows, ✕ buttons) are left out. */
 .btn-gold:active,
