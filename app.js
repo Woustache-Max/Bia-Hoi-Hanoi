@@ -63,241 +63,61 @@ const RCATS = [
   ['clean', 'Cleanliness'],
   ['value', 'Staff / Service'],
 ];
+// One list drives every badge: earning (badgesFor), progress bars (badgeProgressList
+// and the Quests screen) and Help. `goal` is the count badgeCounts() must reach;
+// `sec` is its Quests section (none: not listed there). IDs are saved on profiles,
+// so a renamed badge keeps its old ID. Keep the IDs the same as all_badge_ids() in
+// the database, or nobody can earn a new badge.
 const BADGES = [
   /* Spots */
-  {
-    id: 'first_spot',
-    icon: '📍',
-    name: 'First Pour',
-    desc: 'Added your first bia hơi spot',
-  },
-  { id: 'scout', icon: '🔭', name: 'Scout', desc: 'Added 10 spots to the map' },
-  {
-    id: 'cartographer',
-    icon: '🏙️',
-    name: 'Cartographer',
-    desc: 'Added 25 spots to the map',
-  },
-  {
-    id: 'completionist',
-    icon: '🧭',
-    name: 'Completionist',
-    desc: 'Added 5 spots with every detail filled in (+ a photo)',
-  },
-  {
-    id: 'trendsetter',
-    icon: '🌱',
-    name: 'Trendsetter',
-    desc: 'A spot you added drew 10 different reviewers',
-  },
+  { id: 'first_spot', icon: '📍', name: 'First Pour', desc: 'Added your first bia hơi spot', goal: 1, sec: 'spots' },
+  { id: 'scout', icon: '🔭', name: 'Scout', desc: 'Added 10 spots to the map', goal: 10, sec: 'spots' },
+  { id: 'cartographer', icon: '🏙️', name: 'Cartographer', desc: 'Added 25 spots to the map', goal: 25, sec: 'spots' },
+  { id: 'completionist', icon: '🧭', name: 'Completionist', desc: 'Added 5 spots with every detail filled in (+ a photo)', goal: 5, sec: 'spots' },
+  { id: 'trendsetter', icon: '🌱', name: 'Trendsetter', desc: 'A spot you added drew 10 different reviewers', goal: 10, sec: 'spots' },
   /* Reviews */
-  {
-    id: 'first_review',
-    icon: '✍️',
-    name: 'First Words',
-    desc: 'Wrote your first review',
-  },
-  { id: 'regular', icon: '📝', name: 'Regular', desc: 'Wrote 20 reviews' },
-  {
-    id: 'critic',
-    icon: '🎙️',
-    name: 'Bia Hơi Critic',
-    desc: 'Wrote 30 reviews',
-  },
-  {
-    id: 'century_club',
-    icon: '🏅',
-    name: 'Century Club',
-    desc: 'Wrote 100 reviews',
-  },
-  {
-    id: 'pioneer',
-    icon: '🆕',
-    name: 'Pioneer',
-    desc: 'First to review 5 new spots',
-  },
-  {
-    id: 'wordsmith',
-    icon: '💬',
-    name: 'Wordsmith',
-    desc: 'Wrote 1,500+ words across your reviews',
-  },
-  {
-    id: 'all_rounder',
-    icon: '🎖️',
-    name: 'All-Rounder',
-    desc: 'Rated all 5 categories in 20 reviews',
-  },
-  {
-    id: 'beer_sommelier',
-    icon: '🍺',
-    name: 'Beer Sommelier',
-    desc: 'Rated beer quality at 10 different spots',
-  },
-  {
-    id: 'foodie',
-    icon: '🍜',
-    name: 'Foodie',
-    desc: 'Rated Food & snacks on 20 different spots',
-  },
-  {
-    id: 'the_usual',
-    icon: '🔁',
-    name: 'The Usual',
-    desc: 'Checked in at the same spot 5 times',
-  },
-  {
-    id: 'streak',
-    icon: '🔥',
-    name: 'Streak',
-    desc: 'Posted reviews across 5 different weeks',
-  },
+  { id: 'first_review', icon: '✍️', name: 'First Words', desc: 'Wrote your first review', goal: 1, sec: 'reviews' },
+  { id: 'regular', icon: '📝', name: 'Opinionated', desc: 'Wrote 10 reviews', goal: 10, sec: 'reviews' },
+  { id: 'critic', icon: '🎙️', name: 'Bia Hơi Critic', desc: 'Wrote 30 reviews', goal: 30, sec: 'reviews' },
+  { id: 'century_club', icon: '🏅', name: 'Century Club', desc: 'Wrote 100 reviews', goal: 100, sec: 'reviews' },
+  { id: 'pioneer', icon: '🆕', name: 'Pioneer', desc: 'First to review 5 new spots', goal: 5, sec: 'reviews' },
+  { id: 'wordsmith', icon: '💬', name: 'Wordsmith', desc: 'Wrote 1,500+ words across your reviews', goal: 1500, sec: 'reviews' },
+  { id: 'all_rounder', icon: '🎖️', name: 'All-Rounder', desc: 'Rated all 5 categories in 20 reviews', goal: 20, sec: 'reviews' },
+  { id: 'beer_sommelier', icon: '🍺', name: 'Beer Sommelier', desc: 'Rated beer quality at 10 different spots', goal: 10, sec: 'reviews' },
+  { id: 'foodie', icon: '🍜', name: 'Foodie', desc: 'Rated Food & snacks at 10 different spots', goal: 10, sec: 'reviews' },
+  /* Check-ins */
+  { id: 'the_usual', icon: '🔁', name: 'The Usual', desc: 'Checked in at the same spot 5 times', goal: 5, sec: 'checkins' },
+  { id: 'hoi_hopper', icon: '🛵', name: 'Hơi Hopper', desc: 'Checked in at 10 different spots', goal: 10, sec: 'checkins' },
+  { id: 'bia_crawl', icon: '🌙', name: 'Bia Crawl', desc: 'Checked in at 3 different spots in one night', goal: 3, sec: 'checkins' },
   /* Photos */
-  {
-    id: 'photographer',
-    icon: '📷',
-    name: 'Photographer',
-    desc: 'Uploaded your first photo',
-  },
-  {
-    id: 'gallery_owner',
-    icon: '📸',
-    name: 'Gallery Owner',
-    desc: 'Uploaded 25 photos total',
-  },
-  {
-    id: 'lensman',
-    icon: '🎬',
-    name: 'Lensman',
-    desc: 'Uploaded photos to 20 different spots',
-  },
-  {
-    id: 'snapshot_star',
-    icon: '🖼️',
-    name: 'Snapshot Star',
-    desc: 'A photo you uploaded got 15 likes',
-  },
-  /* Social */
-  {
-    id: 'helpful',
-    icon: '👍',
-    name: 'Crowd Favourite',
-    desc: 'Received 20 helpful votes on reviews',
-  },
-  {
-    id: 'community_pillar',
-    icon: '🤝',
-    name: 'Community Pillar',
-    desc: 'Received 50 helpful votes on reviews',
-  },
+  { id: 'photographer', icon: '📷', name: 'Photographer', desc: 'Uploaded your first photo', goal: 1, sec: 'photos' },
+  { id: 'gallery_owner', icon: '📸', name: 'Gallery Owner', desc: 'Uploaded 25 photos total', goal: 25, sec: 'photos' },
+  { id: 'snapshot_star', icon: '🖼️', name: 'Snapshot Star', desc: 'A photo you uploaded got 15 likes', goal: 15, sec: 'photos' },
+  /* Community */
+  { id: 'helpful', icon: '👍', name: 'Uncle Approved', desc: 'Got 20 helpful votes on your reviews', goal: 20, sec: 'community' },
+  { id: 'community_pillar', icon: '🤝', name: 'Full Uncle', desc: 'Got 50 helpful votes on your reviews', goal: 50, sec: 'community' },
+  { id: 'keeper_candle', icon: '🕯️', name: 'Keeper of the Candle', desc: 'Reported a spot as closed, and an admin confirmed it', goal: 1, sec: 'community' },
+  /* Lists & saves */
+  { id: 'curator', icon: '📋', name: 'Curator', desc: 'Made a list with 5 or more spots', goal: 5, sec: 'lists' },
+  { id: 'hoarder', icon: '🔖', name: 'Hoarder', desc: 'Saved 10 spots', goal: 10, sec: 'lists' },
   /* Verified */
-  {
-    id: 'verified_spot',
-    icon: '✅',
-    name: 'Legit',
-    desc: 'Had one of your spots verified',
-  },
-  {
-    id: 'trusted',
-    icon: '🌟',
-    name: 'Trusted Local',
-    desc: 'Had 10 of your spots verified',
-  },
-  /* Explorer */
-  {
-    id: 'district_explorer',
-    icon: '🗺️',
-    name: 'Area Explorer',
-    desc: 'Reviewed spots in 6 different areas',
-  },
-  {
-    id: 'city_wide',
-    icon: '🌆',
-    name: 'City-Wide',
-    desc: 'Reviewed spots in 10 different areas',
-  },
-  {
-    id: 'all_districts',
-    icon: '👑',
-    name: 'Area Champion',
-    desc: 'Reviewed a spot in all 12 Hanoi urban areas',
-  },
-  {
-    id: 'old_quarter',
-    icon: '🏘️',
-    name: 'Old Quarter Crawler',
-    desc: 'Reviewed 15 spots in Hoàn Kiếm',
-  },
-  {
-    id: 'tay_ho',
-    icon: '🌊',
-    name: 'Tây Hồ Regular',
-    desc: 'Reviewed 10 spots in Tây Hồ',
-  },
-  {
-    id: 'safety_inspector',
-    icon: '🦺',
-    name: 'Safety Inspector',
-    desc: 'Reported 5 spots for correction',
-  },
+  { id: 'verified_spot', icon: '✅', name: 'Legit', desc: 'Had one of your spots verified', goal: 1, sec: 'verified' },
+  { id: 'trusted', icon: '🌟', name: 'Trusted Local', desc: 'Had 10 of your spots verified', goal: 10, sec: 'verified' },
+  /* Explorer: only Hanoi's 12 urban areas count toward the two area badges */
+  { id: 'district_explorer', icon: '🗺️', name: 'City-Wide', desc: 'Reviewed spots in 6 of Hanoi’s 12 urban areas', goal: 6, sec: 'explorer' },
+  { id: 'all_districts', icon: '👑', name: 'Deep in the Districts', desc: 'Reviewed a spot in all 12 Hanoi urban areas', goal: 12, sec: 'explorer' },
+  { id: 'old_quarter', icon: '🏘️', name: 'Old Quarter Crawler', desc: 'Reviewed 15 spots in Hoàn Kiếm', goal: 15, sec: 'explorer' },
+  { id: 'tay_ho', icon: '🌊', name: 'Tây Hồ Regular', desc: 'Reviewed 10 spots in Tây Hồ', goal: 10, sec: 'explorer' },
   /* Time & Vibe */
-  {
-    id: 'early_bird',
-    icon: '⏰',
-    name: 'Early Bird',
-    desc: 'Reviewed 3 places between 9am–noon',
-  },
-  {
-    id: 'golden_hour',
-    icon: '🌇',
-    name: 'Golden Hours',
-    desc: 'Reviewed 3 places between 5–7pm (golden hour)',
-  },
-  {
-    id: 'night_owl',
-    icon: '🌃',
-    name: 'Night Owl',
-    desc: 'Reviewed 3 places between 10pm–3am',
-  },
-  {
-    id: 'plastic_stool',
-    icon: '🪑',
-    name: 'Plastic Stool Regular',
-    desc: 'Reviewed 12 street-side spots',
-  },
-  /* Uncle */
-  {
-    id: 'uncle_approved',
-    icon: '👍',
-    name: 'Uncle Approved',
-    desc: 'Uploaded a photo tagged with a thumbs-up',
-  },
-  {
-    id: 'full_uncle',
-    icon: '🤙',
-    name: 'Full Uncle',
-    desc: 'Uploaded a photo with 5+ people doing thumbs-up',
-  },
-  /* Referrals */
-  {
-    id: 'first_invite',
-    icon: '🤝',
-    name: 'Bring a Friend',
-    desc: 'Invited 1 friend who joined Bác Hơi',
-  },
-  {
-    id: 'crew',
-    icon: '🍻',
-    name: 'The Crew',
-    desc: 'Invited 3 friends who joined Bác Hơi',
-  },
-  {
-    id: 'hype_uncle',
-    icon: '📣',
-    name: 'Hype Uncle',
-    desc: 'Invited 5 friends who joined Bác Hơi',
-  },
-  /* Onboarding */
+  { id: 'early_bird', icon: '⏰', name: 'Early Bird', desc: 'Reviewed 3 places between 9am and noon', goal: 3, sec: 'time' },
+  { id: 'golden_hour', icon: '🌇', name: 'Golden Hours', desc: 'Reviewed 3 places between 5 and 7pm (golden hour)', goal: 3, sec: 'time' },
+  { id: 'night_owl', icon: '🌃', name: 'Night Owl', desc: 'Reviewed 3 places between 10pm and 3am', goal: 3, sec: 'time' },
+  { id: 'plastic_stool', icon: '🪑', name: 'Plastic Stool Regular', desc: 'Reviewed 12 street-side spots', goal: 12, sec: 'time' },
+  /* Referrals (worked out by referralBadgesFor) */
+  { id: 'first_invite', icon: '🤝', name: 'Bring a Friend', desc: 'Invited 1 friend who joined Bác Hơi' },
+  { id: 'crew', icon: '🍻', name: 'The Crew', desc: 'Invited 3 friends who joined Bác Hơi' },
+  { id: 'hype_uncle', icon: '📣', name: 'Hype Uncle', desc: 'Invited 5 friends who joined Bác Hơi' },
+  /* Onboarding (worked out by familyBadgeFor) */
   {
     id: 'family',
     icon: '🏡',
@@ -305,13 +125,30 @@ const BADGES = [
     desc: 'Completed the new-member checklist: introduced yourself, found your local, wrote a review, saved a spot, made a list, checked in, and invited a friend',
   },
   /* Legend */
-  {
-    id: 'legend',
-    icon: '🏆',
-    name: 'Bác Hơi Legend',
-    desc: 'Earned 25 other badges — a true bia hơi legend',
-  },
+  { id: 'legend', icon: '🏆', name: 'Bác Hơi Legend', desc: 'Earned 25 other badges. A true bia hơi legend.', goal: 25, sec: 'legend' },
 ];
+// Quests screen sections, in order.
+const BADGE_SECTIONS = [
+  ['spots', '📍 Spots'],
+  ['reviews', '✍️ Reviews'],
+  ['checkins', '🍺 Check-ins'],
+  ['photos', '📷 Photos'],
+  ['community', '👥 Community'],
+  ['lists', '📋 Lists & saves'],
+  ['verified', '✅ Verified'],
+  ['explorer', '🗺️ Explorer'],
+  ['time', '🕐 Time & Vibe'],
+  ['legend', '🌟 Legend'],
+];
+const LEGEND_GOAL = 25;
+// The Hall of Fame needs every badge except these, which depend on a spot actually
+// closing. The database's claim_title uses the same rule.
+const HALL_OF_FAME_EXEMPT = ['keeper_candle'];
+const HALL_OF_FAME_COUNT = BADGES.length - HALL_OF_FAME_EXEMPT.length;
+function hallOfFameEarned(list) {
+  const have = new Set(list || []);
+  return BADGES.every((b) => HALL_OF_FAME_EXEMPT.includes(b.id) || have.has(b.id));
+}
 
 /* ============================================================
    STATE — runtime variables
@@ -770,16 +607,6 @@ function spotIsComplete(s) {
     s.photos &&
     s.photos.length
   );
-}
-function isoWeekKey(d) {
-  const dt = new Date(d);
-  if (isNaN(dt)) return String(d);
-  const t = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()));
-  const day = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - day);
-  const yStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  const wk = Math.ceil(((t - yStart) / 86400000 + 1) / 7);
-  return t.getUTCFullYear() + '-W' + wk;
 }
 function hanoiHour(ts) {
   if (!ts) return -1;
@@ -2692,16 +2519,7 @@ async function uploadPhoto(spotId) {
   window._pendingUploadSpotId = spotId;
   modal(
     '<h2>📷 Add a Photo</h2>' +
-      '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Optionally tag your photo before selecting it.</p>' +
-      '<div style="margin-bottom:14px">' +
-      '<label style="display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin-bottom:8px">' +
-      '<input type="checkbox" id="tagThumbsUp" style="width:18px;height:18px;margin-top:2px;flex-shrink:0">' +
-      '<div><div style="font-weight:700">👍 Uncle Approved</div><div style="font-size:12px;color:var(--muted)">I\'m doing a thumbs-up in this photo</div></div>' +
-      '</label>' +
-      '<label style="display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid var(--line);border-radius:8px;cursor:pointer">' +
-      '<input type="checkbox" id="tagFullUncle" style="width:18px;height:18px;margin-top:2px;flex-shrink:0">' +
-      '<div><div style="font-weight:700">🤙 Full Uncle</div><div style="font-size:12px;color:var(--muted)">5+ people all doing thumbs-up in the photo</div></div>' +
-      '</label></div>' +
+      '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Photos are shrunk before upload, so they load fast.</p>' +
       '<button class="btn-gold" style="width:100%" onclick="proceedUpload()">Choose Photo & Upload</button>' +
       '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal()">Cancel</button>',
   );
@@ -2757,14 +2575,6 @@ function compressImage(file, maxPx = 1280, startQ = 0.75, targetKB = 900) {
 async function proceedUpload() {
   const spotId = window._pendingUploadSpotId;
   if (!spotId || !cur) return;
-  const thumbsUp = !!(
-    document.getElementById('tagThumbsUp') &&
-    document.getElementById('tagThumbsUp').checked
-  );
-  const fullUncle = !!(
-    document.getElementById('tagFullUncle') &&
-    document.getElementById('tagFullUncle').checked
-  );
   closeModal();
   const input = document.createElement('input');
   input.type = 'file';
@@ -2805,8 +2615,6 @@ async function proceedUpload() {
         uploaded_by: cur.id,
         url: publicUrl,
         path,
-        thumbs_up: thumbsUp,
-        full_uncle: fullUncle,
       })
       .select()
       .single();
@@ -4776,182 +4584,35 @@ function goToReviewForm() {
 
 /* ── BADGES / QUESTS: progress display (used within the add/edit spot form) ── */
 function badgeProgressList(uid) {
-  const mySpots = spots.filter((s) => s.createdBy === uid);
-  const myReviews = [],
-    reviewedDistricts = new Set();
-  spots.forEach((s) =>
-    s.reviews.forEach((r) => {
-      if (r.userId === uid) {
-        myReviews.push(
-          Object.assign({}, r, {
-            spotId: s.id,
-            spotOpenH: s.openH,
-            spotCloseH: s.closeH,
-          }),
-        );
-        if (s.district) reviewedDistricts.add(s.district);
-      }
-    }),
-  );
-  const myPhotos = spots.flatMap((s) =>
-    (s.photos || []).filter((p) => p.uploaded_by === uid),
-  );
-  const photoSpots = new Set(myPhotos.map((p) => p.spot_id));
-  const myVerified = mySpots.filter((s) => s.verified);
-  const helpfulVotes = myReviews.reduce(
-    (a, r) => a + (r.helpful || []).length,
-    0,
-  );
-  const myName = (profilesCache[uid] || {}).name || '';
-  const reportCount = spots.reduce(
-    (a, s) => a + (s.reports || []).filter((r) => r.by === myName).length,
-    0,
-  );
-  const totalWords = myReviews.reduce(
-    (a, r) =>
-      a + (r.txt ? r.txt.trim().split(/\s+/).filter(Boolean).length : 0),
-    0,
-  );
-  const fullRated = myReviews.filter((r) =>
-    RCATS.every((c) => r.ratings[c[0]] >= 1),
-  );
-  const beerRated = new Set(
-    myReviews.filter((r) => r.ratings.beer > 0).map((r) => r.spotId),
-  );
-  const hoankiemSpots = spots.filter(
-    (s) =>
-      s.district === 'Hoàn Kiếm' && s.reviews.some((r) => r.userId === uid),
-  ).length;
-  const tayhoSpots = spots.filter(
-    (s) => s.district === 'Tây Hồ' && s.reviews.some((r) => r.userId === uid),
-  ).length;
-  const nightOwlSpots = new Set(
-    myReviews
-      .filter((r) => {
-        const h = hanoiHour(r.createdAt);
-        return h >= 22 || h < 3;
-      })
-      .map((r) => r.spotId),
-  ).size;
-  const streetSideSpots = spots.filter(
-    (s) =>
-      (s.vibes || []).includes('Street-side') &&
-      s.reviews.some((r) => r.userId === uid),
-  ).length;
-  const pioneerCount = spots.filter((s) => {
-    const all = s.reviews
-      .slice()
-      .sort((a, b) => (a.when || '').localeCompare(b.when || ''));
-    return all.length > 0 && all[0].userId === uid;
-  }).length;
-  const earlyBirdSpots = new Set(
-    myReviews
-      .filter((r) => {
-        const h = hanoiHour(r.createdAt);
-        return h >= 9 && h < 12;
-      })
-      .map((r) => r.spotId),
-  ).size;
-  const goldenHourSpots = new Set(
-    myReviews
-      .filter((r) => {
-        const h = hanoiHour(r.createdAt);
-        return h >= 17 && h < 19;
-      })
-      .map((r) => r.spotId),
-  ).size;
-  const isUncleApproved = myPhotos.some((p) => p.thumbs_up);
-  const isFullUncle = myPhotos.some((p) => p.full_uncle);
-  const foodSpots = new Set(
-    myReviews.filter((r) => r.ratings.food >= 1).map((r) => r.spotId),
-  ).size;
-  const trendsetterMax = mySpots.reduce(
-    (m, s) =>
-      Math.max(
-        m,
-        new Set(
-          s.reviews
-            .map((r) => r.userId)
-            .filter((id) => id && id !== 'anon' && id !== uid),
-        ).size,
-      ),
-    0,
-  );
-  const completeSpots = mySpots.filter(spotIsComplete).length;
-  const topPhotoLikes = myPhotos.reduce(
-    (m, p) => Math.max(m, (p.likes || []).length),
-    0,
-  );
-  const streakWeeks = new Set(
-    myReviews.filter((r) => r.when).map((r) => isoWeekKey(r.when)),
-  ).size;
-  // Include saved badges, so this agrees with the profile's "n / 41" count.
-  const _holder = uid === cur?.id ? cur : profilesCache[uid];
+  const c = badgeCounts(uid);
+  // Include saved badges, so this agrees with the profile's "n / total" count.
+  const holder = badgeHolder(uid);
   const earned = validBadgeIds([
     ...badgesFor(uid),
-    ...((_holder && _holder.badges) || []),
+    ...((holder && holder.badges) || []),
   ]);
-  const pr = (cur, tot) => ({
-    progress: Math.min(cur, tot) / tot,
-    current: Math.min(cur, tot),
-    total: tot,
-    isCount: true,
+  c.legend = earned.filter((b) => b !== 'legend').length;
+  return BADGES.map((b) => {
+    const isEarned = earned.includes(b.id);
+    if (!b.goal || c[b.id] == null)
+      return {
+        badge: b,
+        isEarned,
+        progress: isEarned ? 1 : 0,
+        current: isEarned ? 1 : 0,
+        total: 1,
+        isCount: false,
+      };
+    const n = Math.min(c[b.id], b.goal);
+    return {
+      badge: b,
+      isEarned,
+      progress: n / b.goal,
+      current: n,
+      total: b.goal,
+      isCount: true,
+    };
   });
-  const bn = (val) => ({
-    progress: val ? 1 : 0,
-    current: val ? 1 : 0,
-    total: 1,
-    isCount: false,
-  });
-  const MAP = {
-    first_spot: pr(mySpots.length, 1),
-    scout: pr(mySpots.length, 10),
-    cartographer: pr(mySpots.length, 25),
-    completionist: pr(completeSpots, 5),
-    trendsetter: pr(trendsetterMax, 10),
-    first_review: pr(myReviews.length, 1),
-    regular: pr(myReviews.length, 20),
-    critic: pr(myReviews.length, 30),
-    century_club: pr(myReviews.length, 100),
-    pioneer: pr(pioneerCount, 5),
-    wordsmith: pr(totalWords, 1500),
-    all_rounder: pr(fullRated.length, 20),
-    beer_sommelier: pr(beerRated.size, 10),
-    foodie: pr(foodSpots, 20),
-    the_usual:
-      _sameSpotCheckins[uid] == null ? bn(false) : pr(sameSpotCheckinMax(uid), 5),
-    streak: pr(streakWeeks, 5),
-    photographer: pr(myPhotos.length, 1),
-    gallery_owner: pr(myPhotos.length, 25),
-    lensman: pr(photoSpots.size, 20),
-    snapshot_star: pr(topPhotoLikes, 15),
-    helpful: pr(helpfulVotes, 20),
-    community_pillar: pr(helpfulVotes, 50),
-    verified_spot: pr(myVerified.length, 1),
-    trusted: pr(myVerified.length, 10),
-    district_explorer: pr(reviewedDistricts.size, 6),
-    city_wide: pr(reviewedDistricts.size, 10),
-    all_districts: pr(
-      URBAN_DISTRICTS.filter((d) => reviewedDistricts.has(d)).length,
-      12,
-    ),
-    old_quarter: pr(hoankiemSpots, 15),
-    tay_ho: pr(tayhoSpots, 10),
-    safety_inspector: pr(reportCount, 5),
-    early_bird: pr(earlyBirdSpots, 3),
-    golden_hour: pr(goldenHourSpots, 3),
-    night_owl: pr(nightOwlSpots, 3),
-    plastic_stool: pr(streetSideSpots, 12),
-    uncle_approved: bn(isUncleApproved),
-    full_uncle: bn(isFullUncle),
-    legend: pr(earned.filter((b) => b !== 'legend').length, 25),
-  };
-  return BADGES.map((b) =>
-    Object.assign(
-      { badge: b, isEarned: earned.includes(b.id) },
-      MAP[b.id] || { progress: 0, current: 0, total: 1, isCount: false },
-    ),
-  );
 }
 
 function incompleteQuestsHTML(uid) {
@@ -5261,7 +4922,7 @@ async function showProfile(uid) {
   } catch (e) {}
   if (!u) return;
   await ensureFollowing();
-  await loadSameSpotCheckins(uid);
+  await loadBadgeData(uid);
   let _followers = 0,
     _flwing = 0;
   try {
@@ -7730,12 +7391,20 @@ async function adminSetCover(sid, url) {
 }
 // Invite and Family badges can't be worked out here, and people who earned The
 // Usual under the old review rule keep it, so a recalculation never removes these.
+// Nor does it remove a badge whose numbers couldn't be read (null in badgeCounts).
+// Retired badge IDs are dropped.
 const RECALC_KEEP = ['first_invite', 'crew', 'hype_uncle', 'family', 'the_usual'];
 async function recalculatedBadges(uid, oldBadges) {
-  await loadSameSpotCheckins(uid);
-  const kept = (oldBadges || []).filter((b) => RECALC_KEEP.includes(b));
+  await loadBadgeData(uid);
+  const c = badgeCounts(uid);
+  const kept = validBadgeIds(oldBadges).filter(
+    (b) => RECALC_KEEP.includes(b) || c[b] === null,
+  );
   const out = [...new Set([...badgesFor(uid), ...kept])];
-  if (out.filter((b) => b !== 'legend').length >= 25 && !out.includes('legend'))
+  if (
+    out.filter((b) => b !== 'legend').length >= LEGEND_GOAL &&
+    !out.includes('legend')
+  )
     out.push('legend');
   return out;
 }
@@ -8379,167 +8048,148 @@ async function familyChecklistHTML() {
 /* ============================================================
    BADGES / GAMIFICATION — earning, titles, quests, toasts
    ============================================================ */
-function badgesFor(uid) {
+// Check-ins, private lists and closure credits can't be read from the spots in memory,
+// so callers await loadBadgeData(uid) before badgesFor / badgeProgressList read them.
+// null means "not known" (someone else's private data, or the database said no).
+const _badgeStats = {}; // uid → { spots, night, list } | null
+const _closureCredits = {}; // uid → number | null
+async function loadBadgeData(uid) {
+  const [, stats, credits] = await Promise.all([
+    loadSameSpotCheckins(uid),
+    db
+      .rpc('badge_stats', { p_user: uid })
+      .then((r) => (r.error ? null : r.data), () => null),
+    db
+      .from('closure_credits')
+      .select('spot_id', { count: 'exact', head: true })
+      .eq('user_id', uid)
+      .then((r) => (r.error ? null : r.count || 0), () => null),
+  ]);
+  _badgeStats[uid] = stats || null;
+  _closureCredits[uid] = credits;
+}
+function badgeHolder(uid) {
+  if (cur && uid === cur.id) return cur;
+  return (
+    profilesCache[uid] ||
+    (adminData.users || []).find((u) => u.id === uid) ||
+    null
+  );
+}
+// The count behind each badge with a goal in BADGES. null: not known.
+function badgeCounts(uid) {
   const mySpots = spots.filter((s) => s.createdBy === uid);
   const myReviews = [],
-    reviewedDistricts = new Set();
+    urbanAreas = new Set();
   spots.forEach((s) =>
     s.reviews.forEach((r) => {
-      if (r.userId === uid) {
-        myReviews.push(
-          Object.assign({}, r, {
-            spotId: s.id,
-            spotOpenH: s.openH,
-            spotCloseH: s.closeH,
-          }),
-        );
-        if (s.district) reviewedDistricts.add(s.district);
-      }
+      if (r.userId !== uid) return;
+      myReviews.push(Object.assign({}, r, { spotId: s.id }));
+      // Outer Hanoi and Outside Hanoi don't count toward the area badges.
+      if (URBAN_DISTRICTS.includes(s.district)) urbanAreas.add(s.district);
     }),
   );
+  const reviewedIn = (test) =>
+    spots.filter((s) => test(s) && s.reviews.some((r) => r.userId === uid))
+      .length;
   const myPhotos = spots.flatMap((s) =>
     (s.photos || []).filter((p) => p.uploaded_by === uid),
   );
-  const photoSpots = new Set(myPhotos.map((p) => p.spot_id));
-  const myVerified = mySpots.filter((s) => s.verified);
+  const myVerified = mySpots.filter((s) => s.verified).length;
   const helpfulVotes = myReviews.reduce(
     (a, r) => a + (r.helpful || []).length,
     0,
   );
-  const myName = (profilesCache[uid] || {}).name || '';
-  const reportCount = spots.reduce(
-    (a, s) => a + (s.reports || []).filter((r) => r.by === myName).length,
-    0,
-  );
-  const totalWords = myReviews.reduce(
-    (a, r) =>
-      a + (r.txt ? r.txt.trim().split(/\s+/).filter(Boolean).length : 0),
-    0,
-  );
-  const fullRated = myReviews.filter((r) =>
-    RCATS.every((c) => r.ratings[c[0]] >= 1),
-  );
-  const beerRated = new Set(
-    myReviews.filter((r) => r.ratings.beer > 0).map((r) => r.spotId),
-  );
-  const pioneerCount = spots.filter((s) => {
-    const all = s.reviews
-      .slice()
-      .sort((a, b) => (a.when || '').localeCompare(b.when || ''));
-    return all.length > 0 && all[0].userId === uid;
-  }).length;
-  const earlyBirdSpots = new Set(
-    myReviews
-      .filter((r) => {
-        const h = hanoiHour(r.createdAt);
-        return h >= 9 && h < 12;
-      })
-      .map((r) => r.spotId),
-  ).size;
-  const goldenHourSpots = new Set(
-    myReviews
-      .filter((r) => {
-        const h = hanoiHour(r.createdAt);
-        return h >= 17 && h < 19;
-      })
-      .map((r) => r.spotId),
-  ).size;
-  const foodSpots = new Set(
-    myReviews.filter((r) => r.ratings.food >= 1).map((r) => r.spotId),
-  ).size;
-  const trendsetterMax = mySpots.reduce(
-    (m, s) =>
-      Math.max(
-        m,
-        new Set(
-          s.reviews
-            .map((r) => r.userId)
-            .filter((id) => id && id !== 'anon' && id !== uid),
-        ).size,
-      ),
-    0,
-  );
-  const completeSpots = mySpots.filter(spotIsComplete).length;
-  const topPhotoLikes = myPhotos.reduce(
-    (m, p) => Math.max(m, (p.likes || []).length),
-    0,
-  );
-  const streakWeeks = new Set(
-    myReviews.filter((r) => r.when).map((r) => isoWeekKey(r.when)),
-  ).size;
-  const earned = [];
-  if (mySpots.length >= 1) earned.push('first_spot');
-  if (mySpots.length >= 10) earned.push('scout');
-  if (mySpots.length >= 25) earned.push('cartographer');
-  if (completeSpots >= 5) earned.push('completionist');
-  if (trendsetterMax >= 10) earned.push('trendsetter');
-  if (myReviews.length >= 1) earned.push('first_review');
-  if (myReviews.length >= 20) earned.push('regular');
-  if (myReviews.length >= 30) earned.push('critic');
-  if (myReviews.length >= 100) earned.push('century_club');
-  if (pioneerCount >= 5) earned.push('pioneer');
-  if (totalWords >= 1500) earned.push('wordsmith');
-  if (fullRated.length >= 20) earned.push('all_rounder');
-  if (beerRated.size >= 10) earned.push('beer_sommelier');
-  if (foodSpots >= 20) earned.push('foodie');
-  if (sameSpotCheckinMax(uid) >= 5) earned.push('the_usual');
-  if (streakWeeks >= 5) earned.push('streak');
-  if (myPhotos.length >= 1) earned.push('photographer');
-  if (myPhotos.length >= 25) earned.push('gallery_owner');
-  if (photoSpots.size >= 20) earned.push('lensman');
-  if (topPhotoLikes >= 15) earned.push('snapshot_star');
-  if (helpfulVotes >= 20) earned.push('helpful');
-  if (helpfulVotes >= 50) earned.push('community_pillar');
-  if (myVerified.length >= 1) earned.push('verified_spot');
-  if (myVerified.length >= 10) earned.push('trusted');
-  if (reviewedDistricts.size >= 6) earned.push('district_explorer');
-  if (reviewedDistricts.size >= 10) earned.push('city_wide');
-  if (URBAN_DISTRICTS.every((d) => reviewedDistricts.has(d)))
-    earned.push('all_districts');
-  if (
-    spots.filter(
-      (s) =>
-        s.district === 'Hoàn Kiếm' && s.reviews.some((r) => r.userId === uid),
-    ).length >= 15
-  )
-    earned.push('old_quarter');
-  if (
-    spots.filter(
-      (s) => s.district === 'Tây Hồ' && s.reviews.some((r) => r.userId === uid),
-    ).length >= 10
-  )
-    earned.push('tay_ho');
-  if (reportCount >= 5) earned.push('safety_inspector');
-  if (earlyBirdSpots >= 3) earned.push('early_bird');
-  if (goldenHourSpots >= 3) earned.push('golden_hour');
-  if (
+  const spotsReviewedBetween = (inHours) =>
     new Set(
       myReviews
-        .filter((r) => {
-          const h = hanoiHour(r.createdAt);
-          return h >= 22 || h < 3;
-        })
+        .filter((r) => inHours(hanoiHour(r.createdAt)))
         .map((r) => r.spotId),
-    ).size >= 3
-  )
-    earned.push('night_owl');
-  if (
-    spots.filter(
-      (s) =>
-        (s.vibes || []).includes('Street-side') &&
-        s.reviews.some((r) => r.userId === uid),
-    ).length >= 12
-  )
-    earned.push('plastic_stool');
-  if (myPhotos.some((p) => p.thumbs_up)) earned.push('uncle_approved');
-  if (myPhotos.some((p) => p.full_uncle)) earned.push('full_uncle');
-  if (earned.length >= 25) earned.push('legend');
+    ).size;
+  const spotsRated = (cat) =>
+    new Set(myReviews.filter((r) => r.ratings[cat] > 0).map((r) => r.spotId))
+      .size;
+  const stats = _badgeStats[uid];
+  const holder = badgeHolder(uid);
+  const reviews = myReviews.length;
+  return {
+    first_spot: mySpots.length,
+    scout: mySpots.length,
+    cartographer: mySpots.length,
+    completionist: mySpots.filter(spotIsComplete).length,
+    trendsetter: mySpots.reduce(
+      (m, s) =>
+        Math.max(
+          m,
+          new Set(
+            s.reviews
+              .map((r) => r.userId)
+              .filter((id) => id && id !== 'anon' && id !== uid),
+          ).size,
+        ),
+      0,
+    ),
+    first_review: reviews,
+    regular: reviews,
+    critic: reviews,
+    century_club: reviews,
+    pioneer: spots.filter((s) => {
+      const all = s.reviews
+        .slice()
+        .sort((a, b) => (a.when || '').localeCompare(b.when || ''));
+      return all.length > 0 && all[0].userId === uid;
+    }).length,
+    wordsmith: myReviews.reduce(
+      (a, r) =>
+        a + (r.txt ? r.txt.trim().split(/\s+/).filter(Boolean).length : 0),
+      0,
+    ),
+    all_rounder: myReviews.filter((r) =>
+      RCATS.every((c) => r.ratings[c[0]] >= 1),
+    ).length,
+    beer_sommelier: spotsRated('beer'),
+    foodie: spotsRated('food'),
+    the_usual: _sameSpotCheckins[uid] == null ? null : sameSpotCheckinMax(uid),
+    hoi_hopper: stats ? stats.spots : null,
+    bia_crawl: stats ? stats.night : null,
+    photographer: myPhotos.length,
+    gallery_owner: myPhotos.length,
+    snapshot_star: myPhotos.reduce(
+      (m, p) => Math.max(m, (p.likes || []).length),
+      0,
+    ),
+    helpful: helpfulVotes,
+    community_pillar: helpfulVotes,
+    keeper_candle: _closureCredits[uid] == null ? null : _closureCredits[uid],
+    curator: stats ? stats.list : null,
+    hoarder:
+      holder && Array.isArray(holder.bookmarks) ? holder.bookmarks.length : null,
+    verified_spot: myVerified,
+    trusted: myVerified,
+    district_explorer: urbanAreas.size,
+    all_districts: urbanAreas.size,
+    old_quarter: reviewedIn((s) => s.district === 'Hoàn Kiếm'),
+    tay_ho: reviewedIn((s) => s.district === 'Tây Hồ'),
+    early_bird: spotsReviewedBetween((h) => h >= 9 && h < 12),
+    golden_hour: spotsReviewedBetween((h) => h >= 17 && h < 19),
+    night_owl: spotsReviewedBetween((h) => h >= 22 || h < 3),
+    plastic_stool: reviewedIn((s) => (s.vibes || []).includes('Street-side')),
+  };
+}
+// Badges the rules confirm from data. Invite and Family badges are added by their own
+// functions; Legend counts whatever is earned here.
+function badgesFor(uid) {
+  const c = badgeCounts(uid);
+  const earned = BADGES.filter(
+    (b) => b.goal && b.id !== 'legend' && c[b.id] != null && c[b.id] >= b.goal,
+  ).map((b) => b.id);
+  if (earned.length >= LEGEND_GOAL) earned.push('legend');
   return earned;
 }
 
 async function checkBadges() {
   if (!cur) return;
-  await loadSameSpotCheckins(cur.id);
+  await loadBadgeData(cur.id);
   const earned = [
     ...badgesFor(cur.id),
     ...(await referralBadgesFor(cur.id)),
@@ -8547,9 +8197,10 @@ async function checkBadges() {
   ];
   const existing = cur.badges || [];
   // badgesFor can't see invite or Family badges, but they count toward Legend.
-  const others = new Set([...existing, ...earned]);
+  const others = new Set(validBadgeIds([...existing, ...earned]));
   others.delete('legend');
-  if (others.size >= 25 && !earned.includes('legend')) earned.push('legend');
+  if (others.size >= LEGEND_GOAL && !earned.includes('legend'))
+    earned.push('legend');
   const newOnes = earned.filter((b) => !existing.includes(b));
   if (!newOnes.length) return;
   const updated = [...new Set([...existing, ...earned])];
@@ -8560,7 +8211,7 @@ async function checkBadges() {
     const b = BADGES.find((x) => x.id === bid);
     if (b) await showBadgeToast(b);
   }
-  if (updated.length >= BADGES.length && !cur.title) {
+  if (hallOfFameEarned(updated) && !cur.title) {
     setTimeout(() => showTitlePicker(), 1200);
   }
 }
@@ -8594,8 +8245,8 @@ function showTitlePicker() {
   modal(
     '<div style="text-align:center">' +
       '<div style="font-size:44px;margin-bottom:10px">🏆</div>' +
-      '<h2 style="margin:0 0 8px">You\'ve earned every badge!</h2>' +
-      '<p style="color:var(--muted);font-size:13px;margin:0 0 18px">You\'re in the <strong>Bác Hơi Hall of Fame</strong>. Choose your title — it will appear before your name and on the Hall of Fame wall forever.</p>' +
+      '<h2 style="margin:0 0 8px">Hall of Fame unlocked!</h2>' +
+      '<p style="color:var(--muted);font-size:13px;margin:0 0 18px">You\'re in the <strong>Bác Hơi Hall of Fame</strong>. Choose your title. It will appear before your name and on the Hall of Fame wall forever.</p>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
       btns +
       '</div>' +
@@ -8898,187 +8549,25 @@ async function showQuests() {
       '<div style="font-size:36px;margin-bottom:8px">🍺</div>' +
       '<p style="font-weight:700;margin:0 0 5px;font-size:15px">Nobody here yet</p>' +
       '<p style="color:var(--muted);font-size:13px;margin:0">Earn all ' +
-      BADGES.length +
-      ' badges, choose your title, and be the first in the Hall of Fame. Glory awaits.</p>' +
+      HALL_OF_FAME_COUNT +
+      ' Hall of Fame badges, choose your title, and be the first in the Hall of Fame. Glory awaits.</p>' +
       '</div>';
-
-  // King of Thumbs — current month
-  const now = new Date(),
-    cm = now.getMonth(),
-    cy = now.getFullYear();
-  const mName = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ][cm];
-  const thumbsCounts = {};
-  spots.forEach((s) =>
-    (s.photos || []).forEach((p) => {
-      if (!p.thumbs_up) return;
-      const d = new Date(p.created_at || 0);
-      if (d.getMonth() === cm && d.getFullYear() === cy) {
-        thumbsCounts[p.uploaded_by] = (thumbsCounts[p.uploaded_by] || 0) + 1;
-      }
-    }),
-  );
-  const kotmRows = Object.entries(thumbsCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
-  const kotmHTML = kotmRows.length
-    ? kotmRows
-        .map(([uid2, cnt], i) => {
-          const u2 = profilesCache[uid2];
-          return (
-            '<div class="kotm-row">' +
-            '<span style="font-weight:700;min-width:24px">' +
-            (i === 0 ? '👑' : i + 1 + '.') +
-            '</span>' +
-            '<span style="flex:1">' +
-            (u2 ? esc(u2.name) : 'User') +
-            '</span>' +
-            '<span style="color:var(--gold-dark);font-weight:700">' +
-            cnt +
-            '</span>' +
-            '<span style="color:var(--muted);font-size:11px"> 👍</span></div>'
-          );
-        })
-        .join('')
-    : '<div style="font-size:13px;color:var(--muted);padding:8px 0">No thumbs-up photos this month yet.</div>';
 
   // Progress section for logged-in users
   let progressHTML = '';
   if (cur) {
     const uid = cur.id;
-    await loadSameSpotCheckins(uid);
-    const mySpots = spots.filter((s) => s.createdBy === uid);
-    const myReviews = [],
-      reviewedDistricts = new Set();
-    spots.forEach((s) =>
-      s.reviews.forEach((r) => {
-        if (r.userId === uid) {
-          myReviews.push(
-            Object.assign({}, r, {
-              spotId: s.id,
-              spotOpenH: s.openH,
-              spotCloseH: s.closeH,
-            }),
-          );
-          if (s.district) reviewedDistricts.add(s.district);
-        }
-      }),
-    );
-    const myPhotos = spots.flatMap((s) =>
-      (s.photos || []).filter((p) => p.uploaded_by === uid),
-    );
-    const photoSpots = new Set(myPhotos.map((p) => p.spot_id));
-    const myVerified = mySpots.filter((s) => s.verified);
-    const helpfulVotes = myReviews.reduce(
-      (a, r) => a + (r.helpful || []).length,
-      0,
-    );
-    const myName = cur.name || '';
-    const reportCount = spots.reduce(
-      (a, s) => a + (s.reports || []).filter((r) => r.by === myName).length,
-      0,
-    );
-    const totalWords = myReviews.reduce(
-      (a, r) =>
-        a + (r.txt ? r.txt.trim().split(/\s+/).filter(Boolean).length : 0),
-      0,
-    );
-    const fullRated = myReviews.filter((r) =>
-      RCATS.every((c) => r.ratings[c[0]] >= 1),
-    );
-    const beerRated = new Set(
-      myReviews.filter((r) => r.ratings.beer > 0).map((r) => r.spotId),
-    );
-    const hkSpots = spots.filter(
-      (s) =>
-        s.district === 'Hoàn Kiếm' && s.reviews.some((r) => r.userId === uid),
-    );
-    const thSpots = spots.filter(
-      (s) => s.district === 'Tây Hồ' && s.reviews.some((r) => r.userId === uid),
-    );
-    const nightIds = new Set(
-      myReviews
-        .filter((r) => {
-          const h = hanoiHour(r.createdAt);
-          return h >= 22 || h < 3;
-        })
-        .map((r) => r.spotId),
-    );
-    const streetSpots = spots.filter(
-      (s) =>
-        (s.vibes || []).includes('Street-side') &&
-        s.reviews.some((r) => r.userId === uid),
-    );
-    const pioneerCount = spots.filter((s) => {
-      const all = s.reviews
-        .slice()
-        .sort((a, b) => (a.when || '').localeCompare(b.when || ''));
-      return all.length > 0 && all[0].userId === uid;
-    }).length;
-    const earlyBirdSpots = new Set(
-      myReviews
-        .filter((r) => {
-          const h = hanoiHour(r.createdAt);
-          return h >= 9 && h < 12;
-        })
-        .map((r) => r.spotId),
-    ).size;
-    const goldenHourSpots = new Set(
-      myReviews
-        .filter((r) => {
-          const h = hanoiHour(r.createdAt);
-          return h >= 17 && h < 19;
-        })
-        .map((r) => r.spotId),
-    ).size;
-    const foodSpots = new Set(
-      myReviews.filter((r) => r.ratings.food >= 1).map((r) => r.spotId),
-    ).size;
-    const trendsetterMax = mySpots.reduce(
-      (m, s) =>
-        Math.max(
-          m,
-          new Set(
-            s.reviews
-              .map((r) => r.userId)
-              .filter((id) => id && id !== 'anon' && id !== uid),
-          ).size,
-        ),
-      0,
-    );
-    const completeSpots = mySpots.filter(spotIsComplete).length;
-    const topPhotoLikes = myPhotos.reduce(
-      (m, p) => Math.max(m, (p.likes || []).length),
-      0,
-    );
-    const streakWeeks = new Set(
-      myReviews.filter((r) => r.when).map((r) => isoWeekKey(r.when)),
-    ).size;
-    const allEarned = validBadgeIds([...(cur.badges || []), ...badgesFor(uid)]);
-    const legendCount = allEarned.filter((b) => b !== 'legend').length;
-    const done = allEarned.length;
+    await loadBadgeData(uid);
+    const list = badgeProgressList(uid);
+    const done = list.filter((x) => x.isEarned).length;
     const total = BADGES.length;
 
-    function qi(id, c, mx, extra) {
-      const b = BADGES.find((x) => x.id === id);
-      if (!b) return '';
-      const earned = allEarned.includes(id);
-      const pct = Math.min(100, Math.round((c / mx) * 100));
+    function qi(x) {
+      const b = x.badge;
+      const pct = Math.round(x.progress * 100);
       return (
         '<div class="qitem' +
-        (earned ? ' done' : '') +
+        (x.isEarned ? ' done' : '') +
         '">' +
         '<div class="qi-icon">' +
         b.icon +
@@ -9090,22 +8579,21 @@ async function showQuests() {
         '<div class="qi-desc">' +
         b.desc +
         '</div>' +
-        (mx > 1
+        (x.isCount && x.total > 1
           ? '<div class="qprog"><div class="qprog-fill' +
-            (earned ? ' gn' : '') +
+            (x.isEarned ? ' gn' : '') +
             '" style="width:' +
             pct +
             '%"></div></div>' +
             '<div class="qi-num">' +
-            Math.min(c, mx) +
+            x.current +
             ' / ' +
-            mx +
+            x.total +
             '</div>'
           : '') +
-        (extra || '') +
         '</div>' +
         '<div class="qi-chk">' +
-        (earned ? '✅' : '') +
+        (x.isEarned ? '✅' : '') +
         '</div></div>'
       );
     }
@@ -9116,66 +8604,12 @@ async function showQuests() {
       ' / ' +
       total +
       ' badges)</div>' +
-      '<div class="qsec">📍 Spots</div>' +
-      qi('first_spot', Math.min(mySpots.length, 1), 1) +
-      qi('scout', mySpots.length, 10) +
-      qi('cartographer', mySpots.length, 25) +
-      qi('completionist', completeSpots, 5) +
-      qi('trendsetter', trendsetterMax, 10) +
-      '<div class="qsec">✍️ Reviews</div>' +
-      qi('first_review', Math.min(myReviews.length, 1), 1) +
-      qi('regular', myReviews.length, 20) +
-      qi('critic', myReviews.length, 30) +
-      qi('century_club', myReviews.length, 100) +
-      qi('pioneer', pioneerCount, 5) +
-      qi('wordsmith', totalWords, 1500) +
-      qi('all_rounder', fullRated.length, 20) +
-      qi('beer_sommelier', beerRated.size, 10) +
-      qi('foodie', foodSpots, 20) +
-      qi('streak', streakWeeks, 5) +
-      '<div class="qsec">📷 Photos</div>' +
-      qi('photographer', Math.min(myPhotos.length, 1), 1) +
-      qi('gallery_owner', myPhotos.length, 25) +
-      qi('lensman', photoSpots.size, 20) +
-      qi('snapshot_star', topPhotoLikes, 15) +
-      '<div class="qsec">👥 Community</div>' +
-      qi('helpful', helpfulVotes, 20) +
-      qi('community_pillar', helpfulVotes, 50) +
-      '<div class="qsec">✅ Verified</div>' +
-      qi('verified_spot', Math.min(myVerified.length, 1), 1) +
-      qi('trusted', myVerified.length, 10) +
-      '<div class="qsec">🗺️ Explorer</div>' +
-      qi('district_explorer', reviewedDistricts.size, 6) +
-      qi('city_wide', reviewedDistricts.size, 10) +
-      qi(
-        'all_districts',
-        URBAN_DISTRICTS.filter((d) => reviewedDistricts.has(d)).length,
-        12,
-      ) +
-      qi('old_quarter', hkSpots.length, 15) +
-      qi('tay_ho', thSpots.length, 10) +
-      qi('the_usual', sameSpotCheckinMax(uid), 5) +
-      qi('safety_inspector', reportCount, 5) +
-      '<div class="qsec">🕐 Time & Vibe</div>' +
-      qi('early_bird', earlyBirdSpots, 3) +
-      qi('golden_hour', goldenHourSpots, 3) +
-      qi('night_owl', nightIds.size, 3) +
-      qi('plastic_stool', streetSpots.length, 12) +
-      '<div class="qsec">👍 Uncle Missions</div>' +
-      qi(
-        'uncle_approved',
-        myPhotos.filter((p) => p.thumbs_up).length,
-        1,
-        '<div class="qi-num">(Honor system — tag when uploading)</div>',
-      ) +
-      qi(
-        'full_uncle',
-        myPhotos.filter((p) => p.full_uncle).length,
-        1,
-        '<div class="qi-num">(5+ people doing thumbs-up)</div>',
-      ) +
-      '<div class="qsec">🌟 Legend</div>' +
-      qi('legend', legendCount, 25);
+      BADGE_SECTIONS.map(([sec, label]) => {
+        const items = list.filter((x) => x.badge.sec === sec);
+        return items.length
+          ? '<div class="qsec">' + label + '</div>' + items.map(qi).join('')
+          : '';
+      }).join('');
     const ac = awardCounts(uid);
     progressHTML +=
       '<div class="sec" style="margin-top:14px">🏅 Monthly Awards</div>' +
@@ -9239,16 +8673,11 @@ async function showQuests() {
     familyHTML +
     '<div class="sec">🏆 Bác Hơi Hall of Fame</div>' +
     '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">For members who earn all ' +
-    BADGES.length +
-    ' badges. The Bác Hơi Legend badge comes earlier, at 25.</p>' +
+    HALL_OF_FAME_COUNT +
+    ' badges (every badge except Keeper of the Candle). The Bác Hơi Legend badge comes earlier, at ' +
+    LEGEND_GOAL +
+    '.</p>' +
     legendsHTML +
-    '<div class="sec" style="margin-top:14px">👑 King of Thumbs — ' +
-    mName +
-    ' ' +
-    cy +
-    '</div>' +
-    '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">Most thumbs-up photos this month</p>' +
-    kotmHTML +
     (cur
       ? progressHTML
       : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:20px 0">Sign in to track your quest progress.</div>') +
@@ -9529,6 +8958,24 @@ function showAbout() {
       '</div>',
   );
 }
+// Every badge, grouped as on the Quests screen, for Help.
+function badgeListHTML() {
+  const line = (b) =>
+    '<div style="padding:2px 0">' + b.icon + ' <b>' + b.name + '</b>: ' + b.desc + '</div>';
+  const groups = BADGE_SECTIONS.map(([sec, label]) => [
+    label,
+    BADGES.filter((b) => b.sec === sec),
+  ]);
+  groups.push(['🤝 Invites & welcome', BADGES.filter((b) => !b.sec)]);
+  return groups
+    .filter(([, list]) => list.length)
+    .map(
+      ([label, list]) =>
+        '<div style="font-weight:700;margin:8px 0 2px">' + label + '</div>' +
+        list.map(line).join(''),
+    )
+    .join('');
+}
 function showHelp() {
   const s = (t, b) =>
     '<details style="border-bottom:1px solid var(--line)"><summary style="cursor:pointer;list-style:none;padding:11px 2px;font-weight:700;font-size:14px">' +
@@ -9539,25 +8986,26 @@ function showHelp() {
   modal(
     '<div class="scroll-fade" style="max-height:78vh;overflow-y:auto;text-align:left;padding-right:4px">' +
       '<h2 style="margin:0 0 4px">❓ Help &amp; FAQ</h2>' +
-      '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Everything you can do on Bác Hơi — tap a topic to expand.</p>' +
-      s('🚀 Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely — you only need a free account to add spots, write reviews, or upload photos.') +
+      '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Everything you can do on Bác Hơi. Tap a topic to expand.</p>' +
+      s('🚀 Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely; you only need a free account to add spots, write reviews, or upload photos.') +
       s('📲 Install it on your phone', 'Add Bác Hơi to your home screen so it opens full-screen like an app.<br><b>iPhone (Safari):</b> tap the Share button (□↑) at the bottom → “Add to Home Screen” → Add.<br><b>Android (Chrome):</b> tap the ⋮ menu → “Install app” → Install.') +
       s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, or <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. <b>📍 Near me</b> sorts spots by distance using your location. <b>🔀 Random</b> picks a surprise spot from whatever’s on your screen.') +
-      s('➕ Adding a spot', 'Tap <b>+ Add spot</b>, move the pin to the right place on the map, and fill in the details — name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
+      s('➕ Adding a spot', 'Tap <b>+ Add spot</b>, move the pin to the right place on the map, and fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s('⭐ Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as 👍 Helpful and reply to them.') +
-      s('📷 Photos', 'On a spot, tap “Add photo” to upload one — photos are automatically shrunk so they load fast and save space. Tap ❤️ to like a photo. You can tag a photo “👍 Uncle Approved” or “🤙 Full Uncle” for fun badges.') +
-      s('🕓 Check-ins & freshness', 'Sitting at a spot? Tap <b>✓ Check in</b> to confirm it’s still open — you need to be nearby for it to count. Each spot shows when it was “last checked in,” so everyone can trust the info is fresh.') +
+      s('📷 Photos', 'On a spot, tap “Add photo” to upload one. Photos are automatically shrunk so they load fast and save space. Tap ❤️ to like a photo.') +
+      s('🕓 Check-ins & freshness', 'Sitting at a spot? Tap <b>✓ Check in</b> to confirm it’s still open. You need to be nearby for it to count. Each spot shows when it was “last checked in,” so everyone can trust the info is fresh.') +
       s('🚫 Hết bia (beer’s run out)', 'At a spot and the keg’s empty? Tap <b>Mark Hết bia</b> so nobody makes a wasted trip. Flagged spots leave “Open now” until someone taps <b>Beer’s back</b>, or until 6am Hanoi time. You need to be signed in and at the spot.') +
-      s('👥 Following & the Latest feed', 'Open someone’s profile and tap <b>Follow</b>. The <b>Latest</b> feed has two tabs: <b>Everyone</b> (all recent activity) and <b>Following</b> (just people you follow). There’s no messaging — following is only for seeing each other’s contributions.') +
-      s('🏅 Badges, Quests & Rewards', 'Earn badges for contributing — adding spots, writing reviews, uploading photos, exploring areas, and more. The 🎯 Badges &amp; Quests screen shows your progress. The Bác Hơi Legend badge takes 25 other badges; earning all ' + BADGES.length + ' puts you in the Hall of Fame with a title of your choice. Some awards are monthly (Photo / Reviewer / Explorer of the Month), and winning one repeatedly unlocks a prestige tier.') +
+      s('👥 Following & the Latest feed', 'Open someone’s profile and tap <b>Follow</b>. The <b>Latest</b> feed has two tabs: <b>Everyone</b> (all recent activity) and <b>Following</b> (just people you follow). There’s no messaging: following is only for seeing each other’s contributions.') +
+      s('🏅 Badges, Quests & Rewards', 'Earn badges for contributing: adding spots, writing reviews, checking in, uploading photos, exploring areas, and more. The 🎯 Badges &amp; Quests screen shows your progress. The Bác Hơi Legend badge takes ' + LEGEND_GOAL + ' other badges; earning ' + HALL_OF_FAME_COUNT + ' (every badge except Keeper of the Candle) puts you in the Hall of Fame with a title of your choice. Some awards are monthly (Photo / Reviewer / Explorer of the Month), and winning one repeatedly unlocks a prestige tier. Only spots in Hanoi’s 12 urban areas count toward City-Wide and Deep in the Districts.') +
+      s('📜 All ' + BADGES.length + ' badges', badgeListHTML()) +
       s('🔑 Account & levels', 'Sign up free with an email (you’ll confirm it via a link). New members start as <b>Newcomer</b> with a shorter review limit; write <b>2 reviews</b> to become <b>Active</b>, which unlocks full-length reviews and auto-verified spots. Forgot your password? Use “Forgot password?” on the sign-in screen.') +
       s('🏆 Leaderboard', 'See the top contributors by spots added, reviews written, or helpful votes. Switch between <b>Everyone</b> and <b>Following</b> to compare with just the people you follow.') +
       s('🔖 Saved spots', 'Tap 🔖 Save on any spot to bookmark it, then find your saved spots from the <b>Saved</b> button or your profile. Saving is for spots you want to keep; ❤️ Like is only for photos, to tell the photographer you enjoyed it.') +
       s('🔔 Notifications', 'The 🔔 bell lights up when someone likes your photo, marks your review helpful, replies to you, verifies your spot, or follows you.') +
-      s('🕯️ Lost spots & the archive', 'When a spot closes for good it isn’t deleted — it moves to the <b>Lost spots</b> page (in the ☰ menu) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ⋯ More → Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
+      s('🕯️ Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the ☰ menu) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ⋯ More → Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
       s('🎲 Games & sharing', 'The ☰ menu has drinking games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use 📲 Share, or a spot’s Share button, to send friends a link or QR code.') +
       s('🌙 Dark mode', 'Switch between light and dark themes any time from the account menu (🌙 Dark mode).') +
-      s('⚑ Reporting & safety', 'See something wrong — a closed spot, wrong location, or bad content? Open the spot → ⋯ More → Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
+      s('⚑ Reporting & safety', 'See something wrong, like a closed spot, wrong location, or bad content? Open the spot → ⋯ More → Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
       s('🔒 Privacy', 'We only collect what’s needed to run the app, and we never sell your data. Read the full <a onclick="showPrivacy()" style="color:var(--gold-dark);cursor:pointer">Privacy Policy</a> and <a onclick="showTerms()" style="color:var(--gold-dark);cursor:pointer">Terms of Use</a>.') +
       '<div style="margin-top:14px;text-align:right"><button class="btn-gold btn-sm" onclick="closeModal()">Close</button></div>' +
       '</div>',
