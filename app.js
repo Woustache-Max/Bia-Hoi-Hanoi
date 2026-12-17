@@ -5988,16 +5988,96 @@ const RESERVED_NAMES = [
   'null',
   'undefined',
 ];
+/* ── Name rules (nicknames and display names) ────────────────────────
+   The same rules as name_is_allowed() in the database, which has the final say.
+   No word filter, by choice: it's an 18+ app. */
+// Spaces trimmed and collapsed, curly apostrophes made straight.
+function nameTidy(t) {
+  return String(t || '')
+    .normalize('NFC')
+    .replace(/[’‘]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+// Comparison key: no case, accents, spaces or punctuation.
+function nameKey(t) {
+  return areaKey(t).replace(/[^\p{L}\p{N}]/gu, '');
+}
+// Returns '' when the name is fine, else a code (see NAME_RULE_MESSAGES).
+// kind: 'nickname' (2-30 characters) or 'display' (length checked by nameIssue).
+// For a nickname, spot is the spot it's for (or the sign name being typed), so it
+// can't match the sign name or another open spot's nickname.
+function nameRuleCode(name, kind, spotId, signName) {
+  const v = nameTidy(name);
+  if (kind === 'nickname') {
+    if ([...v].length < 2) return 'too_short';
+    if ([...v].length > 30) return 'too_long';
+  }
+  if (
+    /(https?:|www\.|[\p{L}0-9_.-]+@[\p{L}0-9-]+\.\p{L}|[\p{L}0-9-]\.(com|net|org|vn|io|app|me|co|info|biz|xyz|link|ly|gg|tv)(?!\p{L}))/iu.test(
+      v,
+    )
+  )
+    return 'link';
+  if (/[0-9]([ .-]?[0-9]){8,}/.test(v)) return 'phone';
+  const chars =
+    kind === 'nickname' ? /^[\p{L}0-9 '&.,-]+$/u : /^[\p{L}0-9 '&.,_-]*$/u;
+  if (!chars.test(v)) return 'bad_chars';
+  if (kind === 'nickname') {
+    const k = nameKey(v);
+    if (signName && nameKey(signName) === k) return 'same_as_sign';
+    if (
+      spots.some(
+        (s) =>
+          s.id !== spotId &&
+          s.status !== 'perm_closed' &&
+          s.nickname &&
+          nameKey(s.nickname) === k,
+      )
+    )
+      return 'taken';
+  }
+  return '';
+}
+const NAME_RULE_MESSAGES = {
+  too_short: 'A nickname needs at least 2 characters.',
+  too_long: 'A nickname can be 30 characters at most.',
+  bad_chars: "Use only letters, numbers, spaces and ' - & . ,",
+  link: 'No links or email addresses, please.',
+  phone: 'No phone numbers, please.',
+  same_as_sign: "That's the name on the sign. A nickname is what regulars call it.",
+  taken: 'Another spot already has that nickname.',
+  current: 'That is already its nickname.',
+};
+function nameRuleIssue(name, kind, spotId, signName) {
+  const code = nameRuleCode(name, kind, spotId, signName);
+  if (!code) return '';
+  if (kind === 'display') {
+    if (code === 'bad_chars')
+      return "Use only letters, numbers, spaces and ' - & . , _";
+  }
+  return NAME_RULE_MESSAGES[code] || '';
+}
+// The database refuses a nickname with "nickname_<code>". Readable message, or ''.
+function nicknameErrorMessage(error) {
+  const m = ((error && error.message) || '').match(/nickname_([a-z_]+)/);
+  return m ? NAME_RULE_MESSAGES[m[1]] || '' : '';
+}
+
 // The database also checks names. Turns its refusals into something readable.
 function nameErrorMessage(error) {
   const msg = (error && error.message) || '';
   if (error && error.code === '23505')
-    return 'That display name is already taken — please choose another.';
+    return 'That display name is already taken. Please choose another.';
   if (msg.includes('name_reserved'))
-    return 'That name is reserved — please choose another.';
+    return 'That name is reserved. Please choose another.';
   if (msg.includes('name_too_long'))
     return 'That name is too long (40 characters at most).';
   if (msg.includes('name_blank')) return 'Please enter a display name.';
+  if (msg.includes('name_bad_chars'))
+    return "Use only letters, numbers, spaces and ' - & . , _";
+  if (msg.includes('name_link')) return NAME_RULE_MESSAGES.link;
+  if (msg.includes('name_phone')) return NAME_RULE_MESSAGES.phone;
   return 'Could not update name: ' + msg;
 }
 async function nameIssue(name, excludeId) {
@@ -6005,7 +6085,9 @@ async function nameIssue(name, excludeId) {
   if (!low) return 'Please enter a display name.';
   if (low.length > 40) return 'That name is too long (40 characters at most).';
   if (RESERVED_NAMES.includes(low))
-    return 'That name is reserved — please choose another.';
+    return 'That name is reserved. Please choose another.';
+  const rule = nameRuleIssue(name, 'display');
+  if (rule) return rule;
   try {
     const { data, error } = await db
       .from('profiles')
