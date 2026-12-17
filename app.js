@@ -5015,6 +5015,35 @@ function viAddress(a) {
     .filter((x, i, arr) => arr.indexOf(x) === i)
     .join(', ');
 }
+// Hanoi's 12 urban districts as they were before the 2025 ward reform, simplified
+// from OpenStreetMap (© OpenStreetMap contributors, ODbL). Loaded on first need.
+// Returns the district the point is in, '' when it's in none of them, or null when
+// the boundaries can't be loaded.
+let _oldDistricts = null;
+async function oldDistrictAt(lat, lng) {
+  if (!_oldDistricts) {
+    try {
+      const r = await fetch('/data/hanoi-districts-2024.json');
+      if (!r.ok) return null;
+      _oldDistricts = (await r.json()).districts;
+    } catch (e) {
+      return null;
+    }
+  }
+  for (const [name, rings] of Object.entries(_oldDistricts)) {
+    let inside = false;
+    rings.forEach((ring) => {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [yi, xi] = ring[i],
+          [yj, xj] = ring[j];
+        if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi)
+          inside = !inside;
+      }
+    });
+    if (inside) return name;
+  }
+  return '';
+}
 async function reverseGeocode(lat, lng, force) {
   const el = document.getElementById('f_addr');
   if (!el) return;
@@ -5037,19 +5066,33 @@ async function reverseGeocode(lat, lng, force) {
       showToast("Couldn't find an address for that spot.");
     }
     // Match an urban area, else Outer Hanoi / Outside Hanoi. Nominatim may give the
-    // old district or a newer ward; a Hanoi address it can't place stays unfilled
-    // rather than guessing.
-    const rawDist = [a.city_district, a.suburb, a.county, a.town]
-      .filter(Boolean)
-      .join(' ');
+    // old district ("Quận Tây Hồ") or only a 2025 ward ("Phường Xuân Đỉnh"). With
+    // only a ward, the pin's coordinates are matched against the old district
+    // boundaries; if those can't load, the names are matched as before, and a Hanoi
+    // address that still can't be placed stays unfilled rather than guessing.
+    const parts = [a.city_district, a.suburb, a.county, a.town].filter(Boolean);
+    const rawDist = parts.join(' ');
     const where = [a.city, a.state, a.province].filter(Boolean).join(' ');
+    const inHanoi = areaKey(where).replace(/ /g, '').includes('hanoi');
+    const byName = () =>
+      URBAN_DISTRICTS.find((d) => areaKey(rawDist).includes(areaKey(d))) ||
+      (inHanoi &&
+      OUTER_HANOI_DISTRICTS.some((d) => areaKey(rawDist).includes(areaKey(d)))
+        ? OUTER_HANOI
+        : '');
     {
-      let match = URBAN_DISTRICTS.find((d) => areaKey(rawDist).includes(areaKey(d)));
-      if (!match && areaKey(where).replace(/ /g, '').includes('hanoi')) {
-        if (OUTER_HANOI_DISTRICTS.some((d) => areaKey(rawDist).includes(areaKey(d))))
-          match = OUTER_HANOI;
-      } else if (!match && where) {
-        match = OUTSIDE_HANOI;
+      let match;
+      if (inHanoi && !parts.some((x) => /^(Quận|Huyện|Thị xã)\s/.test(x))) {
+        const old = await oldDistrictAt(lat, lng);
+        if (seq !== _geoSeq) return;
+        if (old === null) match = byName();
+        else
+          match = old
+            ? URBAN_DISTRICTS.find((d) => areaKey(d) === areaKey(old))
+            : OUTER_HANOI;
+      } else {
+        match = byName();
+        if (!match && !inHanoi && where) match = OUTSIDE_HANOI;
       }
       if (match) {
         const sel = document.getElementById('f_district');
