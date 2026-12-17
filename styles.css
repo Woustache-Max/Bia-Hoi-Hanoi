@@ -2761,6 +2761,27 @@ header,
     animation: none;
   }
 }
+/* Beer colour follows the background: gold on neutral surfaces, light cream on
+   gold buttons and coloured chips so the fill level still shows. The sprite reads
+   these through <use> (design kit README, "Beer colour"). */
+.btn-gold,
+.sv-btn.primary,
+.fi-add-btn,
+#headerAddBtn,
+.chip.open,
+.chip.closed,
+.chip.unverified,
+.chip-risk,
+.het-bia-box.on {
+  --bh-beer: #fff4d6;
+  --bh-beer-edge: #c98a00;
+  --bh-bubble: #f2c94c;
+}
+/* Verified chip: the full seal with the tick cut out (verified-cut). */
+.chip.verified {
+  --bh-beer: #f5b301;
+}
+
 /* Ratings: the score, then the glass. */
 .ic-rate {
   width: 1.25em;

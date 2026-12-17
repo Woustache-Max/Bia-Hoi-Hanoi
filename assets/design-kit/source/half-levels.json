@@ -1,0 +1,345 @@
+{
+ "about": "Beer level (the translate Y of <g class=\"lvl\">'s parent) for each half-full icon, set so the beer fills 50% of the shape by AREA, measured in a browser. \"was\" is the height-based level from iconset.py and its area share. Applied by apply_states.py. Not listed: glass (always full), hetbia-report (full = beer available), hetbia (drained), crown and crown-glass (title art), and every -full icon.",
+ "levels": {
+  "pin": {
+   "y": 11.1,
+   "was": 12.2,
+   "was_share": 0.41
+  },
+  "checkin": {
+   "y": 13.8,
+   "was": 12.4,
+   "was_share": 0.59
+  },
+  "nonla": {
+   "y": 13,
+   "was": 12.6,
+   "was_share": 0.53
+  },
+  "candle": {
+   "y": 16.3,
+   "was": 16.2,
+   "was_share": 0.5
+  },
+  "cap": {
+   "y": 12,
+   "was": 12.6,
+   "was_share": 0.44
+  },
+  "search": {
+   "y": 112,
+   "was": 112,
+   "was_share": 0.5
+  },
+  "filters": {
+   "y": 104.3,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "latest": {
+   "y": 144,
+   "was": 144,
+   "was_share": 0.5
+  },
+  "home": {
+   "y": 136.3,
+   "was": 124,
+   "was_share": 0.59
+  },
+  "help": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "settings": {
+   "y": 128.6,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "dark": {
+   "y": 153,
+   "was": 122,
+   "was_share": 0.7
+  },
+  "light": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "motion": {
+   "y": 80,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "nearme": {
+   "y": 122.9,
+   "was": 144,
+   "was_share": 0.29
+  },
+  "addspot": {
+   "y": 115.8,
+   "was": 128,
+   "was_share": 0.42
+  },
+  "areas": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "hours": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "lastcheckin": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "opennow": {
+   "y": 128.6,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "price": {
+   "y": 98.6,
+   "was": 108,
+   "was_share": 0.38
+  },
+  "popular": {
+   "y": 139.5,
+   "was": 124,
+   "was_share": 0.61
+  },
+  "photos": {
+   "y": 130.6,
+   "was": 124,
+   "was_share": 0.53
+  },
+  "gallery": {
+   "y": 81.9,
+   "was": 94,
+   "was_share": 0.32
+  },
+  "cover": {
+   "y": 96,
+   "was": 113,
+   "was_share": 0.32
+  },
+  "featured": {
+   "y": 129.3,
+   "was": 124,
+   "was_share": 0.54
+  },
+  "verified": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "unverified": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "atrisk": {
+   "y": 157.4,
+   "was": 124,
+   "was_share": 0.71
+  },
+  "ghost": {
+   "y": 128,
+   "was": 124,
+   "was_share": 0.52
+  },
+  "save": {
+   "y": 122.2,
+   "was": 132,
+   "was_share": 0.44
+  },
+  "share": {
+   "y": 87.7,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "delete": {
+   "y": 136.3,
+   "was": 136,
+   "was_share": 0.5
+  },
+  "report": {
+   "y": 116.5,
+   "was": 116,
+   "was_share": 0.5
+  },
+  "like": {
+   "y": 121,
+   "was": 136,
+   "was_share": 0.38
+  },
+  "helpful": {
+   "y": 140.2,
+   "was": 116,
+   "was_share": 0.66
+  },
+  "reply": {
+   "y": 131.2,
+   "was": 128,
+   "was_share": 0.52
+  },
+  "review": {
+   "y": 112.6,
+   "was": 108,
+   "was_share": 0.55
+  },
+  "private": {
+   "y": 152.3,
+   "was": 152,
+   "was_share": 0.5
+  },
+  "public": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "install": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "profile": {
+   "y": 96,
+   "was": 96,
+   "was_share": 0.5
+  },
+  "community": {
+   "y": 108.2,
+   "was": 108,
+   "was_share": 0.5
+  },
+  "invite": {
+   "y": 100.5,
+   "was": 100,
+   "was_share": 0.5
+  },
+  "admin": {
+   "y": 124.8,
+   "was": 140,
+   "was_share": 0.4
+  },
+  "bell": {
+   "y": 123.5,
+   "was": 112,
+   "was_share": 0.57
+  },
+  "announce": {
+   "y": 120.3,
+   "was": 120,
+   "was_share": 0.5
+  },
+  "whatsnew": {
+   "y": 168.3,
+   "was": 168,
+   "was_share": 0.49
+  },
+  "key": {
+   "y": 113.3,
+   "was": 124,
+   "was_share": 0.43
+  },
+  "email": {
+   "y": 81.9,
+   "was": 100,
+   "was_share": 0.24
+  },
+  "age": {
+   "y": 130.6,
+   "was": 128,
+   "was_share": 0.51
+  },
+  "leaderboard": {
+   "y": 162.6,
+   "was": 152,
+   "was_share": 0.61
+  },
+  "awards": {
+   "y": 96,
+   "was": 96,
+   "was_share": 0.5
+  },
+  "legend": {
+   "y": 108.2,
+   "was": 116,
+   "was_share": 0.43
+  },
+  "prestige": {
+   "y": 77.4,
+   "was": 64,
+   "was_share": 0.75
+  },
+  "celebrate": {
+   "y": 135.7,
+   "was": 136,
+   "was_share": 0.49
+  },
+  "games": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "cards": {
+   "y": 144,
+   "was": 144,
+   "was_share": 0.5
+  },
+  "wrapped": {
+   "y": 124.2,
+   "was": 124,
+   "was_share": 0.5
+  },
+  "success": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "warning": {
+   "y": 157.4,
+   "was": 124,
+   "was_share": 0.71
+  },
+  "blocked": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "info": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "error": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  },
+  "closing": {
+   "y": 99.8,
+   "was": 108,
+   "was_share": 0.24
+  },
+  "duplicate": {
+   "y": 79.4,
+   "was": 104,
+   "was_share": 0.31
+  },
+  "spam": {
+   "y": 129.9,
+   "was": 140,
+   "was_share": 0.42
+  },
+  "other": {
+   "y": 128,
+   "was": 128,
+   "was_share": 0.5
+  }
+ }
+}
