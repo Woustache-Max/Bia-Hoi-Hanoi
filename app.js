@@ -7951,7 +7951,7 @@ function renderAdmin(tab) {
           (s) => `<tr>
         <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotFullName(s))}</a></td>
         <td>${esc(s.district || '–')}</td>
-        <td style="color:var(--muted)">${esc(s.created_by === 'anon' || s.created_by === 'seed' ? 'Anonymous' : s.created_by)}</td>
+        <td style="color:var(--muted)">${adminAddedBy(s.created_by)}</td>
         <td><button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">✓ Verify</button>
             <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" style="margin-left:4px" onclick="adminDeleteSpot('${s.id}')">Delete forever</button></td>
       </tr>`,
@@ -8205,6 +8205,19 @@ function renderAdminSpotTable(list) {
   </table>`;
 }
 
+// "Added by" in admin tables: the creator's display name, linking to their profile.
+function adminAddedBy(uid) {
+  if (!uid || uid === 'anon' || uid === 'seed') return 'Anonymous';
+  const u = (adminData.users || []).find((x) => x.id === uid) || userById(uid);
+  if (!u || !u.name) return 'Unknown member';
+  return (
+    '<a style="color:var(--blue);cursor:pointer" onclick="closeModal();showProfile(\'' +
+    esc(uid) +
+    '\')">' +
+    esc(u.name) +
+    '</a>'
+  );
+}
 function filterAdminSpots() {
   const f = document.getElementById('adminSpotFilter').value;
   let list = adminData.spots;

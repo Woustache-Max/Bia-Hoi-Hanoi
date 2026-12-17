@@ -24,6 +24,7 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 **Fixed**
 - The report dialog shows a spot's name safely.
+- Admin → Overview shows who added each unverified spot by display name (linking to their profile), not their account ID.
 
 ---
 
