@@ -257,7 +257,12 @@ function dbToSpot(s) {
 function spotTitle(s) {
   return (s && (s.nickname || s.name)) || '';
 }
-// "Nickname (Sign name)", for admin screens and share text.
+// "Sign name (Nickname)", for admin screens: the real name first.
+function spotAdminName(s) {
+  if (!s) return '';
+  return s.nickname ? s.name + ' (' + s.nickname + ')' : s.name || '';
+}
+// "Nickname (Sign name)", for share text.
 function spotFullName(s) {
   if (!s) return '';
   return s.nickname ? s.nickname + ' (' + s.name + ')' : s.name || '';
@@ -7949,7 +7954,7 @@ function renderAdmin(tab) {
       ${unverified
         .map(
           (s) => `<tr>
-        <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotFullName(s))}</a></td>
+        <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotAdminName(s))}</a></td>
         <td>${esc(s.district || '–')}</td>
         <td style="color:var(--muted)">${adminAddedBy(s.created_by)}</td>
         <td><button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">✓ Verify</button>
@@ -8032,7 +8037,7 @@ function renderAdmin(tab) {
             p,
           ) => `<div style="position:relative;border:2px solid var(--red);border-radius:8px;overflow:hidden">
         <img src="${esc(p.url)}" style="width:100%;height:90px;object-fit:cover;display:block">
-        <div style="padding:4px 6px;background:#fff3f3;font-size:11px;color:var(--muted)">Spot: ${esc(spotFullName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
+        <div style="padding:4px 6px;background:#fff3f3;font-size:11px;color:var(--muted)">Spot: ${esc(spotAdminName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
         <div style="padding:4px 6px;display:flex;gap:4px;flex-wrap:wrap">
           <button class="btn-line btn-sm" style="font-size:11px" onclick="adminUnflagPhoto('${p.id}')" title="Unflag this photo">✓ Keep</button>
           <button class="btn-line btn-sm" style="font-size:11px;color:var(--red)" onclick="adminDeletePhoto('${p.id}','${jsStr(p.path)}')" title="Delete permanently">🗑</button>
@@ -8053,7 +8058,7 @@ function renderAdmin(tab) {
             p,
           ) => `<div style="position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden">
         <img src="${esc(p.url)}" style="width:100%;height:90px;object-fit:cover;display:block;cursor:pointer" onclick="window.open('${jsStr(storageUrl(p.url))}')">
-        <div style="padding:4px 6px;font-size:11px;color:var(--muted)">${esc(spotFullName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
+        <div style="padding:4px 6px;font-size:11px;color:var(--muted)">${esc(spotAdminName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
         <div style="padding:4px 6px;display:flex;gap:4px">
           <button class="btn-line btn-sm" style="font-size:11px;color:var(--orange)" onclick="adminFlagPhoto('${p.id}')" title="Flag for review">⚑ Flag</button>
           <button class="btn-line btn-sm" style="font-size:11px;color:var(--red)" onclick="adminDeletePhoto('${p.id}','${jsStr(p.path)}')" title="Delete permanently">🗑</button>
@@ -8074,7 +8079,7 @@ function renderAdmin(tab) {
         .map(
           (s) => `<tr>
         <td>
-          <a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotFullName(s))}</a>
+          <a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotAdminName(s))}</a>
           <div style="font-size:11px;color:var(--muted)">${esc(s.district || '')}</div>
         </td>
         <td>${(s.reports || []).map((r) => `<div style="font-size:12px;padding:2px 0"><b>${esc(r.by)}</b>: "${esc(r.why)}" <span style="color:var(--muted)">${esc(r.when || '')}</span></div>`).join('')}</td>
@@ -8102,7 +8107,7 @@ function renderAdmin(tab) {
         evts.push({
           icon: '📍',
           color: '#2e7d32',
-          title: 'New spot: ' + esc(spotFullName(s)),
+          title: 'New spot: ' + esc(spotAdminName(s)),
           meta: esc(s.district || ''),
           date: s.created_at,
         });
@@ -8120,7 +8125,7 @@ function renderAdmin(tab) {
     d.reviews.forEach((r) => {
       if (r.review_date) {
         const sn =
-          spotFullName(d.spots.find((s) => s.id === r.spot_id)) ||
+          spotAdminName(d.spots.find((s) => s.id === r.spot_id)) ||
           'Unknown spot';
         evts.push({
           icon: '⭐',
@@ -8137,7 +8142,7 @@ function renderAdmin(tab) {
           evts.push({
             icon: '⚑',
             color: '#c0392b',
-            title: 'Report: ' + esc(spotFullName(s)),
+            title: 'Report: ' + esc(spotAdminName(s)),
             meta: esc(rp.why || '') + (rp.by ? ' · by ' + esc(rp.by) : ''),
             date: rp.when,
           });
@@ -8190,7 +8195,7 @@ function renderAdminSpotTable(list) {
     ${list
       .map(
         (s) => `<tr>
-      <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotFullName(s))}</a></td>
+      <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotAdminName(s))}</a></td>
       <td>${esc(s.district || '–')}</td>
       <td><span class="chip ${s.status === 'active' ? 'open' : s.status === 'perm_closed' ? 'closed' : ''}">${s.status}</span></td>
       <td>${s.verified ? '<span class="chip verified">✓ Yes</span>' : '<span class="chip unverified">✗ No</span>'}</td>
@@ -8482,7 +8487,7 @@ async function adminDeletePhoto(id, path) {
 async function adminMarkClosed(id) {
   if (!(await closeSpot(id, true))) return;
   const s = byId(id) || adminData.spots.find((x) => x.id === id);
-  showToast('🕯 ' + (s && s.name ? spotTitle(s) : 'Spot') + ' moved to Lost spots');
+  showToast('🕯 ' + (s && s.name ? spotAdminName(s) : 'Spot') + ' moved to Lost spots');
   renderAdmin('reports');
   renderList();
   drawMarkers();
@@ -8522,7 +8527,7 @@ function hoursSuggestionsHTML(list) {
         '<div class="hs-group"><div class="hs-head"><a style="color:var(--blue);cursor:pointer;font-weight:700" onclick="closeModal();showDetail(\'' +
         sid +
         '\')">' +
-        esc(spotFullName(sp) || sid) +
+        esc(spotAdminName(sp) || sid) +
         '</a> <span class="txt-muted" style="font-size:12px">' +
         esc(sp.district || '') +
         '</span>' +

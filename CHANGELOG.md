@@ -18,7 +18,7 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 **Changed**
 - Name rules for nicknames and display names: letters (Vietnamese included), numbers, spaces and ' - & . , (display names also _), and no links, email addresses or phone numbers. Existing display names stay as they are until changed. No word filter.
-- Admin screens and share text show "Nickname (Sign name)"; the spots CSV has a Nickname column.
+- Admin screens (Overview, Spots, Reports, Activity) show "Sign name (Nickname)", real name first; share text shows "Nickname (Sign name)". The spots CSV has a Nickname column.
 - The app's text no longer uses em dashes.
 - The invite share text says "Vietnam's bia hơi map".
 
