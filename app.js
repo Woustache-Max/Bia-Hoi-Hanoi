@@ -264,6 +264,10 @@ function ic(name, cls) {
     '"/></svg>'
   );
 }
+// A rating: the score, then the glass ("4.5" then the glass icon).
+function scoreGlass(avg) {
+  return avg.toFixed(1) + ic('glass', 'ic-rate');
+}
 // A spot has a sign name (name) and may have a nickname: what regulars call it.
 // Works on app spots and on raw database rows (both have name and nickname).
 function spotTitle(s) {
@@ -326,14 +330,14 @@ function hetBiaBoxHTML(s) {
     (on ? ' on' : '') +
     '"><span>' +
     (on
-      ? '<b>🚫 ' + hetBiaLabel(s) + '</b><br>A member reported the beer has run out.'
+      ? '<b>' + ic('hetbia') + ' ' + hetBiaLabel(s) + '</b><br>A member reported the beer has run out.'
       : "Has the beer run out here?") +
     '</span><button class="btn-line btn-sm" style="font-size:12px" onclick="setHetBia(\'' +
     s.id +
     "'," +
     !on +
     ')">' +
-    (on ? "🍺 Beer's back" : 'Mark Hết bia') +
+    (on ? ic('glass') + " Beer's back" : ic('hetbia-report') + ' Mark Hết bia') +
     '</button></div>'
   );
 }
@@ -1261,7 +1265,7 @@ function svGalGo(btn, i) {
 function svGalleryHTML(s) {
   const photos = s.photos || [];
   if (!photos.length)
-    return '<div class="sv-hero sv-hero-empty"><div class="sv-hero-ph"><span class="sv-hero-ph-icon" aria-hidden="true">🍺</span><span>No photos yet</span></div></div>';
+    return '<div class="sv-hero sv-hero-empty"><div class="sv-hero-ph"><span class="sv-hero-ph-icon" aria-hidden="true">' + ic('glass') + '</span><span>No photos yet</span></div></div>';
   // Cover first; each slide keeps its index in s.photos for the photo viewer.
   const order = photos.map((p, i) => i);
   const ci = s.cover_photo_url
@@ -1282,7 +1286,7 @@ function svGalleryHTML(s) {
   return `<div class="sv-hero">
     <div class="sv-gallery" onscroll="svGalScroll(this)">${slides}</div>
     ${dots}
-    <div class="sv-count" aria-hidden="true">📷 1 / ${n}</div>
+    <div class="sv-count" aria-hidden="true">${ic('gallery')} 1 / ${n}</div>
   </div>`;
 }
 // After a photo is added or removed, without rebuilding the rest of the view.
@@ -1295,22 +1299,22 @@ function svRefreshHero(s) {
 function svChipsHTML(s) {
   const stateChip =
     s.status === 'perm_closed'
-      ? '<span class="chip closed">Permanently closed</span>'
+      ? '<span class="chip closed">' + ic('candle') + ' Permanently closed</span>'
       : s.status === 'temp_closed'
         ? '<span class="chip closed">Temporarily closed</span>'
         : s.status && s.status !== 'active'
           ? '<span class="chip closed">Closed</span>'
           : hetBiaActive(s)
-            ? '<span class="chip closed">' + hetBiaLabel(s) + '</span>'
+            ? '<span class="chip closed">' + ic('hetbia') + ' ' + hetBiaLabel(s) + '</span>'
             : isOpen(s)
-              ? '<span class="chip open">Open now</span>'
+              ? '<span class="chip open">' + ic('opennow') + ' Open now</span>'
               : '';
   const verified = s.verified
-    ? '<span class="chip verified">✓ Verified</span>'
-    : '<span class="chip unverified sv-full-only">⚠ Unverified</span>';
+    ? '<span class="chip verified">' + ic('verified') + ' Verified</span>'
+    : '<span class="chip unverified sv-full-only">' + ic('unverified') + ' Unverified</span>';
   const risk =
     s.atRisk && s.status !== 'perm_closed'
-      ? '<span class="chip chip-risk">⚠ At risk</span>'
+      ? '<span class="chip chip-risk">' + ic('atrisk') + ' At risk</span>'
       : '';
   const vibes = (s.vibes || [])
     .slice(0, 2)
@@ -1334,7 +1338,7 @@ function spotViewHTML(s) {
   const avg = spotAvg(s);
   const n = reviewCount(s);
   const pill = avg
-    ? `<span class="sv-pill">${avg.toFixed(1)} 🍺</span>`
+    ? `<span class="sv-pill">${scoreGlass(avg)}</span>`
     : '<span class="sv-meta">No ratings yet</span>';
   const meta = [
     n ? n + ' review' + (n === 1 ? '' : 's') : '',
@@ -1352,7 +1356,7 @@ function spotViewHTML(s) {
     : 0;
   const thumb = cover
     ? `<button type="button" class="sv-thumb" onclick="event.stopPropagation();viewPhoto('${id}',${coverIdx},this)" aria-label="Open photo of ${esc(spotTitle(s))}"><img src="${esc(cover)}" alt=""></button>`
-    : '<span class="sv-thumb sv-thumb-ph" aria-hidden="true">🍺</span>';
+    : '<span class="sv-thumb sv-thumb-ph" aria-hidden="true">' + ic('glass') + '</span>';
   const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
   const dm = window._me
     ? dist(window._me[0], window._me[1], s.lat, s.lng)
@@ -1388,9 +1392,9 @@ function spotViewHTML(s) {
     if (cur.role !== 'active' && cur.role !== 'admin') {
       const left = NEWCOMER_PHOTO_LIMIT - myPhotoCount(cur.id);
       if (left <= 0) return '';
-      return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo (${left} left as a newcomer)">📷 Add photo</button>`;
+      return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo (${left} left as a newcomer)">${ic('photos')} Add photo</button>`;
     }
-    return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo of this spot">📷 Add photo</button>`;
+    return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo of this spot">${ic('photos')} Add photo</button>`;
   })();
   const sortBtns =
     s.reviews.length > 1
@@ -1402,7 +1406,7 @@ function spotViewHTML(s) {
       : '';
   return `<div class="panel detail sv" data-spot="${id}">
     <button type="button" class="sv-handle" onclick="svToggle('${id}')" aria-label="Expand or collapse"><span></span></button>
-    <button type="button" class="sv-x" onclick="svX('${id}')" aria-label="Close">✕</button>
+    <button type="button" class="sv-x" onclick="svX('${id}')" aria-label="Close">${ic('close')}</button>
     ${svGalleryHTML(s)}
     <div class="sv-scroll"><div class="sv-pad">
       <div class="sv-head" onclick="svHeadTap()">
@@ -1412,19 +1416,19 @@ function spotViewHTML(s) {
           ${s.nickname ? `<div class="sv-signname">${esc(s.name)}</div>` : ''}
           <div class="sv-rating">${pill}${meta ? `<span class="sv-meta">${meta}</span>` : ''}</div>
           <div class="sv-chips">${svChipsHTML(s)}</div>
-          ${s.address ? `<div class="sv-addr">📍 <span>${esc(s.address)}</span></div>` : ''}
+          ${s.address ? `<div class="sv-addr">${ic('pin')} <span>${esc(s.address)}</span></div>` : ''}
         </div>
       </div>
       <div class="sv-actions">
-        <button type="button" class="sv-btn primary" onclick="checkIn('${id}')">📍 Check in</button>
-        <a class="sv-btn" href="${gmaps}" target="_blank" rel="noopener">🧭 Directions</a>
-        <button type="button" class="sv-btn sv-btn-icon" onclick="shareSpot('${id}')" aria-label="Share" title="Share">📤</button>
+        <button type="button" class="sv-btn primary" onclick="checkIn('${id}')">${ic('checkin')} Check in</button>
+        <a class="sv-btn" href="${gmaps}" target="_blank" rel="noopener">${ic('nearme')} Directions</a>
+        <button type="button" class="sv-btn sv-btn-icon" onclick="shareSpot('${id}')" aria-label="Share" title="Share">${ic('share')}</button>
       </div>
       <div class="sv-full-only">
         <div class="sv-more">
-          ${canVerify ? `<button class="btn-verify" onclick="verifySpot('${id}')">✓ Verify spot</button>` : ''}
-          ${cur ? `<button id="bk-btn-${id}" class="btn-line btn-sm btn-bk${bookmarked ? ' on' : ''}" onclick="toggleBookmark('${id}')">${bookmarked ? '🔖 Saved' : '🔖 Save'}</button>` : ''}
-          <button class="btn-line btn-sm" onclick="spotMoreMenu('${id}')">⋯ More</button>
+          ${canVerify ? `<button class="btn-verify" onclick="verifySpot('${id}')">${ic('verified')} Verify spot</button>` : ''}
+          ${cur ? `<button id="bk-btn-${id}" class="btn-line btn-sm btn-bk${bookmarked ? ' on' : ''}" onclick="toggleBookmark('${id}')">${bookmarked ? ic('save-full') + ' Saved' : ic('save') + ' Save'}</button>` : ''}
+          <button class="btn-line btn-sm" onclick="spotMoreMenu('${id}')">${ic('more')} More</button>
         </div>
         ${s.desc ? `<div class="desc">${esc(s.desc)}</div>` : ''}
         ${hetBiaBoxHTML(s)}
@@ -1438,7 +1442,7 @@ function spotViewHTML(s) {
         </section>
         ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${esc(v)}</span>`).join('')}</div></section>` : ''}
         <section class="sv-sec"><h3 class="sv-stitle">Last checked in</h3>
-          <div class="sv-checkin">🕓 ${fa ? 'Last checked in ' + fa : 'No check-ins yet'}</div>
+          <div class="sv-checkin">${ic('lastcheckin')} ${fa ? 'Last checked in ' + fa : 'No check-ins yet'}</div>
         </section>
         <section class="sv-sec">
           <div class="sv-sec-row"><h3 class="sv-stitle">Photos</h3>${photoBtn}</div>
@@ -1586,7 +1590,7 @@ function drawMarkers() {
           : '';
     const popAvg = spotAvg(s);
     m.bindPopup(
-      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(spotTitle(s))}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:700;padding:1px 7px;border-radius:12px">${popAvg.toFixed(1)} 🍺</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details →</button></div>`,
+      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(spotTitle(s))}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span class="rate-pill">${scoreGlass(popAvg)}</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details ${ic('next')}</button></div>`,
       {
         maxWidth: 220,
         autoPanPaddingBottomRight: L.point(0, 80),
@@ -2050,34 +2054,34 @@ function renderListBody(sortByDist) {
         const _wc = window._weekCounts || {};
         const hotTag =
           (_wc[s.id] || 0) >= 2
-            ? '<span style="background:#fff1e0;color:#c2410c;border:1px solid #fed7aa;border-radius:20px;padding:1px 7px;font-size:10px;font-weight:800;white-space:nowrap">🔥 Popular this week</span>'
+            ? '<span style="background:#fff1e0;color:#c2410c;border:1px solid #fed7aa;border-radius:20px;padding:1px 7px;font-size:10px;font-weight:800;white-space:nowrap">' + ic('popular') + ' Popular this week</span>'
             : '';
         const verBadge = s.verified
           ? ''
           : `<span class="chip unverified">Unverified</span> `;
         const reviewed = cur && s.reviews.some((r) => r.userId === cur.id);
         const rvBadge = reviewed
-          ? '<span style="position:absolute;bottom:3px;right:3px;background:#4caf50;color:#fff;border-radius:50%;width:17px;height:17px;font-size:10px;font-weight:700;line-height:17px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">✓</span>'
+          ? '<span style="position:absolute;bottom:3px;right:3px;background:#4caf50;color:#fff;border-radius:50%;width:17px;height:17px;font-size:10px;font-weight:700;line-height:17px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">' + ic('confirm') + '</span>'
           : '';
         const bkBadge =
           cur && (cur.bookmarks || []).includes(s.id)
-            ? '<span style="position:absolute;top:3px;left:3px;font-size:13px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))">🔖</span>'
+            ? '<span class="list-bk" aria-label="Saved">' + ic('save-full') + '</span>'
             : '';
         const thumb =
           s.photos && s.photos.length
             ? `<div style="position:relative;flex-shrink:0">${bkBadge}${rvBadge}<img class="list-thumb" src="${esc(s.photos[0].url)}" alt="" loading="lazy"></div>`
-            : `<div class="list-thumb-ph" style="position:relative">${bkBadge}${rvBadge}🍺</div>`;
+            : `<div class="list-thumb-ph" style="position:relative">${bkBadge}${rvBadge}${ic('glass')}</div>`;
         return `${_divider}<div class="list-item" onclick="showDetail('${s.id}')">
       ${thumb}
       <div class="list-text">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
           <h3 style="margin:0 0 3px;flex:1;min-width:0">${verBadge}${spotTitleHTML(s)}</h3>
-          ${hetBiaActive(s) ? '<span class="chip closed" style="flex-shrink:0;white-space:nowrap;margin-top:1px">Hết bia</span>' : ''}${closed ? '<span class="chip closed" style="flex-shrink:0;white-space:nowrap;margin-top:1px">' + (s.status === 'perm_closed' ? 'Closed' : 'Temp closed') + '</span>' : open ? '<span class="chip open" style="flex-shrink:0;white-space:nowrap;margin-top:1px">Open</span>' : ''}
+          ${hetBiaActive(s) ? '<span class="chip closed" style="flex-shrink:0;white-space:nowrap;margin-top:1px">' + ic('hetbia') + ' Hết bia</span>' : ''}${closed ? '<span class="chip closed" style="flex-shrink:0;white-space:nowrap;margin-top:1px">' + (s.status === 'perm_closed' ? ic('candle') + ' Closed' : 'Temp closed') + '</span>' : open ? '<span class="chip open" style="flex-shrink:0;white-space:nowrap;margin-top:1px">' + ic('opennow') + ' Open</span>' : ''}
         </div>
         <div class="meta"><span>${(() => {
           const a = spotAvg(s);
           return a
-            ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 7px;border-radius:20px">${a.toFixed(1)} 🍺</span>`
+            ? `<span class="rate-pill">${scoreGlass(a)}</span>`
             : '<i style="color:var(--muted)">new</i>';
         })()}&nbsp;${ratingCount(s) ? '(' + ratingCount(s) + ') ' : ''}${dtxt}${hotTag ? ' ' + hotTag : ''}</span>
         <span>${[s.district ? esc(s.district) : '', s.pricePerGlass ? esc(s.pricePerGlass) : '', s.openH != null && s.closeH != null && !closed ? fmtHr(s.openH) + '–' + fmtHr(s.closeH) : openNowOn() && hoursUnconfirmed(s) ? HOURS_UNCONFIRMED_TAG : ''].filter(Boolean).join(' · ')}</span></div>
@@ -2418,14 +2422,9 @@ async function saveHours(id) {
    The spot's creator and admins set the nickname in the edit form. Anyone else
    suggests one or +1s someone else's; an admin applies it in Admin → Reports.
    Suggestions show without who sent them. */
-// The nón lá (conical hat) icon from the design kit, for nicknames. Each copy gets
-// its own clip-path id so copies inside hidden elements don't break the others.
-let _nonlaN = 0;
+// The nón lá (conical hat) icon from the design kit, for nicknames.
 function nonlaIcon() {
-  const n = ++_nonlaN;
-  return (
-    '<svg class="ic-nonla" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><clipPath id="bh-nonla-' + n + '"><path d="M12 3.4c3.6 4.1 6.8 8.1 9.6 12.4-6.2 2.7-13 2.7-19.2 0C5.2 11.5 8.4 7.5 12 3.4z"/></clipPath><g clip-path="url(#bh-nonla-' + n + ')"><rect x="0" y="0" width="24" height="24" fill="#f9dc8a"/><g transform="translate(0 12.6)"><g class="lvl"><path d="M-3 0q1.50 -1.00 3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0V30H-3Z" fill="#f5b301" stroke="#d99400" stroke-width="0.35"/></g></g></g><path d="M12 3.4c3.6 4.1 6.8 8.1 9.6 12.4-6.2 2.7-13 2.7-19.2 0C5.2 11.5 8.4 7.5 12 3.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M12 3.4L9 17.8M12 3.4l3 14.4" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><path d="M6.3 17.6c1.7 2.6 3.6 3.9 5.7 3.9s4-1.3 5.7-3.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>'
-  );
+  return ic('nonla', 'ic-nonla');
 }
 function nicknameRowHTML(s) {
   if (s.status === 'perm_closed' || canSetHours(s)) return '';
@@ -3402,7 +3401,7 @@ async function toggleBookmark(id) {
   const btn = document.getElementById('bk-btn-' + id);
   if (btn) {
     btn.className = 'btn-line btn-sm btn-bk' + (added ? ' on' : '');
-    btn.textContent = added ? '🔖 Saved' : '🔖 Save';
+    btn.innerHTML = added ? ic('save-full') + ' Saved' : ic('save') + ' Save';
   }
   renderList();
   if (added) {
