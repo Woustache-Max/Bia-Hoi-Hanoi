@@ -252,6 +252,18 @@ function dbToSpot(s) {
     reviews: (s.reviews || []).map(dbToReview),
   };
 }
+// An icon from the design kit's sprite (pasted once into index.html). Lines use
+// currentColor; size with CSS. Decorative: the button or text beside it carries
+// the meaning, so icon-only buttons need their own aria-label.
+function ic(name, cls) {
+  return (
+    '<svg class="ic' +
+    (cls ? ' ' + cls : '') +
+    '" aria-hidden="true" focusable="false"><use href="#bh-' +
+    name +
+    '"/></svg>'
+  );
+}
 // A spot has a sign name (name) and may have a nickname: what regulars call it.
 // Works on app spots and on raw database rows (both have name and nickname).
 function spotTitle(s) {
@@ -6629,7 +6641,7 @@ function setUserLabel() {
   }
   const av = cur.avatar_url
     ? '<img class="av-sm" src="' + esc(cur.avatar_url) + '" alt="">'
-    : '👤';
+    : ic('profile', 'ic-av');
   const bkCount = (cur.bookmarks || []).length;
   let html = '<div class="user-dropdown" id="userDropWrap">';
   const _flair = localStorage.getItem('bhFlair_' + cur.id);
@@ -6638,7 +6650,9 @@ function setUserLabel() {
     : '';
   html +=
     '<button type="button" class="user-btn" id="userMenuBtn" onclick="toggleUserMenu()" aria-label="Account menu" aria-haspopup="true" aria-expanded="false" aria-controls="userMenu">' +
-    '<span class="user-btn-burger" aria-hidden="true">&#9776;</span>' +
+    '<span class="user-btn-burger" aria-hidden="true">' +
+    ic('menu') +
+    '</span>' +
     '<span class="user-btn-av">' +
     av +
     '<span id="avNotifDot" style="display:none;position:absolute;top:-2px;right:-2px;width:9px;height:9px;background:var(--red);border-radius:50%;border:2px solid var(--nav-bg);z-index:2"></span></span>' +
@@ -7278,7 +7292,7 @@ function nearMe() {
       window._meMarker = null;
     }
     window._me = null;
-    btn.innerHTML = '📍 Near me';
+    btn.innerHTML = ic('nearme') + ' Near me';
     btn.classList.remove('btn-gold');
     var _fn = document.getElementById('fi-near');
     if (_fn) _fn.classList.remove('fi-near-on');
@@ -7288,7 +7302,7 @@ function nearMe() {
   }
   if (!navigator.geolocation)
     return alert('Location not available on this device.');
-  btn.innerHTML = '⏳ Locating…';
+  btn.innerHTML = ic('wait', 'ic-spin') + ' Locating…';
   window._meWatcher = navigator.geolocation.watchPosition(
     (p) => {
       const lat = p.coords.latitude,
@@ -7311,7 +7325,7 @@ function nearMe() {
       } else {
         window._meMarker.setLatLng([lat, lng]);
       }
-      btn.innerHTML = '📍 Near me ✕';
+      btn.innerHTML = ic('nearme-full') + ' Near me ' + ic('close');
       btn.classList.add('btn-gold');
       var _fn2 = document.getElementById('fi-near');
       if (_fn2) _fn2.classList.add('fi-near-on');
@@ -7324,7 +7338,7 @@ function nearMe() {
         renderList(true);
     },
     () => {
-      btn.innerHTML = '📍 Near me';
+      btn.innerHTML = ic('nearme') + ' Near me';
       btn.classList.remove('btn-gold');
       alert('Could not get your location. Please allow location access.');
     },

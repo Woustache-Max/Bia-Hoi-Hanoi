@@ -2713,6 +2713,82 @@ input.field-bad {
 .logo-menu-btn:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+/* ── Icons (design kit sprite in index.html) ──
+   Lines are currentColor, so icons follow the text colour in both themes.
+   --bh-surface fills the few cut-out gaps (the check-in ring, the Hết bia slash,
+   the tap): set it to whatever the icon sits on. */
+:root {
+  --bh-surface: var(--paper);
+}
+header,
+.floating-island,
+.user-menu {
+  --bh-surface: var(--nav-bg);
+}
+.card,
+.list-item,
+.sv,
+.modal,
+#sidebar {
+  --bh-surface: var(--card);
+}
+.ic {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  flex-shrink: 0;
+  vertical-align: -0.24em;
+  overflow: visible;
+}
+.ic-spin {
+  animation: ic-spin 1s linear infinite;
+}
+@keyframes ic-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.motion-off .ic-spin {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-on) .ic-spin {
+    animation: none;
+  }
+}
+/* Tab bar: the outline icon, or the filled ("full") one on the active tab. */
+.fi-btn .ic {
+  width: 25px;
+  height: 25px;
+}
+.fi-btn .ic-on,
+.fi-btn.fi-active .ic-off,
+.fi-btn.fi-near-on .ic-off {
+  display: none;
+}
+.fi-btn.fi-active .ic-on,
+.fi-btn.fi-near-on .ic-on {
+  display: inline-block;
+}
+.logo-menu-btn .ic,
+.mobile-toggle .ic,
+.user-btn-burger .ic {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+.ic-av {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+.sidebar-close .ic,
+.search-clear .ic {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+
 /* floating island */
 .floating-island {
   display: none;
