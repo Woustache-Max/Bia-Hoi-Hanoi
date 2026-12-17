@@ -738,7 +738,9 @@ function notifIcon(t) {
           ? '✅'
           : t === 'hours'
             ? '🕓'
-            : '🔔';
+            : t === 'nickname'
+              ? nonlaIcon()
+              : '🔔';
 }
 // "4 months ago" for a date or timestamp.
 function relDate(when) {
@@ -1415,6 +1417,7 @@ function spotViewHTML(s) {
           <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}${f[2] || ''}</div></div>`).join('')}</div>
           <div class="sv-added">Added by ${addedBy ? `<a onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a>` : 'Anonymous'}</div>
           ${namedBy ? `<div class="sv-added">Named by <a onclick="showProfile('${namedBy.id}')">${crownFor(namedBy.id)}${esc(namedBy.name)}</a></div>` : ''}
+          ${nicknameRowHTML(s)}
         </section>
         ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${esc(v)}</span>`).join('')}</div></section>` : ''}
         <section class="sv-sec"><h3 class="sv-stitle">Last checked in</h3>
@@ -2393,6 +2396,194 @@ async function saveHours(id) {
   if (msg[data]) return showAuthError(msg[data]);
   closeModal();
   showToast('🕓 Thanks! An admin will check your suggestion.');
+}
+/* ── NICKNAMES: suggest, +1, withdraw ─────────────────────────────────
+   The spot's creator and admins set the nickname in the edit form. Anyone else
+   suggests one or +1s someone else's; an admin applies it in Admin → Reports.
+   Suggestions show without who sent them. */
+// The nón lá (conical hat) icon from the design kit, for nicknames. Each copy gets
+// its own clip-path id so copies inside hidden elements don't break the others.
+let _nonlaN = 0;
+function nonlaIcon() {
+  const n = ++_nonlaN;
+  return (
+    '<svg class="ic-nonla" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><clipPath id="bh-nonla-' + n + '"><path d="M12 3.4c3.6 4.1 6.8 8.1 9.6 12.4-6.2 2.7-13 2.7-19.2 0C5.2 11.5 8.4 7.5 12 3.4z"/></clipPath><g clip-path="url(#bh-nonla-' + n + ')"><rect x="0" y="0" width="24" height="24" fill="#f9dc8a"/><g transform="translate(0 12.6)"><g class="lvl"><path d="M-3 0q1.50 -1.00 3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0t3.00 0V30H-3Z" fill="#f5b301" stroke="#d99400" stroke-width="0.35"/></g></g></g><path d="M12 3.4c3.6 4.1 6.8 8.1 9.6 12.4-6.2 2.7-13 2.7-19.2 0C5.2 11.5 8.4 7.5 12 3.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M12 3.4L9 17.8M12 3.4l3 14.4" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><path d="M6.3 17.6c1.7 2.6 3.6 3.9 5.7 3.9s4-1.3 5.7-3.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>'
+  );
+}
+function nicknameRowHTML(s) {
+  if (s.status === 'perm_closed' || canSetHours(s)) return '';
+  return (
+    '<div class="nick-row">' +
+    nonlaIcon() +
+    '<span>Know what people call it?</span> <button type="button" class="btn-line btn-sm" onclick="' +
+    (cur ? "suggestNickname('" + s.id + "')" : 'authModal(false)') +
+    '">Suggest a nickname</button></div>'
+  );
+}
+function suggestNickname(id) {
+  const s = byId(id);
+  if (!s) return;
+  if (!cur) return authModal(false);
+  modal(
+    '<h2 class="nick-title">' +
+      nonlaIcon() +
+      'Nicknames</h2>' +
+      '<p class="nick-lead">' +
+      (s.nickname
+        ? 'Regulars call <b>' +
+          esc(s.name) +
+          '</b> “' +
+          esc(s.nickname) +
+          '”. Know a better one?'
+        : 'What do regulars call <b>' + esc(s.name) + '</b>?') +
+      ' An admin checks suggestions before they go on the map.</p>' +
+      '<div id="nickList" class="nick-list" aria-live="polite"><div class="txt-muted">Loading suggestions…</div></div>' +
+      '<form id="nickForm" class="nick-form" novalidate onsubmit="sendNickname(\'' +
+      id +
+      '\');return false">' +
+      '<label for="n_nick">Suggest a nickname</label>' +
+      '<input id="n_nick" maxlength="30" autocomplete="off" placeholder="e.g. Flower Valley Hơi" oninput="checkNickInput(\'' +
+      id +
+      '\')">' +
+      '<div id="n_nick_err" class="field-err" hidden></div>' +
+      '<div id="authErr" class="auth-err" role="alert"></div>' +
+      '<button type="submit" class="btn-gold" style="width:100%;margin-top:10px">Send suggestion</button>' +
+      '</form>' +
+      '<div id="nickMineNote" class="field-note" hidden>You have a suggestion here already. Withdraw it to suggest a different one.</div>' +
+      '<button type="button" class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal()">Close</button>',
+  );
+  loadNickSuggestions(id);
+}
+async function loadNickSuggestions(id) {
+  const { data, error } = await db.rpc('get_nickname_suggestions', {
+    p_spot_id: id,
+  });
+  const box = document.getElementById('nickList');
+  if (!box) return; // the sheet was closed
+  if (error) {
+    box.innerHTML =
+      '<div class="txt-muted">Couldn\'t load suggestions. Please try again.</div>';
+    return;
+  }
+  const list = data || [];
+  const mine = list.some((x) => x.is_mine);
+  const form = document.getElementById('nickForm');
+  const note = document.getElementById('nickMineNote');
+  if (form) form.hidden = mine;
+  if (note) note.hidden = !mine;
+  if (!list.length) {
+    box.innerHTML = '<div class="txt-muted nick-empty">No suggestions yet.</div>';
+    return;
+  }
+  box.innerHTML = list
+    .map((x) => {
+      const n = x.votes || 0;
+      const btn = x.is_mine
+        ? '<button type="button" class="btn-line btn-sm" onclick="withdrawNickname(' +
+          x.id +
+          ",'" +
+          id +
+          '\')">Withdraw</button>'
+        : x.voted_by_me
+          ? '<button type="button" class="btn-gold btn-sm" aria-pressed="true" onclick="voteNickname(' +
+            x.id +
+            ",'" +
+            id +
+            '\',false)">+1 given</button>'
+          : '<button type="button" class="btn-line btn-sm" aria-pressed="false" onclick="voteNickname(' +
+            x.id +
+            ",'" +
+            id +
+            '\',true)">+1</button>';
+      return (
+        '<div class="nick-sug"><div class="nick-sug-text"><b>' +
+        esc(x.nickname) +
+        '</b><span class="nick-votes">' +
+        n +
+        (n === 1 ? ' vote' : ' votes') +
+        (x.is_mine ? ' · your suggestion' : '') +
+        '</span></div>' +
+        btn +
+        '</div>'
+      );
+    })
+    .join('');
+}
+function checkNickInput(id) {
+  const s = byId(id);
+  const el = document.getElementById('n_nick');
+  const err = document.getElementById('n_nick_err');
+  if (!s || !el || !err) return '';
+  let issue = el.value.trim()
+    ? nameRuleIssue(el.value, 'nickname', id, s.name)
+    : '';
+  if (!issue && s.nickname && nameKey(el.value) === nameKey(s.nickname))
+    issue = NAME_RULE_MESSAGES.current;
+  err.textContent = issue;
+  err.hidden = !issue;
+  el.classList.toggle('field-bad', !!issue);
+  return issue;
+}
+async function sendNickname(id) {
+  if (!cur) return authModal(false);
+  const nick = nameTidy(val('n_nick'));
+  showAuthError('');
+  if (!nick) return showAuthError('Type a nickname first.');
+  if (checkNickInput(id)) return;
+  const { data, error } = await db.rpc('suggest_nickname', {
+    p_spot_id: id,
+    p_nickname: nick,
+  });
+  const msg = {
+    ok: null,
+    voted: null,
+    already: 'You have a suggestion here already. Withdraw it to suggest a different one.',
+    'already voted': "You've already given that one a +1.",
+    'too many': "You've sent a lot of suggestions today. Please try again tomorrow.",
+    closed: "This spot isn't open any more.",
+    'own spot': 'This is your spot, so you can set the nickname yourself in Edit.',
+    'not signed in': 'Please sign in first.',
+    'no such spot': "This spot isn't on the map any more.",
+    ...NAME_RULE_MESSAGES,
+  };
+  if (error || !(data in msg))
+    return showAuthError("Couldn't send that. Please try again.");
+  if (msg[data]) return showAuthError(msg[data]);
+  if (data === 'voted') {
+    const el = document.getElementById('n_nick');
+    if (el) el.value = '';
+    showToast('Someone suggested that already, so it got your +1.');
+    loadNickSuggestions(id);
+    return;
+  }
+  closeModal();
+  showToast('Thanks! An admin will check your suggestion.');
+}
+async function voteNickname(sid, spotId, on) {
+  if (!cur) return authModal(false);
+  const { data, error } = await db.rpc(on ? 'vote_nickname' : 'unvote_nickname', {
+    p_id: sid,
+  });
+  if (error || data !== 'ok')
+    showToast(
+      data === 'not pending'
+        ? 'That suggestion has already been decided.'
+        : "Couldn't save that. Please try again.",
+    );
+  loadNickSuggestions(spotId);
+}
+async function withdrawNickname(sid, spotId) {
+  const { data, error } = await db.rpc('withdraw_nickname_suggestion', {
+    p_id: sid,
+  });
+  if (error || data !== 'ok')
+    showToast(
+      data === 'not pending'
+        ? 'That suggestion has already been decided.'
+        : "Couldn't withdraw it. Please try again.",
+    );
+  else showToast('Suggestion withdrawn.');
+  loadNickSuggestions(spotId);
 }
 async function verifySpot(id) {
   const s = byId(id);
@@ -7315,7 +7506,7 @@ async function openAdmin() {
   bg.innerHTML =
     '<div class="modal modal-admin"><div style="text-align:center;padding:40px;color:var(--muted)">🍺 Loading admin data…</div></div>';
   document.body.appendChild(bg);
-  const [sr, ur, rr, pr, cr, hs] = await Promise.all([
+  const [sr, ur, rr, pr, cr, hs, ns, nv] = await Promise.all([
     db.from('spots').select('*'),
     db.from('profiles').select('*'),
     db.from('reviews').select('*'),
@@ -7328,7 +7519,17 @@ async function openAdmin() {
       .select('*')
       .eq('status', 'pending')
       .order('created_at', { ascending: true }),
+    db.from('nickname_suggestions')
+      .select('*')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: true }),
+    db.from('nickname_votes').select('suggestion_id'),
   ]);
+  // +1 counts per pending nickname suggestion.
+  const nickVotes = {};
+  ((nv && !nv.error && nv.data) || []).forEach(
+    (v) => (nickVotes[v.suggestion_id] = (nickVotes[v.suggestion_id] || 0) + 1),
+  );
   adminData = {
     spots: safeIdRows(sr.data),
     users: ur.data || [],
@@ -7336,6 +7537,10 @@ async function openAdmin() {
     photos: pr.data || [],
     contentReports: (cr && cr.data) || [],
     hoursSuggestions: (hs && !hs.error && hs.data) || [],
+    nicknameSuggestions: ((ns && !ns.error && ns.data) || []).map((x) => ({
+      ...x,
+      votes: nickVotes[x.id] || 0,
+    })),
   };
   renderAdmin('overview');
 }
@@ -7350,6 +7555,7 @@ async function downloadFullBackup() {
       'spots', 'reviews', 'photos', 'profiles', 'announcements',
       'review_replies', 'photo_likes', 'follows', 'lists', 'list_items',
       'content_reports', 'monthly_awards', 'closure_credits', 'hours_suggestions',
+      'nickname_suggestions', 'nickname_votes',
     ];
     const res = await Promise.all(
       TABLES.map((t) => db.from(t).select('*').then((r) => r, (e) => ({ error: e }))),
@@ -7661,7 +7867,8 @@ function renderAdmin(tab) {
   const _repTotal =
     reported.length +
     (d.contentReports || []).length +
-    (d.hoursSuggestions || []).length;
+    (d.hoursSuggestions || []).length +
+    (d.nicknameSuggestions || []).length;
   const tabDefs = {
     overview: '📊 Overview',
     spots: '📍 Spots',
@@ -7842,6 +8049,7 @@ function renderAdmin(tab) {
       : '';
     body =
       hoursSuggestionsHTML(d.hoursSuggestions || []) +
+      nicknameSuggestionsHTML(d.nicknameSuggestions || []) +
       _spotRep +
       contentReportsHTML(cReports);
   } else if (tab === 'activity') {
@@ -8320,6 +8528,106 @@ async function adminDismissHours(id) {
     return;
   }
   adminData.hoursSuggestions = adminData.hoursSuggestions.filter((h) => h.id !== id);
+  renderAdmin('reports');
+}
+// Pending nickname suggestions, grouped by spot, the most +1s first.
+function nicknameSuggestionsHTML(list) {
+  if (!list.length) return '';
+  const name = (uid) =>
+    ((adminData.users || []).find((u) => u.id === uid) || {}).name || 'Someone';
+  const groups = {};
+  list.forEach((x) => (groups[x.spot_id] = groups[x.spot_id] || []).push(x));
+  const top = (items) => Math.max(...items.map((x) => x.votes));
+  const blocks = Object.entries(groups)
+    .sort((a, b) => top(b[1]) - top(a[1]))
+    .map(([sid, items]) => {
+      const sp =
+        byId(sid) || (adminData.spots || []).find((x) => x.id === sid) || {};
+      return (
+        '<div class="hs-group"><div class="hs-head"><a style="color:var(--blue);cursor:pointer;font-weight:700" onclick="closeModal();showDetail(\'' +
+        sid +
+        '\')">' +
+        esc(sp.name || sid) +
+        '</a> <span class="txt-muted" style="font-size:12px">' +
+        esc(sp.district || '') +
+        '</span><div class="txt-muted" style="font-size:12px">' +
+        (sp.nickname
+          ? 'Nickname now: <b>' + esc(sp.nickname) + '</b>'
+          : 'No nickname yet') +
+        '</div></div>' +
+        items
+          .slice()
+          .sort((a, b) => b.votes - a.votes)
+          .map(
+            (x) =>
+              '<div class="hs-row"><div><b>' +
+              esc(x.nickname) +
+              '</b> · ' +
+              x.votes +
+              (x.votes === 1 ? ' vote' : ' votes') +
+              '<div class="txt-muted" style="font-size:12px">' +
+              esc(name(x.suggested_by)) +
+              ' · ' +
+              timeAgo(x.created_at) +
+              '</div></div><div class="report-actions" style="flex-direction:row">' +
+              '<button class="btn-gold btn-sm" onclick="adminApplyNickname(' +
+              x.id +
+              ')">Apply</button>' +
+              '<button class="btn-line btn-sm" onclick="adminDismissNickname(' +
+              x.id +
+              ')">Dismiss</button></div></div>',
+          )
+          .join('') +
+        '</div>'
+      );
+    })
+    .join('');
+  return (
+    '<div class="form-sec-title" style="margin-bottom:8px">' +
+    nonlaIcon() +
+    ' Nickname suggestions (' +
+    list.length +
+    ')</div>' +
+    blocks
+  );
+}
+async function adminApplyNickname(id) {
+  const x = (adminData.nicknameSuggestions || []).find((n) => n.id === id);
+  if (!x) return;
+  const s = byId(x.spot_id);
+  const row = (adminData.spots || []).find((r) => r.id === x.spot_id);
+  const now = (s && s.nickname) || (row && row.nickname);
+  if (now && !confirm('Replace the nickname "' + now + '" with "' + x.nickname + '"?'))
+    return;
+  const { data, error } = await db.rpc('apply_nickname_suggestion', { p_id: id });
+  if (error || data !== 'ok') {
+    showToast(
+      "Couldn't apply that: " +
+        ((error && error.message) || NAME_RULE_MESSAGES[data] || data),
+    );
+    return;
+  }
+  // The database dismisses the spot's other suggestions; mirror that here.
+  adminData.nicknameSuggestions = adminData.nicknameSuggestions.filter(
+    (n) => n.spot_id !== x.spot_id,
+  );
+  const set = { nickname: x.nickname, nicknameBy: x.suggested_by };
+  if (s) Object.assign(s, set, { nicknameSetAt: new Date().toISOString() });
+  if (row) Object.assign(row, { nickname: x.nickname, nickname_by: x.suggested_by });
+  showToast('Nickname applied. The suggester has been thanked.');
+  renderAdmin('reports');
+  renderList();
+  drawMarkers();
+}
+async function adminDismissNickname(id) {
+  const { data, error } = await db.rpc('dismiss_nickname_suggestion', { p_id: id });
+  if (error || (data !== 'ok' && data !== 'not pending')) {
+    showToast("Couldn't dismiss that: " + ((error && error.message) || data));
+    return;
+  }
+  adminData.nicknameSuggestions = adminData.nicknameSuggestions.filter(
+    (n) => n.id !== id,
+  );
   renderAdmin('reports');
 }
 function contentReportsHTML(list) {
@@ -9772,6 +10080,7 @@ function showHelp() {
       s('📲 Install it on your phone', 'Add Bác Hơi to your home screen so it opens full-screen like an app.<br><b>iPhone (Safari):</b> tap the Share button (□↑) at the bottom → “Add to Home Screen” → Add.<br><b>Android (Chrome):</b> tap the ⋮ menu → “Install app” → Install.') +
       s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, or <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. <b>📍 Near me</b> sorts spots by distance using your location. <b>🔀 Random</b> picks a surprise spot from whatever’s on your screen.') +
       s('➕ Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a full Google Maps link, or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
+      s('🏷️ Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
       s('🕓 Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
       s('⭐ Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as 👍 Helpful and reply to them.') +
       s('📷 Photos', 'On a spot, tap “Add photo” to upload one. Photos are automatically shrunk so they load fast and save space. Tap ❤️ to like a photo.') +
@@ -9840,6 +10149,9 @@ function showPrivacy() {
       ) +
       _pp(
         '<b>Adding a spot.</b> When you place a pin, its position is sent to OpenStreetMap\'s address service (Nominatim) to look up the address. If you use "Use my location", that position is your own. What you type in "Where is it?" is sent to Photon, a search service run by komoot, to suggest places, along with the area your map is showing. If Photon finds nothing and you press Enter, it is sent once to OpenStreetMap\'s Nominatim instead. Neither service receives your account details.',
+      ) +
+      _pp(
+        '<b>Nickname suggestions.</b> Other people see the nicknames suggested for a spot and how many +1s each has, but not who suggested them or who gave a +1. The people who run Bác Hơi can see both. If your suggestion is used, your display name shows on the spot as the person who named it.',
       ) +
       _pp(
         "<b>Device storage.</b> We use your browser's local storage to remember preferences such as your theme, filters and age confirmation. We do not use advertising cookies or trackers.",
