@@ -8,6 +8,20 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.30.0 (2026-12-17, cache v128)
+
+**Added**
+- **"Where is it?" address search** when adding a spot: suggestions as you type (works without accents, limited to Vietnam). Picking one moves the pin and fills in the address and area. Full Google Maps links place the pin too.
+- **Hours nudge:** a spot without hours shows "Know them?" with Add hours (creator, admin), Suggest hours (others) or Sign in to suggest (guests). Admins see suggestions in Admin → Reports, grouped by spot, and can Apply or Dismiss them. The suggester gets a thank-you notification.
+- A "Different on some days?" note for hours, shown under the hours.
+
+**Changed**
+- Looked-up addresses keep their Vietnamese accents and read in the app's style ("Trịnh Công Sơn Street, Tây Hồ"). Outside Hanoi, the city or province is added.
+- The full admin backup includes every table an admin can read.
+- Privacy and Help explain the address search and hours suggestions.
+
+---
+
 ## v0.29.2 (2026-12-16, cache v127)
 
 **Changed**
