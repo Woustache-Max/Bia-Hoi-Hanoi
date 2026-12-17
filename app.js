@@ -4037,7 +4037,8 @@ function renderAddForm(editId, lat, lng) {
     ${s ? '' : whereSearchHTML()}
     <div class="form-sec-title">Basic info</div>
     <div class="form-section">
-      <div><label>Name *</label><input id="f_name" value="${s ? esc(s.name) : esc(_fd.name || '')}" placeholder="e.g. Bia Hơi Minh"><div id="f_name_err" style="display:none;color:#c62828;font-size:12px;margin-top:4px;font-weight:600">⚠ Spot name is required</div></div>
+      <div><label for="f_name">Name on the sign *</label><input id="f_name" value="${s ? esc(s.name) : esc(_fd.name || '')}" placeholder="e.g. Bia Hơi Minh" oninput="checkNickField()"><div id="f_name_err" style="display:none;color:#c62828;font-size:12px;margin-top:4px;font-weight:600">⚠ Spot name is required</div></div>
+      ${!s || canSetHours(s) ? `<div><label for="f_nick">Nickname (optional)</label><input id="f_nick" maxlength="30" autocomplete="off" value="${s ? esc(s.nickname || '') : esc(_fd.nick || '')}" placeholder="e.g. Flower Valley Hơi" oninput="checkNickField()" data-spot="${s ? s.id : ''}"><div class="field-note">What regulars call it, e.g. Flower Valley Hơi. Leave blank if it hasn't got one.</div><div id="f_nick_err" class="field-err" role="alert" hidden></div></div>` : ''}
       <div><label>Area</label><select id="f_district"><option value="">Auto-detect…</option>${(s && s.district && !DISTRICTS.includes(s.district) ? [...DISTRICTS, s.district] : DISTRICTS).map((d) => `<option value="${d}" ${(s && s.district === d) || (_fd.district && _fd.district === d) ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
       <div><label>Price per glass</label>
         <div class="price-chips" id="f_price_chips">${PRICE_CHIPS.map((p) => `<button type="button" class="lsort" data-price="${p[1]}" aria-pressed="false" onclick="pickPrice('${p[1]}')">${p[0]}</button>`).join('')}<button type="button" class="lsort" data-price="other" aria-pressed="false" onclick="pickPrice('other')">Other</button></div>
@@ -4147,6 +4148,7 @@ function collectAddFields() {
     [...document.querySelectorAll(sel + ' input:checked')].map((i) => i.value);
   return {
     name: val('f_name'),
+    nick: val('f_nick'),
     district: val('f_district'),
     price: val('f_price'),
     addr: val('f_addr'),
@@ -4161,6 +4163,7 @@ function collectAddFields() {
 function applyAddFields(fd) {
   const ids = {
     name: 'f_name',
+    nick: 'f_nick',
     district: 'f_district',
     price: 'f_price',
     addr: 'f_addr',
@@ -4212,6 +4215,7 @@ function saveAddDraft() {
   const typed =
     fields &&
     (fields.name ||
+      fields.nick ||
       (fields.addr && fields.addr !== _autoAddr) ||
       (fields.district && fields.district !== _autoDistrict) ||
       fields.desc || fields.price || fields.vibes.length);
@@ -4895,6 +4899,32 @@ function pinCorrectYes() {
   closeModal();
   saveSpot('');
 }
+// Live check of the Nickname field in the add/edit form. Returns the problem, or ''.
+function checkNickField() {
+  const el = document.getElementById('f_nick');
+  const err = document.getElementById('f_nick_err');
+  if (!el || !err) return '';
+  const issue = el.value.trim()
+    ? nameRuleIssue(el.value, 'nickname', el.dataset.spot || null, val('f_name'))
+    : '';
+  err.textContent = issue ? '⚠ ' + issue : '';
+  err.hidden = !issue;
+  el.classList.toggle('field-bad', !!issue);
+  return issue;
+}
+// The database refused the nickname: show why under the field.
+function showNickError(msg) {
+  const el = document.getElementById('f_nick');
+  const err = document.getElementById('f_nick_err');
+  if (err) {
+    err.textContent = '⚠ ' + msg;
+    err.hidden = false;
+  }
+  if (el) {
+    el.classList.add('field-bad');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else showToast(msg);
+}
 async function saveSpot(editId) {
   const name = val('f_name'),
     lat = parseFloat(val('f_lat')),
@@ -4944,6 +4974,9 @@ async function saveSpot(editId) {
     }
     if (_pei) _pei.style.display = 'none';
   }
+  const _nickEl = document.getElementById('f_nick');
+  const _nickIssue = checkNickField();
+  if (_nickIssue) _errs.push('a nickname that follows the rules');
   const _hoursHalf = (val('f_open') === '') !== (val('f_close') === '');
   const _hei = document.getElementById('f_hours_err');
   if (_hei) _hei.style.display = _hoursHalf ? 'block' : 'none';
@@ -4953,7 +4986,15 @@ async function saveSpot(editId) {
       _ae.textContent = '⚠ Required: ' + _errs.join(' and ');
       _ae.style.display = 'block';
     }
-    const _fe = !name ? _ni : isNaN(lat) ? _li : _hoursHalf ? _hei : null;
+    const _fe = !name
+      ? _ni
+      : _nickIssue
+        ? _nickEl
+        : isNaN(lat)
+          ? _li
+          : _hoursHalf
+            ? _hei
+            : null;
     if (_fe) _fe.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
@@ -4983,6 +5024,8 @@ async function saveSpot(editId) {
     description: val('f_desc'),
     hours_note: val('f_hours_note') || null,
   };
+  // Only the creator and admins see the Nickname field; others leave it alone.
+  if (_nickEl) formData.nickname = nameTidy(_nickEl.value) || null;
   if (editId) {
     const existing = byId(editId);
     const update = { ...formData };
@@ -4991,11 +5034,27 @@ async function saveSpot(editId) {
       update.verified_by = cur.id;
       update.verified_at = new Date().toISOString().slice(0, 10);
     }
-    const { error } = await db.from('spots').update(update).eq('id', editId);
+    const { data: saved, error } = await db
+      .from('spots')
+      .update(update)
+      .eq('id', editId)
+      .select('nickname,nickname_by,nickname_set_at')
+      .maybeSingle();
     if (error) {
+      const nm = nicknameErrorMessage(error);
+      if (nm) {
+        showNickError(nm);
+        return;
+      }
       showToast('⚠ Error saving: ' + error.message);
       return;
     }
+    if (saved)
+      Object.assign(existing, {
+        nickname: saved.nickname || '',
+        nicknameBy: saved.nickname_by || null,
+        nicknameSetAt: saved.nickname_set_at || null,
+      });
     Object.assign(existing, {
       name,
       lat,
@@ -5050,6 +5109,11 @@ async function saveSpot(editId) {
   };
   const { error } = await db.from('spots').insert([spotData]);
   if (error) {
+    const nm = nicknameErrorMessage(error);
+    if (nm) {
+      showNickError(nm);
+      return;
+    }
     alert('Error saving: ' + error.message);
     return;
   }
@@ -5061,6 +5125,9 @@ async function saveSpot(editId) {
   spots.push({
     id,
     name,
+    nickname: formData.nickname || '',
+    nicknameBy: formData.nickname && cur ? cur.id : null,
+    nicknameSetAt: formData.nickname ? new Date().toISOString() : null,
     lat,
     lng,
     district: formData.district,
