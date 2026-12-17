@@ -504,6 +504,17 @@ button {
   margin: 0 0 3px;
   font-size: 15px;
 }
+/* A spot's sign name, small under its nickname in lists. */
+.sign-name {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .list-item .meta {
   font-size: 13px;
   color: var(--muted);
@@ -3120,6 +3131,14 @@ details[open] .quest-box {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.sv-signname {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sv-rating {
   display: flex;

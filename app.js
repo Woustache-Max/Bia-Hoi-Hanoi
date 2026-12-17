@@ -222,6 +222,9 @@ function dbToSpot(s) {
   return {
     id: s.id,
     name: s.name,
+    nickname: s.nickname || '',
+    nicknameBy: s.nickname_by || null,
+    nicknameSetAt: s.nickname_set_at || null,
     lat: s.lat,
     lng: s.lng,
     district: s.district || '',
@@ -248,6 +251,23 @@ function dbToSpot(s) {
     closedNote: s.closed_note || '',
     reviews: (s.reviews || []).map(dbToReview),
   };
+}
+// A spot has a sign name (name) and may have a nickname: what regulars call it.
+// Works on app spots and on raw database rows (both have name and nickname).
+function spotTitle(s) {
+  return (s && (s.nickname || s.name)) || '';
+}
+// "Nickname (Sign name)", for admin screens and share text.
+function spotFullName(s) {
+  if (!s) return '';
+  return s.nickname ? s.nickname + ' (' + s.name + ')' : s.name || '';
+}
+// Escaped title for lists: the nickname, with the sign name small underneath.
+function spotTitleHTML(s) {
+  return (
+    esc(spotTitle(s)) +
+    (s && s.nickname ? '<span class="sign-name">' + esc(s.name) + '</span>' : '')
+  );
 }
 function checkinAgo(iso) {
   if (!iso) return '';
@@ -785,9 +805,10 @@ function notifText(n) {
   const body = n.body || '';
   const s = notifSpot(n);
   if (!s || !s.name || body.includes(s.name)) return body;
+  if (s.nickname && body.includes(s.nickname)) return body;
   if (/your (review|photo)/.test(body))
-    return body.replace(/your (review|photo)/, 'your $1 of ' + s.name);
-  return body + ' on ' + s.name;
+    return body.replace(/your (review|photo)/, 'your $1 of ' + spotTitle(s));
+  return body + ' on ' + spotTitle(s);
 }
 // Teaching empty state: icon, title, a line of help and an optional gold button.
 function emptyStateHTML(o) {
@@ -1311,7 +1332,7 @@ function spotViewHTML(s) {
       )
     : 0;
   const thumb = cover
-    ? `<button type="button" class="sv-thumb" onclick="event.stopPropagation();viewPhoto('${id}',${coverIdx},this)" aria-label="Open photo of ${esc(s.name)}"><img src="${esc(cover)}" alt=""></button>`
+    ? `<button type="button" class="sv-thumb" onclick="event.stopPropagation();viewPhoto('${id}',${coverIdx},this)" aria-label="Open photo of ${esc(spotTitle(s))}"><img src="${esc(cover)}" alt=""></button>`
     : '<span class="sv-thumb sv-thumb-ph" aria-hidden="true">🍺</span>';
   const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
   const dm = window._me
@@ -1340,6 +1361,7 @@ function spotViewHTML(s) {
     s.createdBy && s.createdBy !== 'anon' && s.createdBy !== 'seed'
       ? userById(s.createdBy)
       : null;
+  const namedBy = s.nickname && s.nicknameBy ? userById(s.nicknameBy) : null;
   const fa = s.lastCheckinAt ? checkinAgo(s.lastCheckinAt) : '';
   const bookmarked = cur && (cur.bookmarks || []).includes(id);
   const photoBtn = (() => {
@@ -1367,7 +1389,8 @@ function spotViewHTML(s) {
       <div class="sv-head" onclick="svHeadTap()">
         ${thumb}
         <div class="sv-title">
-          <h2 class="sv-name">${esc(s.name)}</h2>
+          <h2 class="sv-name">${esc(spotTitle(s))}</h2>
+          ${s.nickname ? `<div class="sv-signname">${esc(s.name)}</div>` : ''}
           <div class="sv-rating">${pill}${meta ? `<span class="sv-meta">${meta}</span>` : ''}</div>
           <div class="sv-chips">${svChipsHTML(s)}</div>
           ${s.address ? `<div class="sv-addr">📍 <span>${esc(s.address)}</span></div>` : ''}
@@ -1391,6 +1414,7 @@ function spotViewHTML(s) {
         <section class="sv-sec"><h3 class="sv-stitle">Good to know</h3>
           <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}${f[2] || ''}</div></div>`).join('')}</div>
           <div class="sv-added">Added by ${addedBy ? `<a onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a>` : 'Anonymous'}</div>
+          ${namedBy ? `<div class="sv-added">Named by <a onclick="showProfile('${namedBy.id}')">${crownFor(namedBy.id)}${esc(namedBy.name)}</a></div>` : ''}
         </section>
         ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${esc(v)}</span>`).join('')}</div></section>` : ''}
         <section class="sv-sec"><h3 class="sv-stitle">Last checked in</h3>
@@ -1525,8 +1549,8 @@ function drawMarkers() {
       unverified = !s.verified;
     const m = L.marker([s.lat, s.lng], {
       icon: pinIcon(closed, unverified, hetBiaActive(s)),
-      title: s.name,
-      alt: s.name,
+      title: spotTitle(s),
+      alt: spotTitle(s),
     });
     const _ptu =
       s.cover_photo_url || (s.photos && s.photos.length ? s.photos[0].url : '');
@@ -1542,7 +1566,7 @@ function drawMarkers() {
           : '';
     const popAvg = spotAvg(s);
     m.bindPopup(
-      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(s.name)}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:700;padding:1px 7px;border-radius:12px">${popAvg.toFixed(1)} 🍺</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details →</button></div>`,
+      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(spotTitle(s))}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:700;padding:1px 7px;border-radius:12px">${popAvg.toFixed(1)} 🍺</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details →</button></div>`,
       {
         maxWidth: 220,
         autoPanPaddingBottomRight: L.point(0, 80),
@@ -1558,12 +1582,12 @@ function drawMarkers() {
       .forEach((s) => {
         const gm = L.marker([s.lat, s.lng], {
           icon: ghostIcon(),
-          title: s.name + ' (closed)',
-          alt: s.name + ' (closed)',
+          title: spotTitle(s) + ' (closed)',
+          alt: spotTitle(s) + ' (closed)',
         });
         gm.bindPopup(
           '<div style="padding:6px 8px"><b style="font-size:14px">' +
-            esc(s.name) +
+            esc(spotTitle(s)) +
             '</b><div style="color:#888;font-size:11px;margin:3px 0">🕯️ Closed' +
             (s.closedAt ? ' · ' + s.closedAt : '') +
             '</div><button onclick="map.closePopup();innerWidth<=680?peekDetail(\'' +
@@ -1659,7 +1683,7 @@ function loadFilters() {
   } catch (e) {}
 }
 function visibleSpots() {
-  const q = (document.getElementById('searchBox').value || '').toLowerCase();
+  const q = areaKey(document.getElementById('searchBox').value);
   const d = document.getElementById('fDistrict').value;
   const vibeSel = window._vibeFilter || [];
   const minR = +document.getElementById('fRating').value,
@@ -1680,8 +1704,9 @@ function visibleSpots() {
     if (
       q &&
       !(
-        s.name.toLowerCase().includes(q) ||
-        (s.address || '').toLowerCase().includes(q)
+        areaKey(s.name).includes(q) ||
+        areaKey(s.nickname).includes(q) ||
+        areaKey(s.address).includes(q)
       )
     )
       return false;
@@ -2026,7 +2051,7 @@ function renderListBody(sortByDist) {
       ${thumb}
       <div class="list-text">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
-          <h3 style="margin:0 0 3px;flex:1;min-width:0">${verBadge}${esc(s.name)}</h3>
+          <h3 style="margin:0 0 3px;flex:1;min-width:0">${verBadge}${spotTitleHTML(s)}</h3>
           ${hetBiaActive(s) ? '<span class="chip closed" style="flex-shrink:0;white-space:nowrap;margin-top:1px">Hết bia</span>' : ''}${closed ? '<span class="chip closed" style="flex-shrink:0;white-space:nowrap;margin-top:1px">' + (s.status === 'perm_closed' ? 'Closed' : 'Temp closed') + '</span>' : open ? '<span class="chip open" style="flex-shrink:0;white-space:nowrap;margin-top:1px">Open</span>' : ''}
         </div>
         <div class="meta"><span>${(() => {
@@ -2288,7 +2313,7 @@ function suggestHours(id) {
       (direct ? 'Add hours' : 'Suggest hours') +
       '</h2>' +
       '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">' +
-      esc(s.name) +
+      esc(spotTitle(s)) +
       (direct
         ? ''
         : '. An admin checks suggestions before they go on the map.') +
@@ -3232,7 +3257,7 @@ function reportSpot(id) {
     <div style="display:flex;align-items:center;gap:8px;margin:0 0 2px">
       <span style="font-size:20px">⚑</span><h2 style="margin:0;font-size:18px">Report this spot</h2>
     </div>
-    <p style="font-size:13px;color:var(--muted);margin:2px 0 14px">${s ? '“' + (s.name || 'this spot') + '” — ' : ''}help keep the map accurate. What's wrong?</p>
+    <p style="font-size:13px;color:var(--muted);margin:2px 0 14px">${s ? '“' + esc(spotTitle(s) || 'this spot') + '”: ' : ''}help keep the map accurate. What's wrong?</p>
     <div id="reportReasons" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
       ${reasons.map(([r, e]) => `<button type="button" class="report-reason" data-r="${r}" onclick="pickReportReason(this)" style="display:flex;align-items:center;gap:10px;text-align:left;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s"><span style="font-size:16px">${e}</span>${r}</button>`).join('')}
     </div>
@@ -3506,7 +3531,7 @@ async function showListDetail(listId) {
             ownerBtns +
             th +
             '<div class="list-text"><h3>' +
-            esc(s.name) +
+            spotTitleHTML(s) +
             '</h3><div class="meta"><span>' +
             avHtml +
             '</span><span>' +
@@ -3748,7 +3773,7 @@ async function addToList(spotId) {
     '<h2 style="margin:0 0 4px">Add to list</h2>' +
       (s
         ? '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">' +
-          esc(s.name) +
+          esc(spotTitle(s)) +
           '</p>'
         : '') +
       itemsHTML +
@@ -3865,8 +3890,8 @@ async function shareSpot(id) {
   if (navigator.share) {
     try {
       await navigator.share({
-        title: s.name || 'Bác Hơi',
-        text: `Check out ${s.name || 'this bia hơi spot'} on Bác Hơi 🍺`,
+        title: spotFullName(s) || 'Bác Hơi',
+        text: `Check out ${spotFullName(s) || 'this bia hơi spot'} on Bác Hơi 🍺`,
         url,
       });
       return;
@@ -5005,7 +5030,7 @@ async function saveSpot(editId) {
   const dup = spots.find((s) => dist(s.lat, s.lng, lat, lng) < 0.05);
   if (
     dup &&
-    !confirm(`"${dup.name}" is very close by (under 50m). Add anyway?`)
+    !confirm(`"${spotTitle(dup)}" is very close by (under 50m). Add anyway?`)
   )
     return;
   const createdBy = cur ? cur.id : 'anon';
@@ -5214,7 +5239,7 @@ function showSaved() {
           '\')">' +
           th +
           '<div class="list-text"><h3>' +
-          esc(s.name) +
+          spotTitleHTML(s) +
           (s.verified
             ? ' <span class="chip verified" style="font-size:10px">✓</span>'
             : '') +
@@ -5335,7 +5360,7 @@ function renderTopEditor() {
                 '\')" style="cursor:pointer"><div style="width:22px;height:22px;border-radius:50%;background:var(--gold);color:#000;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">' +
                 (i + 1) +
                 '</div><div class="list-text"><h3>' +
-                esc(s.name) +
+                spotTitleHTML(s) +
                 '</h3><div class="meta"><span>' +
                 esc(s.district || '') +
                 '</span><span style="color:var(--red)">Remove ✕</span></div></div></div>'
@@ -5351,7 +5376,7 @@ function renderTopEditor() {
             '<div class="list-item" onclick="topAdd(\'' +
             s.id +
             '\')" style="cursor:pointer"><div class="list-thumb-ph">🍺</div><div class="list-text"><h3>' +
-            esc(s.name) +
+            spotTitleHTML(s) +
             '</h3><div class="meta"><span>' +
             esc(s.district || '') +
             '</span><span style="color:var(--gold-dark)">Add +</span></div></div></div>',
@@ -5448,7 +5473,7 @@ async function showProfile(uid) {
   spots.forEach((s) =>
     s.reviews.forEach((r) => {
       if (r.userId === uid)
-        userReviews.push({ ...r, spotId: s.id, spotName: s.name });
+        userReviews.push({ ...r, spotId: s.id, spotName: spotTitle(s) });
     }),
   );
   userReviews.sort((a, b) => (b.when || '').localeCompare(a.when || ''));
@@ -5528,7 +5553,7 @@ async function showProfile(uid) {
               '</div>' +
               th +
               '<div class="list-text"><h3>' +
-              esc(s.name) +
+              spotTitleHTML(s) +
               '</h3><div class="meta"><span>' +
               avHtml +
               (ratingCount(s) ? ' (' + ratingCount(s) + ')' : '') +
@@ -5623,7 +5648,7 @@ async function showProfile(uid) {
                   ? `<img class="list-thumb" src="${esc(s.photos[0].url)}" alt="" loading="lazy">`
                   : `<div class="list-thumb-ph">🍺</div>`;
               return `<div class="list-item" onclick="showDetail('${s.id}')">${thumb}
-        <div class="list-text"><h3>${esc(s.name)}${s.verified ? ' <span class="chip verified" style="font-size:10px">✓</span>' : ''}</h3>
+        <div class="list-text"><h3>${spotTitleHTML(s)}${s.verified ? ' <span class="chip verified" style="font-size:10px">✓</span>' : ''}</h3>
         <div class="meta"><span>${(() => {
           const a = spotAvg(s);
           return a
@@ -5698,7 +5723,7 @@ async function showProfile(uid) {
                 : '') +
               th +
               '</div><div class="list-text"><h3>' +
-              esc(s.name) +
+              spotTitleHTML(s) +
               '</h3><div class="meta"><span>' +
               avHtml +
               rv +
@@ -6555,7 +6580,7 @@ function showLostSpots() {
           '\')">' +
           thumb +
           '<div class="list-text"><h3>' +
-          esc(s.name) +
+          spotTitleHTML(s) +
           '</h3>' +
           '<div style="font-size:11px;color:var(--muted)">Closed' +
           (s.closedAt ? ' · ' + s.closedAt : '') +
@@ -6757,7 +6782,7 @@ async function showWhatsNew() {
         icon: '📍',
         id: s.id,
         author: s.createdBy,
-        title: 'New spot: ' + esc(s.name),
+        title: 'New spot: ' + esc(spotTitle(s)),
         meta: esc(s.district || ''),
       });
     (s.reviews || []).forEach((r) => {
@@ -6768,7 +6793,7 @@ async function showWhatsNew() {
           icon: '⭐',
           id: s.id,
           author: r.userId,
-          title: esc(s.name),
+          title: esc(spotTitle(s)),
           meta: r.txt ? esc(r.txt.slice(0, 60)) : 'New review',
         });
     });
@@ -6779,7 +6804,7 @@ async function showWhatsNew() {
           icon: '📷',
           id: s.id,
           author: p.uploaded_by,
-          title: 'New photo: ' + esc(s.name),
+          title: 'New photo: ' + esc(spotTitle(s)),
           meta: '',
           thumb: p.url,
         });
@@ -7340,7 +7365,8 @@ function exportCSV(type) {
       'bia-hoi-spots-' + new Date().toISOString().slice(0, 10) + '.csv';
     rows.push(
       row([
-        'Name',
+        'Name on the sign',
+        'Nickname',
         'Area',
         'Address',
         'Lat',
@@ -7375,6 +7401,7 @@ function exportCSV(type) {
       rows.push(
         row([
           s.name,
+          s.nickname || '',
           s.district || '',
           s.address || '',
           s.lat,
@@ -7605,7 +7632,7 @@ function renderAdmin(tab) {
       ${unverified
         .map(
           (s) => `<tr>
-        <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(s.name)}</a></td>
+        <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotFullName(s))}</a></td>
         <td>${esc(s.district || '—')}</td>
         <td style="color:var(--muted)">${esc(s.created_by === 'anon' || s.created_by === 'seed' ? 'Anonymous' : s.created_by)}</td>
         <td><button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">✓ Verify</button>
@@ -7688,7 +7715,7 @@ function renderAdmin(tab) {
             p,
           ) => `<div style="position:relative;border:2px solid var(--red);border-radius:8px;overflow:hidden">
         <img src="${esc(p.url)}" style="width:100%;height:90px;object-fit:cover;display:block">
-        <div style="padding:4px 6px;background:#fff3f3;font-size:11px;color:var(--muted)">Spot: ${esc((d.spots.find((s) => s.id === p.spot_id) || {}).name || '?')}</div>
+        <div style="padding:4px 6px;background:#fff3f3;font-size:11px;color:var(--muted)">Spot: ${esc(spotFullName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
         <div style="padding:4px 6px;display:flex;gap:4px;flex-wrap:wrap">
           <button class="btn-line btn-sm" style="font-size:11px" onclick="adminUnflagPhoto('${p.id}')" title="Unflag this photo">✓ Keep</button>
           <button class="btn-line btn-sm" style="font-size:11px;color:var(--red)" onclick="adminDeletePhoto('${p.id}','${jsStr(p.path)}')" title="Delete permanently">🗑</button>
@@ -7709,7 +7736,7 @@ function renderAdmin(tab) {
             p,
           ) => `<div style="position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden">
         <img src="${esc(p.url)}" style="width:100%;height:90px;object-fit:cover;display:block;cursor:pointer" onclick="window.open('${jsStr(storageUrl(p.url))}')">
-        <div style="padding:4px 6px;font-size:11px;color:var(--muted)">${esc((d.spots.find((s) => s.id === p.spot_id) || {}).name || '?')}</div>
+        <div style="padding:4px 6px;font-size:11px;color:var(--muted)">${esc(spotFullName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
         <div style="padding:4px 6px;display:flex;gap:4px">
           <button class="btn-line btn-sm" style="font-size:11px;color:var(--orange)" onclick="adminFlagPhoto('${p.id}')" title="Flag for review">⚑ Flag</button>
           <button class="btn-line btn-sm" style="font-size:11px;color:var(--red)" onclick="adminDeletePhoto('${p.id}','${jsStr(p.path)}')" title="Delete permanently">🗑</button>
@@ -7730,7 +7757,7 @@ function renderAdmin(tab) {
         .map(
           (s) => `<tr>
         <td>
-          <a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(s.name)}</a>
+          <a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotFullName(s))}</a>
           <div style="font-size:11px;color:var(--muted)">${esc(s.district || '')}</div>
         </td>
         <td>${(s.reports || []).map((r) => `<div style="font-size:12px;padding:2px 0"><b>${esc(r.by)}</b>: "${esc(r.why)}" <span style="color:var(--muted)">${esc(r.when || '')}</span></div>`).join('')}</td>
@@ -7757,7 +7784,7 @@ function renderAdmin(tab) {
         evts.push({
           icon: '📍',
           color: '#2e7d32',
-          title: 'New spot: ' + esc(s.name),
+          title: 'New spot: ' + esc(spotFullName(s)),
           meta: esc(s.district || ''),
           date: s.created_at,
         });
@@ -7775,7 +7802,7 @@ function renderAdmin(tab) {
     d.reviews.forEach((r) => {
       if (r.review_date) {
         const sn =
-          (d.spots.find((s) => s.id === r.spot_id) || {}).name ||
+          spotFullName(d.spots.find((s) => s.id === r.spot_id)) ||
           'Unknown spot';
         evts.push({
           icon: '⭐',
@@ -7792,7 +7819,7 @@ function renderAdmin(tab) {
           evts.push({
             icon: '⚑',
             color: '#c0392b',
-            title: 'Report: ' + esc(s.name),
+            title: 'Report: ' + esc(spotFullName(s)),
             meta: esc(rp.why || '') + (rp.by ? ' — ' + esc(rp.by) : ''),
             date: rp.when,
           });
@@ -7845,7 +7872,7 @@ function renderAdminSpotTable(list) {
     ${list
       .map(
         (s) => `<tr>
-      <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(s.name)}</a></td>
+      <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotFullName(s))}</a></td>
       <td>${esc(s.district || '—')}</td>
       <td><span class="chip ${s.status === 'active' ? 'open' : s.status === 'perm_closed' ? 'closed' : ''}">${s.status}</span></td>
       <td>${s.verified ? '<span class="chip verified">✓ Yes</span>' : '<span class="chip unverified">✗ No</span>'}</td>
@@ -8124,7 +8151,7 @@ async function adminDeletePhoto(id, path) {
 async function adminMarkClosed(id) {
   if (!(await closeSpot(id, true))) return;
   const s = byId(id) || adminData.spots.find((x) => x.id === id);
-  showToast('🕯 ' + (s && s.name ? s.name : 'Spot') + ' moved to Lost spots');
+  showToast('🕯 ' + (s && s.name ? spotTitle(s) : 'Spot') + ' moved to Lost spots');
   renderAdmin('reports');
   renderList();
   drawMarkers();
@@ -8164,7 +8191,7 @@ function hoursSuggestionsHTML(list) {
         '<div class="hs-group"><div class="hs-head"><a style="color:var(--blue);cursor:pointer;font-weight:700" onclick="closeModal();showDetail(\'' +
         sid +
         '\')">' +
-        esc(sp.name || sid) +
+        esc(spotFullName(sp) || sid) +
         '</a> <span class="txt-muted" style="font-size:12px">' +
         esc(sp.district || '') +
         '</span>' +
@@ -9046,7 +9073,7 @@ async function wrappedStats(uid) {
   spots.forEach((s) =>
     s.reviews.forEach((r) => {
       if (r.userId === uid)
-        myReviews.push({ ...r, spotId: s.id, spotName: s.name, district: s.district });
+        myReviews.push({ ...r, spotId: s.id, spotName: spotTitle(s), district: s.district });
     }),
   );
   const myPhotos = spots.flatMap((s) =>
@@ -9139,7 +9166,7 @@ async function showWrapped() {
         ? '<img class="list-thumb" src="' + esc(st.topSpot.photos[0].url) + '" alt="" loading="lazy">'
         : '<div class="list-thumb-ph">🍺</div>') +
       '<div class="list-text"><h3>' +
-      esc(st.topSpot.name) +
+      esc(spotTitle(st.topSpot)) +
       '</h3><div class="meta"><span>' +
       esc(st.topSpot.district || '') +
       '</span></div></div></div>'
@@ -9179,7 +9206,7 @@ async function shareWrapped() {
     ' areas explored, ' +
     st.reviewsWritten +
     ' reviews written' +
-    (st.topSpot ? ', top spot: ' + st.topSpot.name : '') +
+    (st.topSpot ? ', top spot: ' + spotTitle(st.topSpot) : '') +
     '.';
   const url = 'https://bachoi.app/';
   if (navigator.share) {
