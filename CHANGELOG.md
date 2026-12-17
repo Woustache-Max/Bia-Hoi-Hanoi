@@ -8,6 +8,25 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.31.0 (2026-12-17, cache v129)
+
+**Added**
+- **Spot nicknames.** A spot can have a nickname (what regulars call it, like Flower Valley Hơi) as well as the name on its sign. The nickname is the title everywhere, with the sign name under it on the spot page and in lists, and "Named by" credits whoever named it. Search finds either name, with or without accents.
+- The spot form has "Name on the sign" and an optional Nickname field for the spot's creator and admins, checked as you type.
+- **Suggest a nickname:** anyone else can suggest one from the spot page or +1 someone else's. Admins apply or dismiss suggestions in Admin → Reports, and the suggester is thanked with a notification.
+- When the address lookup only gives a new 2025 ward, the area is worked out from the pin using Hanoi's old district boundaries.
+
+**Changed**
+- Name rules for nicknames and display names: letters (Vietnamese included), numbers, spaces and ' - & . , (display names also _), and no links, email addresses or phone numbers. Existing display names stay as they are until changed. No word filter.
+- Admin screens and share text show "Nickname (Sign name)"; the spots CSV has a Nickname column.
+- The app's text no longer uses em dashes.
+- The invite share text says "Vietnam's bia hơi map".
+
+**Fixed**
+- The report dialog shows a spot's name safely.
+
+---
+
 ## v0.30.0 (2026-12-17, cache v128)
 
 **Added**
