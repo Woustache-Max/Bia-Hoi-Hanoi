@@ -1,0 +1,911 @@
+[
+ {
+  "name": "glass",
+  "label": "Bia hơi",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🍺",
+  "used_for": "Brand, rating score, \"Beer's back\"",
+  "source": "custom",
+  "has_full": true
+ },
+ {
+  "name": "pin",
+  "label": "Spot pin",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🍺 📍",
+  "used_for": "Map pins and \"a spot\"",
+  "source": "custom",
+  "has_full": true
+ },
+ {
+  "name": "checkin",
+  "label": "Check in",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🍺",
+  "used_for": "Check in, check-in history",
+  "source": "custom",
+  "has_full": true
+ },
+ {
+  "name": "hetbia-report",
+  "label": "Hết bia (report)",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🚫",
+  "used_for": "The report button. Full glass; tapping drains it",
+  "source": "custom",
+  "has_full": false
+ },
+ {
+  "name": "hetbia",
+  "label": "Hết bia (drained)",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🚫",
+  "used_for": "Status once marked finished: drained, with the slash",
+  "source": "custom",
+  "has_full": false
+ },
+ {
+  "name": "stool",
+  "label": "Plastic stool",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🪑",
+  "used_for": "Street seating, Plastic Stool Regular",
+  "source": "custom",
+  "has_full": true
+ },
+ {
+  "name": "nonla",
+  "label": "Nón lá",
+  "group": "Bác Hơi hero icons",
+  "replaces": "new",
+  "used_for": "Local favourite, nicknames",
+  "source": "custom",
+  "has_full": true
+ },
+ {
+  "name": "candle",
+  "label": "Lost spot",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🕯️",
+  "used_for": "Closed spots, Lost spots, \"Closed down\"",
+  "source": "custom",
+  "has_full": true
+ },
+ {
+  "name": "tap",
+  "label": "Bia hơi tap",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🏮",
+  "used_for": "Grand Uncle / Auntie title",
+  "source": "custom",
+  "has_full": true
+ },
+ {
+  "name": "cap",
+  "label": "Badges",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🎯 🏅",
+  "used_for": "Badges & Quests (bottle cap)",
+  "source": "custom",
+  "has_full": true
+ },
+ {
+  "name": "gold",
+  "label": "1st",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🥇",
+  "used_for": "Leaderboard 1st",
+  "source": "custom",
+  "has_full": false
+ },
+ {
+  "name": "silver",
+  "label": "2nd",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🥈",
+  "used_for": "Leaderboard 2nd",
+  "source": "custom",
+  "has_full": false
+ },
+ {
+  "name": "bronze",
+  "label": "3rd",
+  "group": "Bác Hơi hero icons",
+  "replaces": "🥉",
+  "used_for": "Leaderboard 3rd",
+  "source": "custom",
+  "has_full": false
+ },
+ {
+  "name": "back",
+  "label": "Back",
+  "group": "Navigation",
+  "replaces": "←",
+  "used_for": "Back links",
+  "source": "phosphor:caret-left",
+  "has_full": false
+ },
+ {
+  "name": "next",
+  "label": "Next",
+  "group": "Navigation",
+  "replaces": "→",
+  "used_for": "\"View details\", menu paths",
+  "source": "phosphor:caret-right",
+  "has_full": false
+ },
+ {
+  "name": "close",
+  "label": "Close",
+  "group": "Navigation",
+  "replaces": "✕",
+  "used_for": "Close, clear",
+  "source": "phosphor:x",
+  "has_full": false
+ },
+ {
+  "name": "menu",
+  "label": "Menu",
+  "group": "Navigation",
+  "replaces": "☰",
+  "used_for": "Menu (until the drawer)",
+  "source": "phosphor:list",
+  "has_full": false
+ },
+ {
+  "name": "more",
+  "label": "More",
+  "group": "Navigation",
+  "replaces": "⋯",
+  "used_for": "More options",
+  "source": "phosphor:dots-three",
+  "has_full": false
+ },
+ {
+  "name": "search",
+  "label": "Search",
+  "group": "Navigation",
+  "replaces": "🔍 🔎",
+  "used_for": "Search tab, no results",
+  "source": "phosphor:magnifying-glass",
+  "has_full": true
+ },
+ {
+  "name": "random",
+  "label": "Random",
+  "group": "Navigation",
+  "replaces": "🔀",
+  "used_for": "Random spot (header)",
+  "source": "phosphor:shuffle",
+  "has_full": false
+ },
+ {
+  "name": "filters",
+  "label": "Filters",
+  "group": "Navigation",
+  "replaces": "⚲",
+  "used_for": "Filters",
+  "source": "phosphor:sliders-horizontal",
+  "has_full": true
+ },
+ {
+  "name": "latest",
+  "label": "Latest",
+  "group": "Navigation",
+  "replaces": "✨",
+  "used_for": "Latest tab",
+  "source": "phosphor:sparkle",
+  "has_full": true
+ },
+ {
+  "name": "home",
+  "label": "Home",
+  "group": "Navigation",
+  "replaces": "🏠",
+  "used_for": "Home",
+  "source": "phosphor:house",
+  "has_full": true
+ },
+ {
+  "name": "down",
+  "label": "Expand",
+  "group": "Navigation",
+  "replaces": "▾ ▼",
+  "used_for": "Dropdowns",
+  "source": "phosphor:caret-down",
+  "has_full": false
+ },
+ {
+  "name": "up",
+  "label": "Collapse",
+  "group": "Navigation",
+  "replaces": "↑ ▲",
+  "used_for": "Full details, scroll cue",
+  "source": "phosphor:caret-up",
+  "has_full": false
+ },
+ {
+  "name": "help",
+  "label": "Help",
+  "group": "Navigation",
+  "replaces": "❓",
+  "used_for": "Help & FAQ",
+  "source": "phosphor:question",
+  "has_full": true
+ },
+ {
+  "name": "settings",
+  "label": "Settings",
+  "group": "Navigation",
+  "replaces": "⚙",
+  "used_for": "Settings, admin Status",
+  "source": "phosphor:gear",
+  "has_full": true
+ },
+ {
+  "name": "dark",
+  "label": "Dark mode",
+  "group": "Navigation",
+  "replaces": "🌙",
+  "used_for": "Dark mode on",
+  "source": "phosphor:moon",
+  "has_full": true
+ },
+ {
+  "name": "light",
+  "label": "Light mode",
+  "group": "Navigation",
+  "replaces": "☀️",
+  "used_for": "Light mode on",
+  "source": "phosphor:sun",
+  "has_full": true
+ },
+ {
+  "name": "motion",
+  "label": "Animations",
+  "group": "Navigation",
+  "replaces": "✨",
+  "used_for": "Animations setting",
+  "source": "phosphor:film-strip",
+  "has_full": true
+ },
+ {
+  "name": "signout",
+  "label": "Sign out",
+  "group": "Navigation",
+  "replaces": "text",
+  "used_for": "Sign out",
+  "source": "phosphor:sign-out",
+  "has_full": false
+ },
+ {
+  "name": "locate",
+  "label": "My location",
+  "group": "Map and spot details",
+  "replaces": "📡",
+  "used_for": "Use my location",
+  "source": "phosphor:crosshair-simple",
+  "has_full": false
+ },
+ {
+  "name": "nearme",
+  "label": "Near me",
+  "group": "Map and spot details",
+  "replaces": "📍",
+  "used_for": "Nearby tab, Near me",
+  "source": "phosphor:navigation-arrow",
+  "has_full": true
+ },
+ {
+  "name": "addspot",
+  "label": "Add a spot",
+  "group": "Map and spot details",
+  "replaces": "➕",
+  "used_for": "Add spot",
+  "source": "phosphor:map-pin-plus",
+  "has_full": true
+ },
+ {
+  "name": "movepin",
+  "label": "Move pin",
+  "group": "Map and spot details",
+  "replaces": "↺",
+  "used_for": "Move pin",
+  "source": "phosphor:arrows-out-cardinal",
+  "has_full": false
+ },
+ {
+  "name": "droppin",
+  "label": "Drag pin",
+  "group": "Map and spot details",
+  "replaces": "📌",
+  "used_for": "Drag-the-pin hints",
+  "source": "phosphor:hand-pointing",
+  "has_full": false
+ },
+ {
+  "name": "areas",
+  "label": "Areas",
+  "group": "Map and spot details",
+  "replaces": "🗺️",
+  "used_for": "Areas, explorer",
+  "source": "phosphor:map-trifold",
+  "has_full": true
+ },
+ {
+  "name": "hours",
+  "label": "Hours",
+  "group": "Map and spot details",
+  "replaces": "🕓",
+  "used_for": "Opening hours",
+  "source": "phosphor:clock",
+  "has_full": true
+ },
+ {
+  "name": "lastcheckin",
+  "label": "Last check-in",
+  "group": "Map and spot details",
+  "replaces": "🕓",
+  "used_for": "Freshness, last checked in",
+  "source": "phosphor:clock-counter-clockwise",
+  "has_full": true
+ },
+ {
+  "name": "opennow",
+  "label": "Open now",
+  "group": "Map and spot details",
+  "replaces": "text",
+  "used_for": "Open now filter",
+  "source": "phosphor:door-open",
+  "has_full": true
+ },
+ {
+  "name": "price",
+  "label": "Price",
+  "group": "Map and spot details",
+  "replaces": "text",
+  "used_for": "Price per glass",
+  "source": "phosphor:coins",
+  "has_full": true
+ },
+ {
+  "name": "popular",
+  "label": "This week",
+  "group": "Map and spot details",
+  "replaces": "🔥",
+  "used_for": "Popular this week",
+  "source": "phosphor:fire",
+  "has_full": true
+ },
+ {
+  "name": "photos",
+  "label": "Photos",
+  "group": "Map and spot details",
+  "replaces": "📷",
+  "used_for": "Photos, add photo",
+  "source": "phosphor:camera",
+  "has_full": true
+ },
+ {
+  "name": "gallery",
+  "label": "Gallery",
+  "group": "Map and spot details",
+  "replaces": "📷",
+  "used_for": "Photo counter",
+  "source": "phosphor:images",
+  "has_full": true
+ },
+ {
+  "name": "cover",
+  "label": "Cover photo",
+  "group": "Map and spot details",
+  "replaces": "★ ☆",
+  "used_for": "Set as cover",
+  "source": "phosphor:image",
+  "has_full": true
+ },
+ {
+  "name": "featured",
+  "label": "Featured",
+  "group": "Map and spot details",
+  "replaces": "⭐ 🌟",
+  "used_for": "Featured lists",
+  "source": "phosphor:star",
+  "has_full": true
+ },
+ {
+  "name": "topspots",
+  "label": "Top spots",
+  "group": "Map and spot details",
+  "replaces": "★",
+  "used_for": "A profile's top spots",
+  "source": "phosphor:list-numbers",
+  "has_full": false
+ },
+ {
+  "name": "verified",
+  "label": "Verified",
+  "group": "Map and spot details",
+  "replaces": "✅ ✓",
+  "used_for": "Verified chip, verify",
+  "source": "phosphor:seal-check",
+  "has_full": true
+ },
+ {
+  "name": "unverified",
+  "label": "Unverified",
+  "group": "Map and spot details",
+  "replaces": "⚠ ✗",
+  "used_for": "Unverified chip",
+  "source": "phosphor:seal-question",
+  "has_full": true
+ },
+ {
+  "name": "atrisk",
+  "label": "At risk",
+  "group": "Map and spot details",
+  "replaces": "⚠",
+  "used_for": "At risk, warnings",
+  "source": "phosphor:warning",
+  "has_full": true
+ },
+ {
+  "name": "ghost",
+  "label": "Ghost pins",
+  "group": "Map and spot details",
+  "replaces": "👻",
+  "used_for": "Ghost pins",
+  "source": "phosphor:ghost",
+  "has_full": true
+ },
+ {
+  "name": "save",
+  "label": "Save",
+  "group": "Actions",
+  "replaces": "🔖",
+  "used_for": "Save, Saved tab",
+  "source": "phosphor:bookmark-simple",
+  "has_full": true
+ },
+ {
+  "name": "share",
+  "label": "Share",
+  "group": "Actions",
+  "replaces": "📲 📤",
+  "used_for": "Share spot, list, invite",
+  "source": "phosphor:share-network",
+  "has_full": true
+ },
+ {
+  "name": "link",
+  "label": "Copy link",
+  "group": "Actions",
+  "replaces": "🔗",
+  "used_for": "Copy link",
+  "source": "phosphor:link",
+  "has_full": false
+ },
+ {
+  "name": "edit",
+  "label": "Edit",
+  "group": "Actions",
+  "replaces": "✎ ✏️",
+  "used_for": "Edit",
+  "source": "phosphor:pencil-simple",
+  "has_full": false
+ },
+ {
+  "name": "delete",
+  "label": "Delete",
+  "group": "Actions",
+  "replaces": "🗑",
+  "used_for": "Delete forever",
+  "source": "phosphor:trash",
+  "has_full": true
+ },
+ {
+  "name": "report",
+  "label": "Report",
+  "group": "Actions",
+  "replaces": "⚑",
+  "used_for": "Report, Reports tab",
+  "source": "phosphor:flag",
+  "has_full": true
+ },
+ {
+  "name": "lists",
+  "label": "Lists",
+  "group": "Actions",
+  "replaces": "📋",
+  "used_for": "Lists",
+  "source": "phosphor:list-bullets",
+  "has_full": false
+ },
+ {
+  "name": "addtolist",
+  "label": "Add to list",
+  "group": "Actions",
+  "replaces": "➕",
+  "used_for": "Add to list",
+  "source": "phosphor:list-plus",
+  "has_full": false
+ },
+ {
+  "name": "like",
+  "label": "Like",
+  "group": "Actions",
+  "replaces": "❤️ 🤍",
+  "used_for": "Like photo",
+  "source": "phosphor:heart",
+  "has_full": true
+ },
+ {
+  "name": "helpful",
+  "label": "Helpful",
+  "group": "Actions",
+  "replaces": "👍",
+  "used_for": "Helpful vote",
+  "source": "phosphor:thumbs-up",
+  "has_full": true
+ },
+ {
+  "name": "reply",
+  "label": "Reply",
+  "group": "Actions",
+  "replaces": "💬",
+  "used_for": "Reply",
+  "source": "phosphor:chat-circle",
+  "has_full": true
+ },
+ {
+  "name": "review",
+  "label": "Review",
+  "group": "Actions",
+  "replaces": "✍️ 📝",
+  "used_for": "Write a review, Reviews",
+  "source": "phosphor:note-pencil",
+  "has_full": true
+ },
+ {
+  "name": "private",
+  "label": "Private",
+  "group": "Actions",
+  "replaces": "🔒",
+  "used_for": "Private list, sign-in walls",
+  "source": "phosphor:lock",
+  "has_full": true
+ },
+ {
+  "name": "public",
+  "label": "Public",
+  "group": "Actions",
+  "replaces": "🌐",
+  "used_for": "Public list",
+  "source": "phosphor:globe",
+  "has_full": true
+ },
+ {
+  "name": "confirm",
+  "label": "Confirm",
+  "group": "Actions",
+  "replaces": "✓",
+  "used_for": "Confirm, Dismiss",
+  "source": "phosphor:check",
+  "has_full": false
+ },
+ {
+  "name": "undo",
+  "label": "Redo",
+  "group": "Actions",
+  "replaces": "↺",
+  "used_for": "Recalculate (admin)",
+  "source": "phosphor:arrow-counter-clockwise",
+  "has_full": false
+ },
+ {
+  "name": "install",
+  "label": "Install app",
+  "group": "Actions",
+  "replaces": "📲",
+  "used_for": "Install Bác Hơi",
+  "source": "phosphor:device-mobile",
+  "has_full": true
+ },
+ {
+  "name": "download",
+  "label": "Download",
+  "group": "Actions",
+  "replaces": "⬇ 📥",
+  "used_for": "Backup, export CSV",
+  "source": "phosphor:download-simple",
+  "has_full": false
+ },
+ {
+  "name": "profile",
+  "label": "Profile",
+  "group": "People and community",
+  "replaces": "👤",
+  "used_for": "Profile, avatar placeholder",
+  "source": "phosphor:user",
+  "has_full": true
+ },
+ {
+  "name": "community",
+  "label": "Community",
+  "group": "People and community",
+  "replaces": "👥",
+  "used_for": "Community, Users tab",
+  "source": "phosphor:users",
+  "has_full": true
+ },
+ {
+  "name": "invite",
+  "label": "Invite",
+  "group": "People and community",
+  "replaces": "👥",
+  "used_for": "Invite a friend",
+  "source": "phosphor:user-plus",
+  "has_full": true
+ },
+ {
+  "name": "admin",
+  "label": "Admin",
+  "group": "People and community",
+  "replaces": "👑",
+  "used_for": "Admin",
+  "source": "phosphor:shield-star",
+  "has_full": true
+ },
+ {
+  "name": "bell",
+  "label": "Notifications",
+  "group": "People and community",
+  "replaces": "🔔",
+  "used_for": "Notifications",
+  "source": "phosphor:bell",
+  "has_full": true
+ },
+ {
+  "name": "announce",
+  "label": "Announcement",
+  "group": "People and community",
+  "replaces": "📣",
+  "used_for": "Announcements",
+  "source": "phosphor:megaphone",
+  "has_full": true
+ },
+ {
+  "name": "whatsnew",
+  "label": "What's new",
+  "group": "People and community",
+  "replaces": "✨ 🎁",
+  "used_for": "What's new",
+  "source": "phosphor:gift",
+  "has_full": true
+ },
+ {
+  "name": "key",
+  "label": "Password",
+  "group": "People and community",
+  "replaces": "🔑",
+  "used_for": "Password, account",
+  "source": "phosphor:key",
+  "has_full": true
+ },
+ {
+  "name": "email",
+  "label": "Email",
+  "group": "People and community",
+  "replaces": "📧 📨",
+  "used_for": "Email",
+  "source": "phosphor:envelope",
+  "has_full": true
+ },
+ {
+  "name": "age",
+  "label": "18+",
+  "group": "People and community",
+  "replaces": "🔞",
+  "used_for": "Age check",
+  "source": "phosphor:identification-card",
+  "has_full": true
+ },
+ {
+  "name": "leaderboard",
+  "label": "Leaderboard",
+  "group": "People and community",
+  "replaces": "🏆",
+  "used_for": "Leaderboard",
+  "source": "phosphor:ranking",
+  "has_full": true
+ },
+ {
+  "name": "awards",
+  "label": "Monthly award",
+  "group": "People and community",
+  "replaces": "🏅",
+  "used_for": "Monthly awards",
+  "source": "phosphor:medal",
+  "has_full": true
+ },
+ {
+  "name": "legend",
+  "label": "Legend",
+  "group": "People and community",
+  "replaces": "🏆 🌟",
+  "used_for": "Hall of Fame, Legend",
+  "source": "phosphor:trophy",
+  "has_full": true
+ },
+ {
+  "name": "prestige",
+  "label": "Prestige",
+  "group": "People and community",
+  "replaces": "🏛️",
+  "used_for": "Award prestige",
+  "source": "phosphor:bank",
+  "has_full": true
+ },
+ {
+  "name": "celebrate",
+  "label": "Celebrate",
+  "group": "People and community",
+  "replaces": "🎉",
+  "used_for": "Unlocked, upgraded",
+  "source": "phosphor:confetti",
+  "has_full": true
+ },
+ {
+  "name": "games",
+  "label": "Games",
+  "group": "People and community",
+  "replaces": "🎲",
+  "used_for": "Games at the Hơi",
+  "source": "phosphor:dice-five",
+  "has_full": true
+ },
+ {
+  "name": "cards",
+  "label": "Card games",
+  "group": "People and community",
+  "replaces": "🃏",
+  "used_for": "Card games",
+  "source": "phosphor:cards",
+  "has_full": true
+ },
+ {
+  "name": "wrapped",
+  "label": "Wrapped",
+  "group": "People and community",
+  "replaces": "📊",
+  "used_for": "Your year in bia hơi",
+  "source": "phosphor:chart-bar",
+  "has_full": true
+ },
+ {
+  "name": "success",
+  "label": "Done",
+  "group": "Messages and report reasons",
+  "replaces": "✅",
+  "used_for": "Success toasts",
+  "source": "phosphor:check-circle",
+  "has_full": true
+ },
+ {
+  "name": "warning",
+  "label": "Warning",
+  "group": "Messages and report reasons",
+  "replaces": "⚠️",
+  "used_for": "Warnings",
+  "source": "phosphor:warning",
+  "has_full": true
+ },
+ {
+  "name": "blocked",
+  "label": "Not allowed",
+  "group": "Messages and report reasons",
+  "replaces": "🚫",
+  "used_for": "Blocked, refused",
+  "source": "phosphor:prohibit",
+  "has_full": true
+ },
+ {
+  "name": "wait",
+  "label": "Loading",
+  "group": "Messages and report reasons",
+  "replaces": "⏳",
+  "used_for": "Uploading (spins)",
+  "source": "phosphor:spinner-gap",
+  "has_full": false
+ },
+ {
+  "name": "info",
+  "label": "Info",
+  "group": "Messages and report reasons",
+  "replaces": "text",
+  "used_for": "Hints and tips",
+  "source": "phosphor:info",
+  "has_full": true
+ },
+ {
+  "name": "error",
+  "label": "Error",
+  "group": "Messages and report reasons",
+  "replaces": "text",
+  "used_for": "Errors",
+  "source": "phosphor:x-circle",
+  "has_full": true
+ },
+ {
+  "name": "closing",
+  "label": "Might close",
+  "group": "Messages and report reasons",
+  "replaces": "⏳",
+  "used_for": "Reason: might be closing",
+  "source": "phosphor:hourglass-medium",
+  "has_full": true
+ },
+ {
+  "name": "wrongloc",
+  "label": "Wrong place",
+  "group": "Messages and report reasons",
+  "replaces": "📍",
+  "used_for": "Reason: wrong location",
+  "source": "phosphor:push-pin-slash",
+  "has_full": false
+ },
+ {
+  "name": "duplicate",
+  "label": "Duplicate",
+  "group": "Messages and report reasons",
+  "replaces": "👯",
+  "used_for": "Reason: duplicate",
+  "source": "phosphor:copy",
+  "has_full": true
+ },
+ {
+  "name": "inapprop",
+  "label": "Inappropriate",
+  "group": "Messages and report reasons",
+  "replaces": "🔞 ⚠️",
+  "used_for": "Reason: inappropriate",
+  "source": "phosphor:eye-slash",
+  "has_full": false
+ },
+ {
+  "name": "spam",
+  "label": "Advertising",
+  "group": "Messages and report reasons",
+  "replaces": "📢",
+  "used_for": "Reason: advertising",
+  "source": "phosphor:tag",
+  "has_full": true
+ },
+ {
+  "name": "other",
+  "label": "Other",
+  "group": "Messages and report reasons",
+  "replaces": "✏️",
+  "used_for": "Reason: other",
+  "source": "phosphor:dots-three-circle",
+  "has_full": true
+ },
+ {
+  "name": "crown",
+  "label": "King / Queen: Cap crown (default)",
+  "group": "User titles",
+  "replaces": "👑",
+  "used_for": "Title holder picks this or Crowned glass",
+  "source": "custom",
+  "has_full": true
+ },
+ {
+  "name": "crown-glass",
+  "label": "King / Queen: Crowned glass",
+  "group": "User titles",
+  "replaces": "👑",
+  "used_for": "Title holder picks this or Cap crown",
+  "source": "custom",
+  "has_full": true
+ }
+]

@@ -1,0 +1,371 @@
+[
+ {
+  "id": "first_spot",
+  "name": "First Pour",
+  "section": "Spots",
+  "enamel": "#11706c",
+  "rim": "bronze",
+  "picture": "glass",
+  "desc": "Added your first bia hơi spot"
+ },
+ {
+  "id": "scout",
+  "name": "Scout",
+  "section": "Spots",
+  "enamel": "#11706c",
+  "rim": "silver",
+  "picture": "binoculars",
+  "desc": "Added 10 spots to the map"
+ },
+ {
+  "id": "cartographer",
+  "name": "Cartographer",
+  "section": "Spots",
+  "enamel": "#11706c",
+  "rim": "gold",
+  "picture": "map",
+  "desc": "Added 25 spots to the map"
+ },
+ {
+  "id": "completionist",
+  "name": "Completionist",
+  "section": "Spots",
+  "enamel": "#11706c",
+  "rim": "silver",
+  "picture": "checklist",
+  "desc": "Added 5 spots with every detail filled in (+ a photo)"
+ },
+ {
+  "id": "trendsetter",
+  "name": "Trendsetter",
+  "section": "Spots",
+  "enamel": "#11706c",
+  "rim": "gold",
+  "picture": "sprout",
+  "desc": "A spot you added drew 10 different reviewers"
+ },
+ {
+  "id": "verified_spot",
+  "name": "Legit",
+  "section": "Spots",
+  "enamel": "#11706c",
+  "rim": "bronze",
+  "picture": "seal",
+  "desc": "Had one of your spots verified by someone else"
+ },
+ {
+  "id": "trusted",
+  "name": "Trusted Local",
+  "section": "Spots",
+  "enamel": "#11706c",
+  "rim": "gold",
+  "picture": "nonla",
+  "desc": "Had 10 of your spots verified by others"
+ },
+ {
+  "id": "first_review",
+  "name": "First Words",
+  "section": "Reviews",
+  "enamel": "#b3452f",
+  "rim": "bronze",
+  "picture": "pencil",
+  "desc": "Wrote your first review"
+ },
+ {
+  "id": "regular",
+  "name": "Opinionated",
+  "section": "Reviews",
+  "enamel": "#b3452f",
+  "rim": "bronze",
+  "picture": "cards",
+  "desc": "Wrote 10 reviews"
+ },
+ {
+  "id": "critic",
+  "name": "Bia Hơi Critic",
+  "section": "Reviews",
+  "enamel": "#b3452f",
+  "rim": "silver",
+  "picture": "critic",
+  "desc": "Wrote 30 reviews"
+ },
+ {
+  "id": "century_club",
+  "name": "Century Club",
+  "section": "Reviews",
+  "enamel": "#b3452f",
+  "rim": "gold",
+  "picture": "century",
+  "desc": "Wrote 100 reviews"
+ },
+ {
+  "id": "pioneer",
+  "name": "Pioneer",
+  "section": "Reviews",
+  "enamel": "#b3452f",
+  "rim": "silver",
+  "picture": "flag",
+  "desc": "First to review 5 new spots"
+ },
+ {
+  "id": "wordsmith",
+  "name": "Wordsmith",
+  "section": "Reviews",
+  "enamel": "#b3452f",
+  "rim": "silver",
+  "picture": "nib",
+  "desc": "Wrote 1,500+ words across your reviews"
+ },
+ {
+  "id": "all_rounder",
+  "name": "All-Rounder",
+  "section": "Reviews",
+  "enamel": "#b3452f",
+  "rim": "gold",
+  "picture": "radar",
+  "desc": "Rated all 5 categories in 20 reviews"
+ },
+ {
+  "id": "beer_sommelier",
+  "name": "Beer Sommelier",
+  "section": "Reviews",
+  "enamel": "#b3452f",
+  "rim": "silver",
+  "picture": "sommelier",
+  "desc": "Rated beer quality at 10 different spots"
+ },
+ {
+  "id": "foodie",
+  "name": "Foodie",
+  "section": "Reviews",
+  "enamel": "#b3452f",
+  "rim": "silver",
+  "picture": "noodles",
+  "desc": "Rated Food & snacks at 10 different spots"
+ },
+ {
+  "id": "the_usual",
+  "name": "The Usual",
+  "section": "Check-ins",
+  "enamel": "#c9602a",
+  "rim": "bronze",
+  "picture": "loop",
+  "desc": "Checked in at the same spot 5 times"
+ },
+ {
+  "id": "hoi_hopper",
+  "name": "Hơi Hopper",
+  "section": "Check-ins",
+  "enamel": "#c9602a",
+  "rim": "silver",
+  "picture": "grasshopper",
+  "desc": "Checked in at 10 different spots"
+ },
+ {
+  "id": "bia_crawl",
+  "name": "Bia Crawl",
+  "section": "Check-ins",
+  "enamel": "#c9602a",
+  "rim": "silver",
+  "picture": "crawl",
+  "desc": "Checked in at 3 different spots in one night"
+ },
+ {
+  "id": "photographer",
+  "name": "Photographer",
+  "section": "Photos",
+  "enamel": "#2f5b8c",
+  "rim": "bronze",
+  "picture": "camera",
+  "desc": "Uploaded your first photo"
+ },
+ {
+  "id": "gallery_owner",
+  "name": "Gallery Owner",
+  "section": "Photos",
+  "enamel": "#2f5b8c",
+  "rim": "silver",
+  "picture": "frames",
+  "desc": "Uploaded 25 photos total"
+ },
+ {
+  "id": "snapshot_star",
+  "name": "Snapshot Star",
+  "section": "Photos",
+  "enamel": "#2f5b8c",
+  "rim": "gold",
+  "picture": "polaroid",
+  "desc": "A photo you uploaded got 15 likes"
+ },
+ {
+  "id": "district_explorer",
+  "name": "City-Wide",
+  "section": "Areas",
+  "enamel": "#3d7a57",
+  "rim": "silver",
+  "picture": "skyline",
+  "desc": "Reviewed spots in 6 of Hanoi’s 12 urban areas"
+ },
+ {
+  "id": "all_districts",
+  "name": "Deep in the Districts",
+  "section": "Areas",
+  "enamel": "#3d7a57",
+  "rim": "gold",
+  "picture": "compass",
+  "desc": "Reviewed a spot in all 12 Hanoi urban areas"
+ },
+ {
+  "id": "old_quarter",
+  "name": "Old Quarter Crawler",
+  "section": "Areas",
+  "enamel": "#3d7a57",
+  "rim": "gold",
+  "picture": "tubehouses",
+  "desc": "Reviewed 15 spots in Hoàn Kiếm"
+ },
+ {
+  "id": "tay_ho",
+  "name": "Tây Hồ Regular",
+  "section": "Areas",
+  "enamel": "#3d7a57",
+  "rim": "silver",
+  "picture": "pagoda",
+  "desc": "Reviewed 10 spots in Tây Hồ"
+ },
+ {
+  "id": "early_bird",
+  "name": "Early Bird",
+  "section": "Time & vibe",
+  "enamel": "#2e2f5c",
+  "rim": "bronze",
+  "picture": "alarm",
+  "desc": "Reviewed 3 places between 9am and noon"
+ },
+ {
+  "id": "golden_hour",
+  "name": "Golden Hours",
+  "section": "Time & vibe",
+  "enamel": "#2e2f5c",
+  "rim": "bronze",
+  "picture": "sunset",
+  "desc": "Reviewed 3 places between 5 and 7pm"
+ },
+ {
+  "id": "night_owl",
+  "name": "Night Owl",
+  "section": "Time & vibe",
+  "enamel": "#2e2f5c",
+  "rim": "silver",
+  "picture": "owl",
+  "desc": "Reviewed 3 places between 10pm and 3am"
+ },
+ {
+  "id": "plastic_stool",
+  "name": "Plastic Stool Regular",
+  "section": "Time & vibe",
+  "enamel": "#2e2f5c",
+  "rim": "silver",
+  "picture": "stool",
+  "desc": "Reviewed 12 street-side spots"
+ },
+ {
+  "id": "helpful",
+  "name": "Uncle Approved",
+  "section": "People",
+  "enamel": "#6a3f8f",
+  "rim": "silver",
+  "picture": "thumbs",
+  "desc": "Got 20 helpful votes on your reviews"
+ },
+ {
+  "id": "community_pillar",
+  "name": "Full Uncle",
+  "section": "People",
+  "enamel": "#6a3f8f",
+  "rim": "gold",
+  "picture": "thumbs_wreath",
+  "desc": "Got 50 helpful votes on your reviews"
+ },
+ {
+  "id": "keeper_candle",
+  "name": "Keeper of the Candle",
+  "section": "People",
+  "enamel": "#6a3f8f",
+  "rim": "silver",
+  "picture": "candle",
+  "desc": "Reported a spot as closed, and an admin confirmed it"
+ },
+ {
+  "id": "first_invite",
+  "name": "Bring a Friend",
+  "section": "People",
+  "enamel": "#6a3f8f",
+  "rim": "bronze",
+  "picture": "handshake",
+  "desc": "Invited 1 friend who joined Bác Hơi"
+ },
+ {
+  "id": "crew",
+  "name": "The Crew",
+  "section": "People",
+  "enamel": "#6a3f8f",
+  "rim": "silver",
+  "picture": "crew",
+  "desc": "Invited 3 friends who joined Bác Hơi"
+ },
+ {
+  "id": "hype_uncle",
+  "name": "Hype Uncle",
+  "section": "People",
+  "enamel": "#6a3f8f",
+  "rim": "gold",
+  "picture": "megaphone",
+  "desc": "Invited 5 friends who joined Bác Hơi"
+ },
+ {
+  "id": "family",
+  "name": "Part of the Family",
+  "section": "People",
+  "enamel": "#6a3f8f",
+  "rim": "bronze",
+  "picture": "home",
+  "desc": "Finished the new-member checklist"
+ },
+ {
+  "id": "curator",
+  "name": "Curator",
+  "section": "Lists & saves",
+  "enamel": "#7b4b2a",
+  "rim": "bronze",
+  "picture": "list",
+  "desc": "Made a list with 5 or more spots"
+ },
+ {
+  "id": "hoarder",
+  "name": "Hoarder",
+  "section": "Lists & saves",
+  "enamel": "#7b4b2a",
+  "rim": "bronze",
+  "picture": "bookmarks",
+  "desc": "Saved 10 spots"
+ },
+ {
+  "id": "legend",
+  "name": "Bác Hơi Legend",
+  "section": "Legend",
+  "enamel": "#1d1a16",
+  "rim": "gold",
+  "picture": "trophy",
+  "desc": "Earned 25 other badges"
+ },
+ {
+  "id": "hall_of_fame",
+  "name": "Hall of Fame",
+  "section": "Legend",
+  "enamel": "#1d1a16",
+  "rim": "gold",
+  "picture": "fame",
+  "desc": "Every badge except Keeper of the Candle"
+ }
+]

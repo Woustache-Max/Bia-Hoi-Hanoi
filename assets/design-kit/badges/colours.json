@@ -1,0 +1,39 @@
+{
+ "enamel": {
+  "spots": "#11706c",
+  "reviews": "#b3452f",
+  "photos": "#2f5b8c",
+  "areas": "#3d7a57",
+  "times": "#2e2f5c",
+  "regulars": "#c9602a",
+  "checkins": "#c9602a",
+  "people": "#6a3f8f",
+  "lists": "#7b4b2a",
+  "legend": "#1d1a16"
+ },
+ "rims": {
+  "bronze": [
+   "#f0c08f",
+   "#c4844d",
+   "#7c4a22"
+  ],
+  "silver": [
+   "#ffffff",
+   "#c9c9c4",
+   "#7d7d78"
+  ],
+  "gold": [
+   "#fff0a8",
+   "#f2bd2c",
+   "#9a6a00"
+  ],
+  "dull": [
+   "#d8d3ca",
+   "#b3ada3",
+   "#827c72"
+  ]
+ },
+ "gold": "#f5b301",
+ "cream": "#fff6e0",
+ "ink": "#241d14"
+}

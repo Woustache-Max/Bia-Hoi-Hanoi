@@ -1,0 +1,38 @@
+/* Bác Hơi reward moments (approved 17 Dec 2026).
+   Markup: wrap the icon in <span class="bh-reward">…</span>. The pour icons
+   (icons/*-full.svg, inline or via the sprite) carry a <g class="lvl"> that holds the beer.
+   Set --bh-travel on the wrapper: 200px for Phosphor-based icons (256-unit viewBox),
+   16px for the custom Bác Hơi icons (24-unit viewBox).
+   To play: remove the classes, force a reflow, add them back (see bhPlay in README). */
+
+.bh-reward { position: relative; display: inline-flex; --bh-travel: 16px; }
+.bh-reward .bh-confetti { position: absolute; inset: 0; pointer-events: none; }
+.bh-reward .bh-confetti i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 2px; opacity: 0; }
+
+/* Fill: beer rises, 0.7 s, ease-out */
+.bh-reward.is-fill .lvl { animation: bhFill .7s cubic-bezier(.2, .7, .3, 1) both; }
+/* Pop: after the fill, up to 1.22x, down to 0.9x, small shake. Reward moments only. */
+.bh-reward.is-pop > svg { animation: bhPop .6s ease-out .45s both; }
+/* Flip: badge unlocked only */
+.bh-reward.is-flip > svg { animation: bhFlip .75s ease-out both; }
+/* Stamp: the check-in tick lands after the fill */
+.bh-reward.is-stamp .tick { animation: bhStamp .35s ease-out .6s both; transform-box: fill-box; transform-origin: center; }
+/* Confetti: Helpful, Like, Badge unlocked, First spot added only */
+.bh-reward.is-confetti .bh-confetti i { animation: bhConfetti .8s ease-out .5s both; }
+/* Drain: Hết bia marked. Liquid falls 0.9 s ease-in, then the drained icon (with slash) fades in */
+.bh-reward.is-drain .lvl { animation: bhDrain .9s cubic-bezier(.5, 0, .8, .4) both; }
+.bh-reward .bh-drained { position: absolute; inset: 0; opacity: 0; }
+.bh-reward.is-drain .bh-drained { animation: bhSlash .35s ease-out .9s both; }
+
+@keyframes bhFill { from { transform: translateY(var(--bh-travel)); } to { transform: translateY(0); } }
+@keyframes bhDrain { from { transform: translateY(0); } to { transform: translateY(12px); } }
+@keyframes bhSlash { from { opacity: 0; transform: scale(1.15); } to { opacity: 1; transform: scale(1); } }
+@keyframes bhStamp { 0% { transform: scale(1.9); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes bhPop { 0% { transform: scale(1) rotate(0); } 22% { transform: scale(1.22) rotate(-6deg); } 40% { transform: scale(.9) rotate(4deg); } 58% { transform: scale(1.06) rotate(-3deg); } 74% { transform: scale(.98) rotate(2deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes bhFlip { 0% { transform: perspective(300px) rotateY(0) scale(.7); } 55% { transform: perspective(300px) rotateY(360deg) scale(1.18); } 75% { transform: perspective(300px) rotateY(360deg) scale(.94); } 100% { transform: perspective(300px) rotateY(360deg) scale(1); } }
+@keyframes bhConfetti { 0% { transform: translate(0, 0) scale(.4); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(1); opacity: 0; } }
+
+/* Off for reduced motion, and when the app's Animations setting is off (add .no-motion to <html>) */
+@media (prefers-reduced-motion: reduce) { .bh-reward * { animation: none !important; } .bh-reward.is-drain .bh-drained { opacity: 1; } }
+.no-motion .bh-reward * { animation: none !important; }
+.no-motion .bh-reward.is-drain .bh-drained { opacity: 1; }
