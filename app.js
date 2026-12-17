@@ -1421,7 +1421,7 @@ function spotViewHTML(s) {
       </div>
       <div class="sv-actions">
         <button type="button" class="sv-btn primary" onclick="checkIn('${id}')">${ic('checkin')} Check in</button>
-        <a class="sv-btn" href="${gmaps}" target="_blank" rel="noopener">${ic('nearme')} Directions</a>
+        <a class="sv-btn" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Directions</a>
         <button type="button" class="sv-btn sv-btn-icon" onclick="shareSpot('${id}')" aria-label="Share" title="Share">${ic('share')}</button>
       </div>
       <div class="sv-full-only">

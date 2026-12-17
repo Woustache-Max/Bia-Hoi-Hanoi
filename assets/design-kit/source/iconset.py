@@ -239,6 +239,7 @@ SETS = [
     ('Map and spot details', 'The spot pin is a hero icon above; these sit around it.', [
         ('locate', 'My location', 'crosshair-simple', False, '📡', 'Use my location'),
         ('nearme', 'Near me', 'navigation-arrow', True, '📍', 'Nearby tab, Near me'),
+        ('directions', 'Directions', 'signpost', False, '🧭', 'Directions button on the spot page'),
         ('addspot', 'Add a spot', 'map-pin-plus', True, '➕', 'Add spot'),
         ('movepin', 'Move pin', 'arrows-out-cardinal', False, '↺', 'Move pin'),
         ('droppin', 'Drag pin', 'hand-pointing', False, '📌', 'Drag-the-pin hints'),

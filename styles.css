@@ -15,6 +15,9 @@
   --accent-soft: #e6f0ee;
   --shadow: rgba(40, 30, 15, 0.12);
   --nav-bg: #241b12;
+  /* Rating pill: neutral, so the glass's gold beer shows against it. */
+  --rate-bg: #f6ecd6;
+  --rate-line: #e6d6b4;
   /* ── Design system ──
      Radius scale. Concentric: something nested in a card with an inset of N
      uses the card's radius minus N, so the curves stay parallel. */
@@ -75,6 +78,8 @@
   --accent-soft: #241d13;
   --shadow: rgba(0, 0, 0, 0.5);
   --sk-hi: rgba(255, 255, 255, 0.07); /* a bright sweep would glare on dark grey */
+  --rate-bg: #2a2218;
+  --rate-line: #3a3022;
 }
 /* Alpha borders: a tint of --ink (the spec's 9% and 15%), so one definition
    works on both themes. Replaces the solid fallbacks above where supported. */
@@ -2766,19 +2771,20 @@ header,
 .rate-pill {
   display: inline-flex;
   align-items: center;
-  background: var(--gold);
-  color: #000;
+  background: var(--rate-bg);
+  color: var(--ink);
+  border: 1px solid var(--rate-line);
   font-size: 11px;
   font-weight: 800;
-  padding: 1px 4px 1px 7px;
+  padding: 0 4px 0 7px;
   border-radius: var(--r-pill);
   white-space: nowrap;
-  --bh-surface: var(--gold);
+  --bh-surface: var(--rate-bg);
 }
 .sv-pill {
   display: inline-flex;
   align-items: center;
-  --bh-surface: var(--gold);
+  --bh-surface: var(--rate-bg);
 }
 /* Spot page */
 .sv-x .ic {
@@ -3371,11 +3377,12 @@ details[open] .quest-box {
   margin-top: 7px;
 }
 .sv-pill {
-  background: var(--gold);
-  color: var(--nav-bg);
+  background: var(--rate-bg);
+  color: var(--ink);
+  border: 1px solid var(--rate-line);
   font-size: 13px;
   font-weight: 800;
-  padding: 3px 11px;
+  padding: 2px 7px 2px 11px;
   border-radius: var(--r-pill);
 }
 .sv-meta {

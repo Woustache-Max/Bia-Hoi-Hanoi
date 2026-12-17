@@ -297,6 +297,15 @@
   "has_full": true
  },
  {
+  "name": "directions",
+  "label": "Directions",
+  "group": "Map and spot details",
+  "replaces": "🧭",
+  "used_for": "Directions button on the spot page",
+  "source": "phosphor:signpost",
+  "has_full": false
+ },
+ {
   "name": "addspot",
   "label": "Add a spot",
   "group": "Map and spot details",

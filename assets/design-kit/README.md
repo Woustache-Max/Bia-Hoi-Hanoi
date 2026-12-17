@@ -7,7 +7,7 @@ Use it in the redesign's icons stage and badges stage. Nothing here is secret, s
 
 ## What's inside
 
-- `icons/`: 101 icons as separate SVGs, plus `sprite.svg` (all of them as `<symbol id="bh-NAME">`), `icon-map.json`
+- `icons/`: 102 icons as separate SVGs, plus `sprite.svg` (all of them as `<symbol id="bh-NAME">`), `icon-map.json`
   (which emoji each one replaces) and the Phosphor licence.
 - `badges/`: the 40 badges plus Hall of Fame, each as `ID.svg` (earned) and `ID-locked.svg`, with `badges.json` (section,
   rim, picture) and `colours.json` (enamel and rim colours). File names are the `id`s in `BADGES` in app.js;
@@ -77,6 +77,7 @@ Use it in the redesign's icons stage and badges stage. Nothing here is secret, s
 | `signout` | text | Sign out |  | phosphor:sign-out |
 | `locate` | 📡 | Use my location |  | phosphor:crosshair-simple |
 | `nearme` | 📍 | Nearby tab, Near me | yes | phosphor:navigation-arrow |
+| `directions` | 🧭 | Directions button on the spot page (not nearme: that is the Nearby tab) |  | phosphor:signpost |
 | `addspot` | ➕ | Add spot | yes | phosphor:map-pin-plus |
 | `movepin` | ↺ | Move pin |  | phosphor:arrows-out-cardinal |
 | `droppin` | 📌 | Drag-the-pin hints |  | phosphor:hand-pointing |
