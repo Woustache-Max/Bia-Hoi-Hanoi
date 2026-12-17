@@ -379,7 +379,7 @@ function setHetBia(spotId, on) {
     },
     () => {
       window._hetBiaBusy = false;
-      showToast('Could not get your location — please allow location access.', 3500);
+      showToast('Could not get your location. Please allow location access.', 3500);
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
   );
@@ -388,7 +388,7 @@ function hetBiaTooFar(on, km) {
   return (
     'You need to be at the spot to ' +
     (on ? 'mark Hết bia' : "say the beer's back") +
-    " — you're " +
+    ": you're " +
     (km < 1 ? Math.round(km * 1000) + 'm' : km.toFixed(1) + 'km') +
     ' away.'
   );
@@ -410,7 +410,7 @@ async function checkIn(spotId) {
       const d = dist(p.coords.latitude, p.coords.longitude, s.lat, s.lng);
       if (d > 0.25) {
         showToast(
-          "You need to be at the spot to check in — you're " +
+          "You need to be at the spot to check in. You're " +
             (d < 1 ? Math.round(d * 1000) + 'm' : d.toFixed(1) + 'km') +
             ' away.',
           3500,
@@ -449,7 +449,7 @@ async function checkIn(spotId) {
       }
       if (result === 'too far') {
         showToast(
-          "You need to be at the spot to check in — you're " +
+          "You need to be at the spot to check in. You're " +
             (d < 1 ? Math.round(d * 1000) + 'm' : d.toFixed(1) + 'km') +
             ' away.',
           3500,
@@ -462,7 +462,7 @@ async function checkIn(spotId) {
       }
       s.lastCheckinAt = new Date().toISOString();
       checkBadges();
-      showToast('✅ Checked in — thanks for keeping the record fresh!');
+      showToast('✅ Checked in. Thanks for keeping the record fresh!');
       // Checking in from the peek leaves it a peek.
       if (document.getElementById('sidebar').classList.contains('peek'))
         peekDetail(spotId, true);
@@ -472,7 +472,7 @@ async function checkIn(spotId) {
     },
     () => {
       showToast(
-        'Could not get your location — please allow location access.',
+        'Could not get your location. Please allow location access.',
         3500,
       );
     },
@@ -960,13 +960,13 @@ function questProgressHTML(uid, role) {
   const aRev = done ? QUEST_A_REVIEWS : Math.min(reviewCount, QUEST_A_REVIEWS);
   const aDone = done || reviewCount >= QUEST_A_REVIEWS;
   const subtitle = done
-    ? '<span style="color:var(--green);font-size:12px">&#10003; Completed &mdash; Active status unlocked</span>'
+    ? '<span style="color:var(--green);font-size:12px">&#10003; Completed: Active status unlocked</span>'
     : '<span style="font-size:12px;color:var(--muted)">Write ' +
       QUEST_A_REVIEWS +
       ' reviews to unlock full-length reviews and auto-verified spots.</span>';
   return `<div class="quest-box">
     <h4 style="display:flex;justify-content:space-between;align-items:center;margin:0 0 6px">
-      <span>&#128506; Quest &mdash; Active status</span>
+      <span>&#128506; Quest: Active status</span>
     </h4>
     <div style="margin-bottom:10px">${subtitle}</div>
     <div class="quest-path">
@@ -1371,7 +1371,7 @@ function spotViewHTML(s) {
     if (cur.role !== 'active' && cur.role !== 'admin') {
       const left = NEWCOMER_PHOTO_LIMIT - myPhotoCount(cur.id);
       if (left <= 0) return '';
-      return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo — ${left} left as a newcomer">📷 Add photo</button>`;
+      return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo (${left} left as a newcomer)">📷 Add photo</button>`;
     }
     return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo of this spot">📷 Add photo</button>`;
   })();
@@ -1411,7 +1411,7 @@ function spotViewHTML(s) {
         </div>
         ${s.desc ? `<div class="desc">${esc(s.desc)}</div>` : ''}
         ${hetBiaBoxHTML(s)}
-        ${!s.verified ? `<div class="hint-verify">Added anonymously — not yet verified.${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
+        ${!s.verified ? `<div class="hint-verify">Added anonymously, not yet verified.${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
         <section class="sv-sec"><h3 class="sv-stitle">Ratings</h3>${svRatingsHTML(s)}</section>
         <section class="sv-sec"><h3 class="sv-stitle">Good to know</h3>
           <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}${f[2] || ''}</div></div>`).join('')}</div>
@@ -1758,7 +1758,7 @@ function openVibeFilter() {
   }).join('');
   modal(
     '<h2 style="margin:0 0 4px;font-size:18px">Filter by vibe</h2>' +
-      '<p style="font-size:12px;color:var(--muted);margin:2px 0 12px">Pick any that appeal — shows spots matching at least one.</p>' +
+      '<p style="font-size:12px;color:var(--muted);margin:2px 0 12px">Pick any that appeal. Shows spots matching at least one.</p>' +
       '<div id="vibePicks" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">' +
       chips +
       '</div>' +
@@ -1792,7 +1792,7 @@ function surpriseSpot() {
     typeof map !== 'undefined' && map && map.getBounds ? map.getBounds() : null;
   if (bounds) pool = pool.filter((s) => bounds.contains([s.lat, s.lng]));
   if (!pool.length) {
-    showToast('No spots in view — zoom out a little, then try Random again.');
+    showToast('No spots in view. Zoom out a little, then try Random again.');
     return;
   }
   const s = pool[Math.floor(Math.random() * pool.length)];
@@ -2186,7 +2186,7 @@ function restoreReviewDraft(id) {
 }
 function photoStripHTML(s) {
   const admin = cur && cur.role === 'admin';
-  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img src="${esc(p.url)}" onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">✕</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? '★ Cover' : '☆ Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? '❤️' : '🤍'}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet — be the first to add one!</div>';
+  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img src="${esc(p.url)}" onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">✕</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? '★ Cover' : '☆ Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? '❤️' : '🤍'}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet. Be the first to add one!</div>';
 }
 async function showDetail(id) {
   clearEditPin();
@@ -2703,7 +2703,7 @@ function reviewFormHTML(id) {
   }
   const isNewcomer = cur.role === 'newcomer';
   const textNote = isNewcomer
-    ? `<span> — ${NEWCOMER_CHAR_LIMIT} char limit until you reach Active status</span>`
+    ? `<span> (${NEWCOMER_CHAR_LIMIT} character limit until you reach Active status)</span>`
     : '';
   const charCounter = isNewcomer
     ? `<div class="char-count" id="charCount">0 / ${NEWCOMER_CHAR_LIMIT}</div>`
@@ -2722,7 +2722,7 @@ function reviewFormHTML(id) {
       ${charCounter}
     </div>
     <div id="revError" class="rv-error" style="display:none"></div>
-    <div class="rv-note">Rate at least 2 categories to post — written review is optional</div>
+    <div class="rv-note">Rate at least 2 categories to post. A written review is optional.</div>
     <button class="btn-gold" style="width:100%;margin-top:8px;padding:11px;font-size:15px;border-radius:10px" onclick="submitReview('${id}')">Post review</button>
   </div>`;
 }
@@ -3000,14 +3000,14 @@ async function proceedUpload() {
       return showToast('Please choose an image file.');
     if (file.size > 25 * 1024 * 1024)
       return showToast(
-        'That image is very large (max 25 MB) — please pick a smaller one.',
+        'That image is very large (max 25 MB). Please pick a smaller one.',
       );
     showToast('⏳ Optimising photo…', 8000);
     let upload;
     try {
       upload = await compressImage(file, 1280, 0.75, 900);
     } catch (err) {
-      return showToast('Could not process that image — please try another.');
+      return showToast('Could not process that image. Please try another.');
     }
     const path = spotId + '/' + cur.id + '_' + Date.now() + '.jpg';
     showToast('⏳ Uploading photo…', 10000);
@@ -3504,12 +3504,12 @@ async function submitReport(id) {
         by: cur.name,
         user_id: cur.id,
         reason,
-        why: details ? reason + ' — ' + details : reason,
+        why: details ? reason + ': ' + details : reason,
         when: new Date().toISOString().slice(0, 10),
       },
     ];
   closeModal();
-  showToast('✅ Report sent — thanks, an admin will review it.');
+  showToast('✅ Report sent. Thanks, an admin will review it.');
 }
 /* ============================================================
    LISTS — curated, shareable collections of spots
@@ -3907,7 +3907,7 @@ async function showFeaturedLists() {
     '<span class="back" onclick="bhBack()">← All spots</span><h2 style="margin:4px 0 10px">🌟 Featured Lists</h2>';
   const body = lists.length
     ? lists.map(listCardHTML).join('')
-    : '<div class="txt-muted" style="padding:12px 2px">No featured lists yet — check back soon!</div>';
+    : '<div class="txt-muted" style="padding:12px 2px">No featured lists yet. Check back soon!</div>';
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel">' + head + body + '</div>';
   document.getElementById('sidebar').scrollTop = 0;
@@ -4030,7 +4030,7 @@ function reportContent(type, id, label) {
     <div style="display:flex;align-items:center;gap:8px;margin:0 0 2px">
       <span style="font-size:20px">⚑</span><h2 style="margin:0;font-size:18px">Report this ${titles[type] || 'content'}</h2>
     </div>
-    <p style="font-size:13px;color:var(--muted);margin:2px 0 14px">${label ? '“' + esc(label) + '” — ' : ''}thanks for helping keep Bác Hơi friendly. What's wrong?</p>
+    <p style="font-size:13px;color:var(--muted);margin:2px 0 14px">${label ? '“' + esc(label) + '”: ' : ''}thanks for helping keep Bác Hơi friendly. What's wrong?</p>
     <div id="reportReasons" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
       ${reasons.map(([r, e]) => `<button type="button" class="report-reason" data-r="${r}" onclick="pickReportReason(this)" style="display:flex;align-items:center;gap:10px;text-align:left;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s"><span style="font-size:16px">${e}</span>${r}</button>`).join('')}
     </div>
@@ -4072,7 +4072,7 @@ async function submitContentReport() {
     return;
   }
   closeModal();
-  showToast('✅ Report sent — thanks, an admin will review it.');
+  showToast('✅ Report sent. Thanks, an admin will review it.');
 }
 
 async function shareSpot(id) {
@@ -4105,7 +4105,7 @@ async function setStatus(id) {
     <div class="seg"><button onclick="applyStatus('${id}','active')" class="${s.status === 'active' ? 'on' : ''}">Active</button>
     <button onclick="applyStatus('${id}','temp_closed')" class="${s.status === 'temp_closed' ? 'on' : ''}">Temp closed</button>
     <button onclick="applyStatus('${id}','perm_closed')" class="${s.status === 'perm_closed' ? 'on' : ''}">Closed</button></div>
-    <button class="btn-line btn-sm" style="margin-top:12px;width:100%" onclick="applyAtRisk('${id}',${s.atRisk ? 'false' : 'true'})">${s.atRisk ? '✓ At-risk — tap to clear' : '⚠ Mark as at-risk'}</button>`);
+    <button class="btn-line btn-sm" style="margin-top:12px;width:100%" onclick="applyAtRisk('${id}',${s.atRisk ? 'false' : 'true'})">${s.atRisk ? '✓ At-risk (tap to clear)' : '⚠ Mark as at-risk'}</button>`);
 }
 
 async function applyStatus(id, st) {
@@ -4164,7 +4164,7 @@ async function creditClosureReporters(spotId, reports) {
   const users = (typeof adminData !== 'undefined' && adminData && adminData.users) || [];
   const ids = new Set();
   (reports || []).forEach((r) => {
-    const reason = r.reason || String(r.why || '').split(' — ')[0];
+    const reason = r.reason || String(r.why || '').split(/ — |: /)[0];
     if (reason !== 'Closed down') return;
     let uid = r.user_id;
     if (!uid && r.by) {
@@ -4277,7 +4277,7 @@ function renderAddForm(editId, lat, lng) {
       ${s ? '' : '<button type="button" class="btn-line btn-sm form-use-loc" onclick="useMyLocationForPin()">📡 Use my location</button>'}
       ${s ? (innerWidth > 680 ? '<div class="hint" style="margin:0">📌 Drag the pin on the map to move this spot.</div>' : '<button type="button" class="btn-line btn-sm" onclick="editPinOnMap()">📍 Move pin on map</button>') : ''}
       ${s ? '<div id="f_pin_moved" class="pin-moved" style="display:none"><b>📍 Pin moved</b><button type="button" onclick="undoEditPin()">Undo</button><button type="button" onclick="updateAddressFromPin()">Update address from pin</button></div>' : ''}
-      <div id="f_pin_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">⚠ Pin required${s ? '' : ' — use the 📍 Change location button above'}</div>
+      <div id="f_pin_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">⚠ Pin required${s ? '' : '. Use the 📍 Change location button above.'}</div>
       <details id="f_coords" class="form-coords">
         <summary>Enter coordinates</summary>
         <div class="row2">
@@ -4703,7 +4703,7 @@ function useMyLocationForPin() {
       if (btn) btn.textContent = '📡 Use my location';
     },
     () => {
-      showToast('Could not get your location — please allow location access.');
+      showToast('Could not get your location. Please allow location access.');
       if (btn) btn.textContent = '📡 Use my location';
     },
     { enableHighAccuracy: true, timeout: 8000 },
@@ -5757,7 +5757,7 @@ async function showProfile(uid) {
       </div>
       <div style="min-width:0">
         <h2 style="margin:0 0 2px">${u.title ? '<span style="color:var(--gold-dark)">' + titleIcon(u.title) + '</span> ' : ''}${esc(u.name)} ${rolePill(u.role)}</h2>
-        ${u.title ? '<div style="font-size:12px;color:var(--gold-dark);font-weight:700;margin-bottom:2px">' + esc(u.title) + '</div>' : ''}<div style="font-size:12px;color:var(--muted)">Member since ${u.since || '—'}</div>
+        ${u.title ? '<div style="font-size:12px;color:var(--gold-dark);font-weight:700;margin-bottom:2px">' + esc(u.title) + '</div>' : ''}<div style="font-size:12px;color:var(--muted)">Member since ${u.since || '–'}</div>
         <div style="font-size:12px;color:var(--muted);margin-top:2px"><b style="color:var(--ink)">${_followers}</b> followers · <b style="color:var(--ink)">${_flwing}</b> following</div>
         ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:4px" onclick="editUsername()">✎ Edit name</button>' : '<button class="' + (_isF ? 'btn-line' : 'btn-gold') + ' btn-sm" style="margin-top:6px" onclick="toggleFollow(\'' + uid + '\')">' + (_isF ? '✓ Following' : '+ Follow') + '</button>'}
       </div>
@@ -5873,7 +5873,7 @@ async function showProfile(uid) {
         )
         .join('');
       return (
-        '<div class="sec">Display flair <span style="font-size:11px;color:var(--muted);font-weight:400;text-transform:none">— tap a badge to show it next to your name</span></div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px">' +
+        '<div class="sec">Display flair <span style="font-size:11px;color:var(--muted);font-weight:400;text-transform:none">(tap a badge to show it next to your name)</span></div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px">' +
         items +
         '</div>' +
         (curFlair
@@ -6035,13 +6035,13 @@ async function changeAvatar() {
     if (!file.type.startsWith('image/'))
       return showToast('Please choose an image file.');
     if (file.size > 25 * 1024 * 1024)
-      return showToast('That image is very large — please pick a smaller one.');
+      return showToast('That image is very large. Please pick a smaller one.');
     showToast('⏳ Optimising photo…', 6000);
     let up;
     try {
       up = await compressImage(file, 400, 0.82, 200);
     } catch (err) {
-      return showToast('Could not process that image — please try another.');
+      return showToast('Could not process that image. Please try another.');
     }
     const oldPath =
       cur.avatar_url && cur.avatar_url.includes('/spot-photos/avatars/')
@@ -6385,7 +6385,7 @@ async function nameIssue(name, excludeId) {
           r.id !== excludeId && (r.name || '').trim().toLowerCase() === low,
       )
     )
-      return 'That display name is already taken — please choose another.';
+      return 'That display name is already taken. Please choose another.';
   } catch (e) {}
   return '';
 }
@@ -6800,7 +6800,7 @@ function showLostSpots() {
   let html =
     '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span>' +
     '<h2 style="margin:0 0 4px">🕯️ Lost spots</h2>' +
-    '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Spots that have closed — kept here so they\'re never forgotten.</p>' +
+    '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Spots that have closed, kept here so they\'re never forgotten.</p>' +
     '<button type="button" class="ghost-toggle" id="ghostToggle" role="switch" aria-checked="' +
     (window._showGhosts ? 'true' : 'false') +
     '" onclick="toggleGhosts()"><span>👻 Show them on the map as ghost pins</span><span class="dm-switch' +
@@ -6875,25 +6875,25 @@ const GAMES = [
   {
     t: '🐴 Horse Racing',
     html: `
-    <p style="color:var(--muted);margin:0 0 10px;font-size:12px">🃏 Needs a deck of cards — most hơis have one, or a shop nearby sells them cheap.</p>
+    <p style="color:var(--muted);margin:0 0 10px;font-size:12px">🃏 Needs a deck of cards. Most hơis have one, or a shop nearby sells them cheap.</p>
     <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.55">
-      <li><b>Set up:</b> take the 4 Aces out and lay them in a row — the horses (♠ ♥ ♦ ♣).</li>
-      <li><b>The track:</b> deal 6 cards face-down going away from the start — these are the "fences."</li>
+      <li><b>Set up:</b> take the 4 Aces out and lay them in a row: the horses (♠ ♥ ♦ ♣).</li>
+      <li><b>The track:</b> deal 6 cards face-down going away from the start. These are the "fences."</li>
       <li><b>Bet:</b> everyone bets drinks on a suit to win.</li>
-      <li><b>Race:</b> flip the deck one card at a time — that suit's horse steps forward.</li>
-      <li><b>Fences:</b> once all 4 horses have passed a fence, flip it — that suit steps back one.</li>
+      <li><b>Race:</b> flip the deck one card at a time. That suit's horse steps forward.</li>
+      <li><b>Fences:</b> once all 4 horses have passed a fence, flip it. That suit steps back one.</li>
       <li><b>Finish:</b> first Ace past the last fence wins. Winner's backers hand out drinks; losers' backers drink. 🍺</li>
     </ol>`,
   },
   {
     t: '👀 Look Up',
     html: `
-    <p style="color:var(--muted);margin:0 0 10px;font-size:12px">🙌 No props. Pure chaos — best with 4+ people.</p>
+    <p style="color:var(--muted);margin:0 0 10px;font-size:12px">🙌 No props. Pure chaos, best with 4+ people.</p>
     <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.55">
       <li>Everyone puts their head <b>down</b>.</li>
       <li>Someone counts: <b>"Một… Hai… Ba!"</b></li>
       <li>On "Ba!", everyone <b>snaps their head up</b> and stares at <b>one</b> other person.</li>
-      <li>Two people looking <b>right at each other</b> — both drink! 🍺</li>
+      <li>Two people looking <b>right at each other</b>: both drink! 🍺</li>
       <li>Heads down, go again. Gets faster and funnier.</li>
     </ol>`,
   },
@@ -7102,7 +7102,7 @@ async function showWhatsNew() {
   if (!top.length) {
     body.innerHTML =
       head +
-      '<div class="txt-muted" style="padding:18px 14px">Nothing new yet — be the first to add a spot!</div>';
+      '<div class="txt-muted" style="padding:18px 14px">Nothing new yet. Be the first to add a spot!</div>';
     return;
   }
   const _miss = [
@@ -7278,7 +7278,7 @@ function nearMe() {
     () => {
       btn.innerHTML = '📍 Near me';
       btn.classList.remove('btn-gold');
-      alert('Could not get your location — please allow location access.');
+      alert('Could not get your location. Please allow location access.');
     },
     { enableHighAccuracy: true, maximumAge: 10000 },
   );
@@ -7618,8 +7618,8 @@ function checkBackupReminder() {
   bar.innerHTML =
     '⏰ <b>Weekly backup due</b>' +
     (days != null
-      ? ' — last one ' + days + ' day' + (days === 1 ? '' : 's') + ' ago.'
-      : ' — none yet.') +
+      ? ', the last one ' + days + ' day' + (days === 1 ? '' : 's') + ' ago.'
+      : ', none yet.') +
     ' <button class="btn-gold btn-sm" onclick="downloadFullBackup()">⬇ Back up now</button>';
   document.body.appendChild(bar);
 }
@@ -7789,7 +7789,7 @@ async function postAnnouncement() {
     .from('announcements')
     .insert({ title, body, active: true });
   if (error) return showToast('Could not post: ' + error.message);
-  showToast('📣 Posted — users will see it next time they open the app.');
+  showToast('📣 Posted. Users will see it next time they open the app.');
   if (t) t.value = '';
   if (b) b.value = '';
 }
@@ -7897,7 +7897,7 @@ function renderAdmin(tab) {
       <div class="stat-card"><div class="num">${reported.length}</div><div class="lbl">Reported spots</div></div>
       <div class="stat-card"><div class="num">${d.reviews.length}</div><div class="lbl">Total reviews</div></div>
     </div>
-    ${reported.length ? `<div class="hint-verify" style="margin-bottom:14px">⚑ ${reported.length} spot${reported.length > 1 ? 's have' : ' has'} open reports — check the Reports tab.</div>` : ''}
+    ${reported.length ? `<div class="hint-verify" style="margin-bottom:14px">⚑ ${reported.length} spot${reported.length > 1 ? 's have' : ' has'} open reports. Check the Reports tab.</div>` : ''}
     <div style="font-weight:700;font-size:13px;margin-bottom:8px;color:var(--muted)">UNVERIFIED SPOTS (${unverified.length})</div>
     ${
       unverified.length
@@ -7907,7 +7907,7 @@ function renderAdmin(tab) {
         .map(
           (s) => `<tr>
         <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotFullName(s))}</a></td>
-        <td>${esc(s.district || '—')}</td>
+        <td>${esc(s.district || '–')}</td>
         <td style="color:var(--muted)">${esc(s.created_by === 'anon' || s.created_by === 'seed' ? 'Anonymous' : s.created_by)}</td>
         <td><button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">✓ Verify</button>
             <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" style="margin-left:4px" onclick="adminDeleteSpot('${s.id}')">Delete forever</button></td>
@@ -7919,7 +7919,7 @@ function renderAdmin(tab) {
     }`;
   } else if (tab === 'announce') {
     body = `<div style="max-width:540px">
-      <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Post a message users see as a banner the next time they open the app. New posts no longer replace old ones — view, edit, turn off, or delete past ones with Manage.</p>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Post a message users see as a banner the next time they open the app. New posts no longer replace old ones: view, edit, turn off, or delete past ones with Manage.</p>
       <label style="font-weight:700;font-size:13px">Title</label>
       <input id="annTitle" placeholder="e.g. New look + you can now change your name!" style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin:4px 0 10px;font-family:inherit">
       <label style="font-weight:700;font-size:13px">Message</label>
@@ -7956,7 +7956,7 @@ function renderAdmin(tab) {
           return `<tr>
           <td><b>${esc(u.name)}</b></td>
           <td>${rolePill(u.role)}</td>
-          <td style="color:var(--muted);font-size:12px">${u.since || '—'}</td>
+          <td style="color:var(--muted);font-size:12px">${u.since || '–'}</td>
           <td>${uSpots}</td><td>${uRevs}</td>
           <td style="white-space:nowrap">
             ${
@@ -8095,7 +8095,7 @@ function renderAdmin(tab) {
             icon: '⚑',
             color: '#c0392b',
             title: 'Report: ' + esc(spotFullName(s)),
-            meta: esc(rp.why || '') + (rp.by ? ' — ' + esc(rp.by) : ''),
+            meta: esc(rp.why || '') + (rp.by ? ' · by ' + esc(rp.by) : ''),
             date: rp.when,
           });
       }),
@@ -8148,10 +8148,10 @@ function renderAdminSpotTable(list) {
       .map(
         (s) => `<tr>
       <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotFullName(s))}</a></td>
-      <td>${esc(s.district || '—')}</td>
+      <td>${esc(s.district || '–')}</td>
       <td><span class="chip ${s.status === 'active' ? 'open' : s.status === 'perm_closed' ? 'closed' : ''}">${s.status}</span></td>
       <td>${s.verified ? '<span class="chip verified">✓ Yes</span>' : '<span class="chip unverified">✗ No</span>'}</td>
-      <td>${(s.reports || []).length ? `<span style="color:var(--red);font-weight:700">${s.reports.length}</span>` : '—'}</td>
+      <td>${(s.reports || []).length ? `<span style="color:var(--red);font-weight:700">${s.reports.length}</span>` : '–'}</td>
       <td style="white-space:nowrap">
         ${!s.verified ? `<button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">✓ Verify</button> ` : `<button class="btn-line btn-sm" title="Remove verification" onclick="adminUnverify('${s.id}')" style="color:var(--orange)">✗ Unverify</button> `}
         <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" onclick="adminDeleteSpot('${s.id}')">Delete forever</button>
@@ -8644,7 +8644,7 @@ function contentReportsHTML(list) {
         : `<div style="font-size:12px;max-width:230px">${esc((rp.preview || '').slice(0, 160)) || '<i>(empty)</i>'}</div>`;
       return `<tr>
         <td><div style="font-weight:700;font-size:12px;margin-bottom:3px">${esc(typeLbl[rp.content_type] || rp.content_type)}</div>${prev}<div style="font-size:11px;color:var(--muted);margin-top:3px">${esc(rp.context || '')}</div><div style="font-size:11px;color:var(--muted)">by ${esc(rp.author_name || 'User')}</div></td>
-        <td style="font-size:12px"><b>${esc(rp.reason)}</b>${rp.details ? `<div style="color:var(--muted)">${esc(rp.details)}</div>` : ''}<div style="color:var(--muted);font-size:11px;margin-top:3px">— ${esc(rp.reporter_name || 'User')} · ${(rp.created_at || '').slice(0, 10)}</div></td>
+        <td style="font-size:12px"><b>${esc(rp.reason)}</b>${rp.details ? `<div style="color:var(--muted)">${esc(rp.details)}</div>` : ''}<div style="color:var(--muted);font-size:11px;margin-top:3px">by ${esc(rp.reporter_name || 'User')} · ${(rp.created_at || '').slice(0, 10)}</div></td>
         <td style="white-space:nowrap">
           <button class="btn-line btn-sm" onclick="adminDismissContentReport(${rp.id})">✓ Dismiss</button><br style="margin:3px 0">
           <button class="btn-line btn-sm" style="color:var(--red);margin-top:4px" onclick="adminRemoveReportedContent(${rp.id})">🗑 Remove ${esc(rp.content_type)}</button><br style="margin:3px 0">
@@ -8984,12 +8984,12 @@ async function showInvite() {
     '<div class="panel">' +
     '<span class="back" onclick="bhBack()">← All spots</span>' +
     '<h2 style="margin:4px 0 2px">👥 Invite a friend</h2>' +
-    '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Share your link — when a friend joins Bác Hơi, you get credit.</p>' +
+    '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Share your link. When a friend joins Bác Hơi, you get credit.</p>' +
     (url
       ? '<div style="background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;word-break:break-all;margin-bottom:10px">' +
         esc(url) +
         '</div><button class="btn-gold" style="width:100%;margin-bottom:16px" onclick="shareInvite()">📲 Share invite link</button>'
-      : '<div class="txt-muted" style="padding:12px 2px;margin-bottom:16px">Could not generate your invite link — please try again.</div>') +
+      : '<div class="txt-muted" style="padding:12px 2px;margin-bottom:16px">Could not generate your invite link. Please try again.</div>') +
     '<div class="factbox"><div class="factrow"><b>Friends invited</b><span>' +
     count +
     '</span></div></div>' +
@@ -9018,7 +9018,7 @@ async function shareInvite() {
     try {
       await navigator.share({
         title: 'Bác Hơi',
-        text: 'Join me on Bác Hơi — Hanoi’s bia hơi map 🍺',
+        text: 'Join me on Bác Hơi, Vietnam’s bia hơi map 🍺',
         url,
       });
       markShared();
@@ -9125,7 +9125,7 @@ async function familyChecklistHTML() {
     ' / ' +
     items.length +
     ')</div>' +
-    '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">Get to know Bác Hơi — finish all 7 for a badge and a flair to show off on your profile.</p>' +
+    '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">Get to know Bác Hơi. Finish all 7 for a badge and a flair to show off on your profile.</p>' +
     items.map(familyItemHTML).join('')
   );
 }
@@ -9363,7 +9363,7 @@ async function setTitle(t) {
   cur.title = t;
   if (profilesCache[cur.id]) profilesCache[cur.id].title = t;
   closeModal();
-  showToast('🏆 ' + t + ' — You are now in the Bác Hơi Hall of Fame!', 4000);
+  showToast('🏆 ' + t + '! You are now in the Bác Hơi Hall of Fame!', 4000);
 }
 
 /* ============================================================
@@ -9552,7 +9552,7 @@ async function showWrapped() {
     '<span class="back" onclick="bhBack()">← All spots</span>' +
     '<h2 style="margin:4px 0 2px">🎁 Your Bác Hơi Wrapped</h2>' +
     '<div style="font-size:12px;color:var(--muted);margin-bottom:14px">Member since ' +
-    (st.memberSince || '—') +
+    (st.memberSince || '–') +
     '</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
     wrappedTile('🍺', st.spotsVisited, 'Spots visited') +
@@ -9702,7 +9702,7 @@ async function showQuests() {
     const ac = awardCounts(uid);
     progressHTML +=
       '<div class="sec" style="margin-top:14px">🏅 Monthly Awards</div>' +
-      '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">Won automatically each month — reach ×' +
+      '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">Won automatically each month. Reach ×' +
       AWARD_PRESTIGE +
       ' for a prestige badge</p>' +
       MONTHLY_AWARDS.map((a) => {
@@ -9726,7 +9726,7 @@ async function showQuests() {
           '</div>' +
           '<div class="qi-desc">' +
           (pr
-            ? '🏛️ ' + a.prestigeName + ' — prestige unlocked!'
+            ? '🏛️ ' + a.prestigeName + ': prestige unlocked!'
             : n > 0
               ? 'Win ' +
                 (AWARD_PRESTIGE - n) +
@@ -9973,7 +9973,7 @@ async function showLeaderboard(tab = 'spots') {
       <tr><th></th><th>Contributor</th><th style="text-align:right">${scoreLabel}</th></tr>
       ${tableRows}
     </table>`
-        : `<div class="empty-note">${scope === 'following' ? 'Follow people to compare with your circle.' : 'No data yet — be the first to contribute!'}</div>`
+        : `<div class="empty-note">${scope === 'following' ? 'Follow people to compare with your circle.' : 'No data yet. Be the first to contribute!'}</div>`
     }
   </div>`;
 }
@@ -10025,7 +10025,7 @@ function maybeShowEmailVerified() {
   } catch (e) {}
   const name = cur && cur.id === uid && cur.name ? ', ' + esc(cur.name) : '';
   fireConfetti();
-  modal(`<h2>✅ Your email is verified — welcome to Bác Hơi${name}!</h2>
+  modal(`<h2>✅ Your email is verified. Welcome to Bác Hơi${name}!</h2>
     <p>You're signed in and ready to go. Find a spot, leave a review, and help map the best bia hơi around.</p>
     <button class="btn-gold" style="width:100%;margin-top:10px" onclick="closeModal()">Start exploring 🍺</button>`);
 }
