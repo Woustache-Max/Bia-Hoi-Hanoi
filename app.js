@@ -1118,6 +1118,10 @@ let tmpMarker = null,
 try {
   window._showGhosts = !!localStorage.getItem('bhGhosts');
 } catch (e) {}
+// The pin glyph: half-full pin, or the full one when the spot is selected
+// (highlightMarker adds .selected to .bia-pin).
+const PIN_GLYPH =
+  '<span class="pin-glyph">' + ic('pin', 'ic-off') + ic('pin-full', 'ic-on') + '</span>';
 function pinIcon(closed, unverified, hetBia) {
   let cls = 'bia-pin';
   if (closed) cls += ' closed';
@@ -1127,8 +1131,8 @@ function pinIcon(closed, unverified, hetBia) {
     className: '',
     html:
       !closed && hetBia
-        ? `<div class="${cls}"><span class="hb-beer">🍺</span><span class="hb-tag">Hết bia</span></div>`
-        : `<div class="${cls}">🍺</div>`,
+        ? `<div class="${cls}"><span class="hb-beer">${PIN_GLYPH}</span><span class="hb-tag">Hết bia</span></div>`
+        : `<div class="${cls}">${PIN_GLYPH}</div>`,
     iconSize: [44, 44],
     iconAnchor: [22, 44],
   });
@@ -1355,7 +1359,7 @@ function svChipsHTML(s) {
       : '';
   const vibes = (s.vibes || [])
     .slice(0, 2)
-    .map((v) => `<span class="chip chip-soft sv-peek-only">${esc(v)}</span>`)
+    .map((v) => `<span class="chip chip-soft sv-peek-only">${vibeHTML(v)}</span>`)
     .join('');
   return verified + stateChip + risk + vibes;
 }
@@ -1477,7 +1481,7 @@ function spotViewHTML(s) {
           ${namedBy ? `<div class="sv-added">Named by <a onclick="showProfile('${namedBy.id}')">${crownFor(namedBy.id)}${esc(namedBy.name)}</a></div>` : ''}
           ${nicknameRowHTML(s)}
         </section>
-        ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${esc(v)}</span>`).join('')}</div></section>` : ''}
+        ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${vibeHTML(v)}</span>`).join('')}</div></section>` : ''}
         <section class="sv-sec"><h3 class="sv-stitle">Last checked in</h3>
           <div class="sv-checkin">${ic('lastcheckin')} ${fa ? 'Last checked in ' + fa : 'No check-ins yet'}</div>
         </section>
@@ -1705,6 +1709,25 @@ function clearFilters() {
   } catch (e) {}
   renderList();
 }
+// Filters button: full when any filter is set (the state rule).
+function markFiltersBtn() {
+  const b = document.getElementById('filtersBtn');
+  if (!b) return;
+  const v = (id) => (document.getElementById(id) || {}).value;
+  const c = (id) => !!(document.getElementById(id) || {}).checked;
+  const any =
+    !!v('fDistrict') ||
+    (window._vibeFilter || []).length > 0 ||
+    +v('fRating') > 0 ||
+    +v('fPrice') > 0 ||
+    c('fOpen') ||
+    c('fVerified');
+  b.classList.toggle('filters-on', any);
+}
+// "Local favourite" carries the nón lá wherever a vibe shows (design kit rule).
+function vibeHTML(v) {
+  return (v === 'Local favourite' ? ic('nonla', 'ic-nonla') + ' ' : '') + esc(v);
+}
 function saveFilters() {
   try {
     const f = {
@@ -1810,7 +1833,7 @@ function openVibeFilter() {
       '" data-on="' +
       (on ? '1' : '0') +
       '" class="chip-pick" onclick="toggleVibePick(this)">' +
-      esc(v) +
+      vibeHTML(v) +
       '</button>'
     );
   }).join('');
@@ -1870,7 +1893,7 @@ function sortBarHTML(sortByDist) {
   return (
     '<div class="list-sort">' +
     chip('top', 'Top rated') +
-    chip('week', '🔥 This week') +
+    chip('week', ic('popular') + ' This week') +
     chip('new', 'Newest') +
     '</div>' +
     (m === 'top' && !sortByDist
@@ -1925,6 +1948,7 @@ async function loadWeekPopular() {
   renderList();
 }
 function renderList(sortByDist) {
+  markFiltersBtn();
   {
     var _tb = document.querySelector('.toolbar');
     if (_tb) _tb.style.display = '';
@@ -4317,7 +4341,7 @@ function renderAddForm(editId, lat, lng) {
     </div>
 
     <div class="form-sec-title">Vibe</div>
-    <div class="tagpick" id="f_vibes" style="margin:0 0 4px">${VIBES.map((v) => `<label class="${s && (s.vibes || []).includes(v) ? 'on' : ''}"><input type="checkbox" value="${v}" ${s && (s.vibes || []).includes(v) ? 'checked' : ''} onchange="this.parentElement.classList.toggle('on',this.checked)">${v}</label>`).join('')}</div>
+    <div class="tagpick" id="f_vibes" style="margin:0 0 4px">${VIBES.map((v) => `<label class="${s && (s.vibes || []).includes(v) ? 'on' : ''}"><input type="checkbox" value="${v}" ${s && (s.vibes || []).includes(v) ? 'checked' : ''} onchange="this.parentElement.classList.toggle('on',this.checked)">${vibeHTML(v)}</label>`).join('')}</div>
 
     <div class="form-sec-title">${s ? 'Description' : 'Describe this place: neutral facts, not a review'}</div>
     <textarea id="f_desc" placeholder="${s ? 'Atmosphere, crowd, what makes it special…' : 'What is this place? e.g. street-side bia hơi on a busy corner, serves grilled snacks, popular with locals after work…'}">${s ? esc(s.desc) : ''}</textarea>
@@ -4537,7 +4561,7 @@ function placeAddPin(lat, lng) {
   tmpMarker = L.marker([lat, lng], {
     icon: L.divIcon({
       className: '',
-      html: '<div class="bia-pin add-pin">📍</div>',
+      html: '<div class="bia-pin add-pin">' + ic('addspot-full') + '</div>',
       iconSize: [44, 44],
       iconAnchor: [22, 44],
     }),
@@ -6880,7 +6904,7 @@ function toggleGhosts() {
 function ghostIcon() {
   return L.divIcon({
     className: '',
-    html: '<div class="bia-pin ghost">🍺</div>',
+    html: '<div class="bia-pin ghost">' + PIN_GLYPH + '</div>',
     iconSize: [40, 40],
     iconAnchor: [20, 40],
   });

@@ -1620,6 +1620,31 @@ input.field-bad {
     0 2px 6px rgba(0, 0, 0, 0.35),
     0 0 0 2px var(--gold);
 }
+/* Pin glyph from the icon set: dark lines on the white pin in both themes. */
+.bia-pin {
+  color: #241d14;
+  --bh-surface: #fff;
+}
+.pin-glyph {
+  display: inline-flex;
+  line-height: 0;
+}
+.pin-glyph .ic {
+  width: 28px;
+  height: 28px;
+  vertical-align: 0;
+}
+.bia-pin.ghost .pin-glyph .ic {
+  width: 24px;
+  height: 24px;
+}
+.pin-glyph .ic-on,
+.bia-pin.selected .pin-glyph .ic-off {
+  display: none;
+}
+.bia-pin.selected .pin-glyph .ic-on {
+  display: inline-block;
+}
 .bia-pin.closed {
   filter: grayscale(1);
   opacity: 0.6;
@@ -2848,6 +2873,26 @@ header,
   width: 1.15em;
   height: 1.15em;
   vertical-align: -0.25em;
+}
+
+/* Filters button: half full, or full when any filter is set. */
+#filtersBtn .ic-on,
+#filtersBtn.filters-on .ic-off {
+  display: none;
+}
+#filtersBtn.filters-on .ic-on {
+  display: inline-block;
+}
+.filters label .ic {
+  width: 18px;
+  height: 18px;
+}
+.chip .ic-nonla,
+.chip-pick .ic-nonla,
+.tagpick .ic-nonla,
+.sv-vchip .ic-nonla {
+  width: 1.2em;
+  height: 1.2em;
 }
 
 /* Tab bar: the outline icon, or the filled ("full") one on the active tab. */

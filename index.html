@@ -126,7 +126,7 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
           <input class="search" id="searchBox" placeholder="Search spots…" oninput="onSearch()">
           <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
         </div>
-        <button class="btn-line btn-sm" id="filtersBtn" onclick="toggleFilters()" aria-expanded="false" aria-controls="filters">⚲ Filters</button>
+        <button class="btn-line btn-sm" id="filtersBtn" onclick="toggleFilters()" aria-expanded="false" aria-controls="filters"><svg class="ic ic-off" aria-hidden="true" focusable="false"><use href="#bh-filters"/></svg><svg class="ic ic-on" aria-hidden="true" focusable="false"><use href="#bh-filters-full"/></svg> Filters</button>
         <button class="btn-line btn-sm tool-desktop" onclick="fiNav('new')" aria-label="What's New" title="What's New"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-latest"/></svg><span class="near-lbl"> Latest</span></button>
         <button class="btn-line btn-sm tool-desktop" onclick="surpriseSpot()" aria-label="Random spot" title="Random spot: picks one on your screen"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-random"/></svg><span class="near-lbl"> Random</span></button>
         <button class="btn-line btn-sm tool-desktop" id="nearMeBtn" onclick="nearMe()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-nearme"/></svg><span class="near-lbl"> Near me</span></button>
@@ -144,19 +144,19 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
           <span class="f-hint">Pick the kinds of place you want</span>
         </div>
         <select id="fRating" onchange="renderList();saveFilters()">
-          <option value="0">Any rating</option><option value="3">3+ 🍺</option>
-          <option value="4">4+ 🍺</option><option value="4.5">4.5+ 🍺</option></select>
+          <option value="0">Any rating</option><option value="3">Rated 3+</option>
+          <option value="4">Rated 4+</option><option value="4.5">Rated 4.5+</option></select>
         <select id="fPrice" onchange="renderList();saveFilters()">
           <option value="0">Any price</option><option value="15000">≤15,000₫</option>
           <option value="20000">≤20,000₫</option><option value="30000">≤30,000₫</option></select>
         <label style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--muted)">
-          <input type="checkbox" id="fOpen" style="width:auto" onchange="renderList();saveFilters()"> Open now</label>
+          <input type="checkbox" id="fOpen" style="width:auto" onchange="renderList();saveFilters()"> <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-opennow"/></svg> Open now</label>
         <div class="f-hinted">
           <label style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--muted)">
-            <input type="checkbox" id="fVerified" style="width:auto" onchange="renderList();saveFilters()"> Verified only</label>
+            <input type="checkbox" id="fVerified" style="width:auto" onchange="renderList();saveFilters()"> <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-verified"/></svg> Verified only</label>
           <span class="f-hint">Details checked by an Active member or admin</span>
         </div>
-        <button class="btn-line btn-sm" onclick="clearFilters()" style="font-size:12px;align-self:center">✕ Clear</button>
+        <button class="btn-line btn-sm" onclick="clearFilters()" style="font-size:12px;align-self:center"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg> Clear</button>
       </div>
       <div id="resultBar" class="result-bar"></div>
       <div id="sidebarBody" aria-busy="true"><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div></div>
