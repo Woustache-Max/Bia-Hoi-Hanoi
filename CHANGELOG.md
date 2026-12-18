@@ -8,7 +8,7 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
-## v0.31.1 (2026-12-18, cache v130)
+## v0.32.0 (2026-12-18, cache v130)
 
 **Added**
 - **Forgiving search.** Search ignores accents, capitals, hyphens and spaces ("tayho", "tay-ho" and "Tây Hồ" all work), forgives small typos ("flower valey", "hoang kiem"), and looks at nickname, sign name, area, address and vibes. Every word typed must match something, best matches first.
@@ -18,7 +18,7 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 - **New icon set** from the design kit across the app: tab bar, header, spot page and cards, map pins (the full bia hơi glass), filters and chips, menus, notifications, profile, Badges & Quests titles, leaderboard caps, Admin and empty states. Icons with an on/off state are half full until done and full once done (Verified, Save, Like, Helpful, Check in, the active tab); ratings read as the score, then the glass, on a neutral pill.
 
 **Changed**
-- Filters last only while the app is open, so a forgotten filter no longer hides spots on the next visit. The Filters button shows how many are on ("Filters · 2"), a "Showing 24 of 51 spots · Clear filters" line appears while filters or a search narrow the list, and an empty list names the filters that are on.
+- Filters last only while the app is open, so a forgotten filter no longer hides spots on the next visit. The Filters button shows how many are on ("Filters · 2"), a "Showing 24 of 51 spots · Clear filters" line appears while filters or a search narrow the list (it counts every spot listed, including those under "Not enough reviews yet", and stays hidden when nothing is found), and an empty list names the filters that are on.
 - Check in reads "Checked in" for 8 hours after you check in at a spot.
 - Search runs a moment after you stop typing, so typing stays smooth.
 - Help explains the new search; Privacy no longer lists filters among the things your browser remembers.

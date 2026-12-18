@@ -191,7 +191,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.31.1';
+const APP_VERSION = '0.32.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -2243,28 +2243,9 @@ function renderListBody(sortByDist) {
   }
   if (!window._weekLoaded) loadWeekPopular();
   const body = document.getElementById('sidebarBody');
-  // "Showing 24 of 51 spots · Clear filters" whenever a filter or the search is
-  // narrowing the list. 51 is what the same area shows with nothing on.
-  const rb = document.getElementById('resultBar');
   const filterNames = activeFilterNames();
-  if (rb) {
-    const inView = byArea ? map.getBounds() : null;
-    const totalHere = spots.filter(
-      (s) => s.status !== 'perm_closed' && (!inView || inView.contains([s.lat, s.lng])),
-    ).length;
-    if ((filterNames.length || searching) && spots.length && list.length < totalHere) {
-      rb.innerHTML =
-        'Showing ' +
-        list.length +
-        ' of ' +
-        totalHere +
-        ' spots · <button type="button" class="rb-clear" onclick="clearAllFilters()">Clear filters</button>';
-      rb.classList.add('show');
-    } else {
-      rb.textContent = '';
-      rb.classList.remove('show');
-    }
-  }
+  // Hidden until the list is drawn; see showResultBar below.
+  showResultBar(0, 0);
   if (!spots.length) {
     body.innerHTML =
       '<div class="empty-note">🍺 No spots yet.<br><br><b>Sign in</b>, then tap <b>+ Add spot</b> to put the first bia hơi on the map!</div>';
@@ -2372,6 +2353,35 @@ function renderListBody(sortByDist) {
       </div></div>`;
       })
       .join('');
+  // "Showing 24 of 51 spots · Clear filters" whenever a filter or the search is
+  // narrowing the list. 24 counts every row drawn above (ranked, "Not enough
+  // reviews yet" and "Hours not confirmed" alike); 51 is what the same area
+  // shows with nothing on. An empty list says so itself, so no line then.
+  if (filterNames.length || searching) {
+    const inView = byArea ? map.getBounds() : null;
+    const totalHere = spots.filter(
+      (s) =>
+        s.status !== 'perm_closed' &&
+        (!inView || inView.contains([s.lat, s.lng])),
+    ).length;
+    showResultBar(body.querySelectorAll('.list-item').length, totalHere);
+  }
+}
+function showResultBar(shown, total) {
+  const rb = document.getElementById('resultBar');
+  if (!rb) return;
+  if (shown > 0 && shown < total) {
+    rb.innerHTML =
+      'Showing ' +
+      shown +
+      ' of ' +
+      total +
+      ' spots · <button type="button" class="rb-clear" onclick="clearAllFilters()">Clear filters</button>';
+    rb.classList.add('show');
+  } else {
+    rb.textContent = '';
+    rb.classList.remove('show');
+  }
 }
 
 /* ============================================================
