@@ -2264,10 +2264,13 @@ function renderListBody() {
   const showAllBtn = hanoiHidden
     ? ' · <button class="vote" style="text-decoration:underline" onclick="fitMapToSpots()">Show all of Hanoi</button>'
     : '';
-  // Search tab: chips and recent searches on top, Places after the spots.
+  // Search tab: chips and recent searches on top, Places after the spots. When
+  // no spot matches every word typed (closest matches, or none), Places go first.
   const sxMode = searchModeOn();
-  const pre = sxMode ? searchExtrasHTML(q) : '';
-  const post = sxMode && searching ? '<div id="placesSec">' + placesHTML() + '</div>' : '';
+  const placesSec = sxMode && searching ? '<div id="placesSec">' + placesHTML() + '</div>' : '';
+  const placesFirst = !!placesSec && (!list.length || !!(window._search && window._search.mode !== 'all'));
+  const pre = (sxMode ? searchExtrasHTML(q) : '') + (placesFirst ? placesSec : '');
+  const post = placesFirst ? '' : placesSec;
   if (!list.length && byArea && beforeArea) {
     body.innerHTML = pre + `<div id="areaLine" class="empty-note">No spots in this area.${showAllBtn}<br>Move the map to see more.</div>`;
     return;
@@ -7058,7 +7061,8 @@ function renderDrawer() {
     h += drawerItem('install', 'Install the app', 'bhInstall()');
   h += drawerItem('help', 'Help &amp; FAQ', 'showHelp()');
   h += drawerItem('info', 'About', 'showAbout()');
-  if (cur) {
+  // Settings for everyone; Admin and Sign out only when signed in.
+  {
     h += sec('Settings');
     h +=
       '<button type="button" class="dr-item" onclick="toggleDark();renderDrawer()" role="switch" aria-checked="' +
@@ -7070,7 +7074,7 @@ function renderDrawer() {
       '" id="dmSwitch" aria-hidden="true"></span></button>';
     h += motionMenuHTML().replace('class="user-menu-row"', 'class="user-menu-row dr-row"');
     if (admin) h += drawerItem('admin', 'Admin panel', 'openAdmin()');
-    h += drawerItem('signout', 'Sign out', 'logout()');
+    if (cur) h += drawerItem('signout', 'Sign out', 'logout()');
   }
   h +=
     '<div class="dr-foot"><a onclick="drawerGo(showPrivacy)">Privacy</a><a onclick="drawerGo(showTerms)">Terms</a><span>Bác Hơi v' +
@@ -11162,7 +11166,7 @@ function showHelp() {
       s('🔔 Notifications', 'The 🔔 bell lights up when someone likes your photo, marks your review helpful, replies to you, verifies your spot, or follows you.') +
       s('🕯️ Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the menu: tap your picture or ☰ at the top right) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ⋯ More → Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
       s('🎲 Games & sharing', 'The menu (top right) has drinking games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use 📲 Share, or a spot’s Share button, to send friends a link or QR code.') +
-      s('🌙 Dark mode', 'Switch between light and dark themes any time from the menu (tap your picture at the top right, then Settings → Dark mode).') +
+      s('🌙 Dark mode', 'Switch between light and dark themes any time from the menu (tap your picture or ☰ at the top right, then Settings → Dark mode).') +
       s('⚑ Reporting & safety', 'See something wrong, like a closed spot, wrong location, or bad content? Open the spot → ⋯ More → Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
       s('🔒 Privacy', 'We only collect what’s needed to run the app, and we never sell your data. Read the full <a onclick="showPrivacy()" style="color:var(--gold-dark);cursor:pointer">Privacy Policy</a> and <a onclick="showTerms()" style="color:var(--gold-dark);cursor:pointer">Terms of Use</a>.') +
       '<div style="margin-top:14px;text-align:right"><button class="btn-gold btn-sm" onclick="closeModal()">Close</button></div>' +

@@ -12,8 +12,8 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 **Added**
 - **New tab bar:** Latest, Saved, Add, Nearby and Search. Random is now the shuffle button at the top. A dot on Latest shows new activity since you last looked.
-- **Search tab:** opens with the keyboard up, quick chips (Open now, Top rated, Under 15k, Filters) and your recent searches. Typing shows spots first, then up to 3 places (streets and addresses); tap a place to move the map there and see the nearest spots.
-- **One menu**, from your picture (or ☰) at the top right: the map slides aside to reveal it, grouped as You, Explore, Bác Hơi and Settings. It replaces the logo menu and the account menu. "Install the app" shows when your browser can install it.
+- **Search tab:** opens with the keyboard up, quick chips (Open now, Top rated, Under 15k, Filters) and your recent searches. Typing shows spots, then up to 3 places (streets and addresses), or the places first when no spot matches every word you typed; tap a place to move the map there and see the nearest spots.
+- **One menu**, from your picture (or ☰) at the top right: the map slides aside to reveal it, grouped as You, Explore, Bác Hơi and Settings. It replaces the logo menu and the account menu. "Install the app" shows when your browser can install it. Dark mode and Animations are there whether or not you're signed in.
 - **Near me shows a circle** instead of hiding spots: every spot stays on the map (those further away fade), lists sort by distance, and a "Within 1 km" chip changes the distance (500 m to 5 km) or turns it off. A card shows the closest spot.
 - Saving a spot flies it along an arc to the Saved tab.
 

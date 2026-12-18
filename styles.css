@@ -5052,3 +5052,10 @@ html.drawer-on .drawer .dr-foot {
   transition: opacity var(--t-enter) var(--ease) calc(70ms + var(--i, 0) * 18ms),
     transform 300ms var(--ease) calc(70ms + var(--i, 0) * 18ms);
 }
+/* The switch's off track, visible on the dark menu. */
+.drawer .dm-switch {
+  background: rgba(255, 255, 255, 0.22);
+}
+.drawer .dm-switch.on {
+  background: var(--gold);
+}
