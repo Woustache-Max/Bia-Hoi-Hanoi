@@ -2692,7 +2692,7 @@ function reviewHTML(s, r) {
     : `<a style="color:inherit;cursor:pointer" onclick="showProfile('${r.userId}')">${crownFor(r.userId)}${esc(r.who)}</a>${inlineBadges(r.userId)}`;
   const avg = revAvg(r);
   const avgBadge = avg
-    ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 7px;border-radius:20px;margin-left:4px">${avg.toFixed(1)} 🍺</span>`
+    ? `<span class="rate-pill">${scoreGlass(avg)}</span>`
     : '';
   const _reps = repliesCache[r.id] || [];
   const repliesHtml = _reps.length
@@ -3764,9 +3764,7 @@ async function showListDetail(listId) {
               : '<div class="list-thumb-ph">🍺</div>';
           const av = spotAvg(s);
           const avHtml = av
-            ? '<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 6px;border-radius:20px">' +
-              av.toFixed(1) +
-              ' 🍺</span>'
+            ? '<span class="rate-pill">' + scoreGlass(av) + '</span>'
             : '';
           const ownerBtns = isOwner
             ? '<div style="display:flex;flex-direction:column;gap:2px" onclick="event.stopPropagation()">' +
@@ -5807,7 +5805,7 @@ async function showProfile(uid) {
       if (_tbg) _tbg.style.display = 'none';
     }
     document.getElementById('sidebarBody').innerHTML =
-      '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:44px 20px"><div class="es-ico" style="margin-bottom:10px">' + ic('private') + '</div><h2 style="margin:0 0 8px">Members only</h2><p style="color:var(--muted);font-size:14px;margin:0 0 18px">Sign in to view member profiles, contributions and badges.</p><button class="btn-gold" onclick="authModal(false)">Sign in</button></div></div>';
+      '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:44px 20px"><div class="es-ico" style="margin-bottom:10px">' + ic('private') + '</div><h2 style="margin:0 0 8px">Members only</h2><p style="color:var(--muted);font-size:14px;margin:0 0 18px">Sign in to view member profiles, contributions and badges.</p><button class="btn-gold" onclick="authModal(false)">Sign in</button></div></div>';
     document.getElementById('sidebar').scrollTop = 0;
     return;
   }
@@ -5870,7 +5868,7 @@ async function showProfile(uid) {
   const profileLists = await fetchListsFor(uid, isOwn);
   const profileInvites = isOwn ? await referralCount(uid) : 0;
   document.getElementById('sidebarBody').innerHTML = `<div class="panel">
-    <span class="back" onclick="bhBack()">← All spots</span>
+    <span class="back" onclick="bhBack()">${ic('back')} All spots</span>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
       <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
         ${profileThumb}
@@ -6015,7 +6013,7 @@ async function showProfile(uid) {
         '</details>'
       );
     })()}
-    <details><summary class="sec" style="cursor:pointer;list-style:none">Spots added (${added.length}) &#9662;</summary>
+    <details><summary class="sec" style="cursor:pointer;list-style:none">Spots added (${added.length}) ${ic('down')}</summary>
     ${
       added.length
         ? added
@@ -6023,13 +6021,13 @@ async function showProfile(uid) {
               const thumb =
                 s.photos && s.photos.length
                   ? `<img class="list-thumb" src="${esc(s.photos[0].url)}" alt="" loading="lazy">`
-                  : `<div class="list-thumb-ph">🍺</div>`;
+                  : `<div class="list-thumb-ph">${ic('glass')}</div>`;
               return `<div class="list-item" onclick="showDetail('${s.id}')">${thumb}
-        <div class="list-text"><h3>${spotTitleHTML(s)}${s.verified ? ' <span class="chip verified" style="font-size:10px">✓</span>' : ''}</h3>
+        <div class="list-text"><h3>${spotTitleHTML(s)}${s.verified ? ' <span class="chip verified" style="font-size:10px" aria-label="Verified">' + ic('verified-cut') + '</span>' : ''}</h3>
         <div class="meta"><span>${(() => {
           const a = spotAvg(s);
           return a
-            ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 6px;border-radius:20px">${a.toFixed(1)} 🍺</span>`
+            ? `<span class="rate-pill">${scoreGlass(a)}</span>`
             : '';
         })()}&nbsp;${ratingCount(s) ? '(' + ratingCount(s) + ')' : ''}</span><span>${esc(s.district || '')}</span></div></div></div>`;
             })
@@ -6045,7 +6043,7 @@ async function showProfile(uid) {
           : '<div class="txt-muted" style="padding:6px 0">None yet.</div>'
     }
     </details>
-    <details><summary class="sec" style="cursor:pointer;list-style:none">Reviews written (${userReviews.length}) &#9662;</summary>
+    <details><summary class="sec" style="cursor:pointer;list-style:none">Reviews written (${userReviews.length}) ${ic('down')}</summary>
     ${
       userReviews.length
         ? userReviews
@@ -6057,7 +6055,7 @@ async function showProfile(uid) {
         <div style="margin:3px 0">${(() => {
           const a = revAvg(r);
           return a
-            ? `<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 7px;border-radius:20px">${a.toFixed(1)} 🍺</span>`
+            ? `<span class="rate-pill">${scoreGlass(a)}</span>`
             : '';
         })()}</div>
         ${r.txt ? `<div class="txt">${esc(r.txt.length > 120 ? r.txt.slice(0, 120) + '…' : r.txt)}</div>` : ''}
