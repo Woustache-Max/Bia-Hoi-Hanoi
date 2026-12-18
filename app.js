@@ -9561,7 +9561,7 @@ function districtsBarInnerHTML(count, total) {
 }
 function districtsWidgetHTML(count, total, id) {
   return (
-    '<div class="sec">🗺️ Areas explored</div><div id="' +
+    '<div class="sec">' + ic('areas') + ' Areas explored</div><div id="' +
     id +
     '" style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px">' +
     districtsBarInnerHTML(count, total) +
