@@ -1465,6 +1465,10 @@ form textarea {
   background: #f0e8d6;
   color: var(--ink);
 }
+[data-theme='dark'] .pill.role-newcomer {
+  background: var(--line-2);
+  color: var(--ink);
+}
 .hint {
   font-size: 12px;
   color: var(--muted);
@@ -1637,13 +1641,6 @@ input.field-bad {
 .bia-pin.ghost .pin-glyph .ic {
   width: 24px;
   height: 24px;
-}
-.pin-glyph .ic-on,
-.bia-pin.selected .pin-glyph .ic-off {
-  display: none;
-}
-.bia-pin.selected .pin-glyph .ic-on {
-  display: inline-block;
 }
 .bia-pin.closed {
   filter: grayscale(1);

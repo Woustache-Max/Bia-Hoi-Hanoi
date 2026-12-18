@@ -1119,10 +1119,10 @@ let tmpMarker = null,
 try {
   window._showGhosts = !!localStorage.getItem('bhGhosts');
 } catch (e) {}
-// The pin glyph: half-full pin, or the full one when the spot is selected
-// (highlightMarker adds .selected to .bia-pin).
-const PIN_GLYPH =
-  '<span class="pin-glyph">' + ic('pin', 'ic-off') + ic('pin-full', 'ic-on') + '</span>';
+// The pin glyph: the bia hơi glass, always full. The half/full rule is for buttons
+// you press, not for spots on the map; a selected pin is highlighted by its ring
+// (highlightMarker adds .selected to .bia-pin), not by the beer level.
+const PIN_GLYPH = '<span class="pin-glyph">' + ic('glass-full') + '</span>';
 function pinIcon(closed, unverified, hetBia) {
   let cls = 'bia-pin';
   if (closed) cls += ' closed';
