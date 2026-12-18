@@ -786,19 +786,16 @@ function updateBell() {
   }
 }
 function notifIcon(t) {
-  return t === 'like'
-    ? '❤️'
-    : t === 'reply'
-      ? '💬'
-      : t === 'helpful'
-        ? '👍'
-        : t === 'verified'
-          ? '✅'
-          : t === 'hours'
-            ? '🕓'
-            : t === 'nickname'
-              ? nonlaIcon()
-              : '🔔';
+  const name =
+    {
+      like: 'like-full',
+      reply: 'reply',
+      helpful: 'helpful-full',
+      verified: 'verified-full',
+      hours: 'hours',
+      nickname: 'nonla',
+    }[t] || 'bell';
+  return ic(name, 'ic-notif');
 }
 // "4 months ago" for a date or timestamp.
 function relDate(when) {
@@ -939,7 +936,7 @@ function openInbox() {
         })
         .join('')
     : emptyStateHTML({
-        icon: '🔔',
+        icon: ic('bell'),
         title: "You're all caught up",
         text: 'Likes on your photos, replies and helpful votes on your reviews will show up here.',
       });
@@ -1498,7 +1495,7 @@ function spotViewHTML(s) {
                   .join('')
               : cur
                 ? emptyStateHTML({
-                    icon: '✍️',
+                    icon: ic('review'),
                     title: 'No reviews yet',
                     text: 'Been here? Be the first to rate the beer, food and vibe. Your take helps the next thirsty traveller.',
                     cta: 'Write a review',
@@ -2076,7 +2073,7 @@ function renderListBody(sortByDist) {
     // Only a search: clear the search. Otherwise clear filters (and the search).
     const onlySearch = q.trim() && activeFilters.length === 1;
     body.innerHTML = emptyStateHTML({
-      icon: '🔍',
+      icon: ic('search'),
       title: 'No spots found',
       text: filterTxt,
       cta: onlySearch ? 'Clear search' : q.trim() ? 'Clear search and filters' : 'Clear filters',
@@ -5589,7 +5586,7 @@ function showSaved() {
     ')</div>';
   if (!bkSpots.length) {
     html += emptyStateHTML({
-      icon: '🍺',
+      icon: ic('glass'),
       title: 'No saved spots yet',
       text: 'Tap 🔖 Save on any spot to keep it here for your next round.',
       cta: 'Explore the map',
@@ -6037,7 +6034,7 @@ async function showProfile(uid) {
             .join('')
         : isOwn
           ? emptyStateHTML({
-              icon: '📍',
+              icon: ic('pin'),
               title: "You haven't added a spot yet",
               text: "Know a bia hơi that's missing? Put it on the map and help the community grow.",
               cta: 'Add a spot',
@@ -6735,37 +6732,39 @@ function setUserLabel() {
     '</div>';
   html += '<div class="menu-sec">You</div>';
   html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();openInbox()" style="display:flex;align-items:center;justify-content:space-between">🔔 Notifications<span id="menuNotifCount" style="display:none;background:var(--red);color:#fff;font-size:10px;font-weight:800;min-width:16px;height:16px;border-radius:8px;padding:0 4px;align-items:center;justify-content:center;line-height:1"></span></button>';
+    '<button class="user-menu-item" onclick="closeUserMenu();openInbox()" style="display:flex;align-items:center;justify-content:space-between"><span>' + ic('bell') + ' Notifications</span><span id="menuNotifCount" style="display:none;background:var(--red);color:#fff;font-size:10px;font-weight:800;min-width:16px;height:16px;border-radius:8px;padding:0 4px;align-items:center;justify-content:center;line-height:1"></span></button>';
   html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showProfile(cur.id)">&#128100; My profile</button>';
+    '<button class="user-menu-item" onclick="closeUserMenu();showProfile(cur.id)">' + ic('profile') + ' My profile</button>';
   html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showLists(cur.id)">&#128203; My Lists</button>';
+    '<button class="user-menu-item" onclick="closeUserMenu();showLists(cur.id)">' + ic('lists') + ' My Lists</button>';
   html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showQuests()">&#127919; Badges &amp; Quests</button>';
+    '<button class="user-menu-item" onclick="closeUserMenu();showQuests()">' + ic('cap') + ' Badges &amp; Quests</button>';
   html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showWrapped()">&#127873; Bia Hơi Wrapped</button>';
+    '<button class="user-menu-item" onclick="closeUserMenu();showWrapped()">' + ic('wrapped') + ' Bia Hơi Wrapped</button>';
   html += '<div class="menu-sec">Community</div>';
   html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showLeaderboard()">&#127942; Leaderboard</button>';
+    '<button class="user-menu-item" onclick="closeUserMenu();showLeaderboard()">' + ic('leaderboard') + ' Leaderboard</button>';
   html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showInvite()">&#128101; Invite a friend</button>';
+    '<button class="user-menu-item" onclick="closeUserMenu();showInvite()">' + ic('invite') + ' Invite a friend</button>';
   html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();openShare()">&#128242; Share Bác Hơi</button>';
+    '<button class="user-menu-item" onclick="closeUserMenu();openShare()">' + ic('share') + ' Share Bác Hơi</button>';
   if (cur.role === 'admin') {
     html += '<div class="menu-sec">Admin</div>';
     html +=
-      '<button class="user-menu-item" onclick="closeUserMenu();openAdmin()">&#9881; Admin panel</button>';
+      '<button class="user-menu-item" onclick="closeUserMenu();openAdmin()">' + ic('admin') + ' Admin panel</button>';
   }
   html += '<div class="menu-sec">Settings</div>';
   html +=
-    '<button class="user-menu-item" onclick="toggleDark()" style="display:flex;align-items:center;justify-content:space-between">&#127769; Dark mode<span class="dm-switch' +
+    '<button class="user-menu-item" onclick="toggleDark()" style="display:flex;align-items:center;justify-content:space-between"><span>' +
+    ic(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark-full' : 'dark') +
+    ' Dark mode</span><span class="dm-switch' +
     (document.documentElement.getAttribute('data-theme') === 'dark'
       ? ' on'
       : '') +
     '" id="dmSwitch" aria-hidden="true"></span></button>';
   html += motionMenuHTML();
   html +=
-    '<button class="user-menu-item danger menu-signout" onclick="closeUserMenu();logout()">Sign out</button>';
+    '<button class="user-menu-item danger menu-signout" onclick="closeUserMenu();logout()">' + ic('signout') + ' Sign out</button>';
   html +=
     '<div style="padding:5px 12px 3px;display:flex;gap:10px;justify-content:center;font-size:11px"><a onclick="closeUserMenu();showPrivacy()" style="color:var(--muted);cursor:pointer;text-decoration:underline">Privacy</a><a onclick="closeUserMenu();showTerms()" style="color:var(--muted);cursor:pointer;text-decoration:underline">Terms</a></div>';
   html +=
@@ -7483,7 +7482,7 @@ function motionReduced() {
 function motionMenuHTML() {
   const m = getMotion();
   return (
-    '<div class="user-menu-row" role="group" aria-labelledby="motionLbl"><span id="motionLbl">✨ Animations</span>' +
+    '<div class="user-menu-row" role="group" aria-labelledby="motionLbl"><span id="motionLbl">' + ic('motion') + ' Animations</span>' +
     '<div class="motion-seg" id="motionSeg">' +
     MOTION_MODES.map(
       (x) =>

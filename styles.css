@@ -2895,6 +2895,23 @@ header,
   height: 1.2em;
 }
 
+/* Menus, notifications, empty states */
+.user-menu-item .ic {
+  width: 19px;
+  height: 19px;
+  margin-right: 4px;
+  vertical-align: -0.28em;
+}
+.ic-notif {
+  width: 22px;
+  height: 22px;
+}
+.es-ico .ic {
+  width: 56px;
+  height: 56px;
+  color: var(--gold-dark);
+}
+
 /* Tab bar: the outline icon, or the filled ("full") one on the active tab. */
 .fi-btn .ic {
   width: 25px;
