@@ -2912,6 +2912,33 @@ header,
   color: var(--gold-dark);
 }
 
+/* Profile, titles, leaderboard, Admin */
+.ic-title {
+  width: 1.1em;
+  height: 1.1em;
+}
+.title-pick-ic .ic {
+  width: 34px;
+  height: 34px;
+}
+.ic-av-lg {
+  width: 30px;
+  height: 30px;
+}
+.ic-medal {
+  width: 30px;
+  height: 30px;
+}
+.admin-logo .ic {
+  width: 26px;
+  height: 26px;
+}
+.qsec .ic,
+.sec .ic {
+  width: 18px;
+  height: 18px;
+}
+
 /* Tab bar: the outline icon, or the filled ("full") one on the active tab. */
 .fi-btn .ic {
   width: 25px;

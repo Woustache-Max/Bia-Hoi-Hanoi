@@ -149,18 +149,19 @@ const BADGES = [
   { id: 'legend', icon: '🏆', name: 'Bác Hơi Legend', desc: 'Earned 25 other badges. A true bia hơi legend.', goal: 25, sec: 'legend' },
 ];
 // Quests screen sections, in order.
+// [section, title HTML]: an icon from the set, then the name.
 const BADGE_SECTIONS = [
-  ['spots', '📍 Spots'],
-  ['reviews', '✍️ Reviews'],
-  ['checkins', '🍺 Check-ins'],
-  ['photos', '📷 Photos'],
-  ['community', '👥 Community'],
-  ['lists', '📋 Lists & saves'],
-  ['verified', '✅ Verified'],
-  ['explorer', '🗺️ Explorer'],
-  ['time', '🕐 Time & Vibe'],
-  ['legend', '🌟 Legend'],
-];
+  ['spots', 'pin', 'Spots'],
+  ['reviews', 'review', 'Reviews'],
+  ['checkins', 'checkin', 'Check-ins'],
+  ['photos', 'photos', 'Photos'],
+  ['community', 'community', 'Community'],
+  ['lists', 'lists', 'Lists & saves'],
+  ['verified', 'verified', 'Verified'],
+  ['explorer', 'areas', 'Explorer'],
+  ['time', 'hours', 'Time & Vibe'],
+  ['legend', 'legend', 'Legend'],
+].map(([sec, icon, name]) => [sec, ic(icon) + ' ' + name]);
 const LEGEND_GOAL = 25;
 // The Hall of Fame needs every badge except these, which depend on a spot actually
 // closing. The database's claim_title uses the same rule.
@@ -571,7 +572,10 @@ function storageUrl(u) {
     : '';
 }
 // A title's first word is its icon, like the crown in "👑 Bia Hơi King".
-const titleIcon = (t) => esc(String(t || '').split(' ')[0]);
+const titleIcon = (t) => {
+  const k = String(t || '').split(' ')[0];
+  return k === '👑' ? ic('crown', 'ic-title') : k === '🏮' ? ic('tap', 'ic-title') : esc(k);
+};
 // IDs go straight into onclick handlers across the app, so a row with an unsafe ID
 // isn't loaded at all. The database refuses new ones; this covers any older ones.
 function safeIdRows(rows) {
@@ -5803,7 +5807,7 @@ async function showProfile(uid) {
       if (_tbg) _tbg.style.display = 'none';
     }
     document.getElementById('sidebarBody').innerHTML =
-      '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:44px 20px"><div style="font-size:40px;margin-bottom:10px">🔒</div><h2 style="margin:0 0 8px">Members only</h2><p style="color:var(--muted);font-size:14px;margin:0 0 18px">Sign in to view member profiles, contributions and badges.</p><button class="btn-gold" onclick="authModal(false)">Sign in</button></div></div>';
+      '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:44px 20px"><div class="es-ico" style="margin-bottom:10px">' + ic('private') + '</div><h2 style="margin:0 0 8px">Members only</h2><p style="color:var(--muted);font-size:14px;margin:0 0 18px">Sign in to view member profiles, contributions and badges.</p><button class="btn-gold" onclick="authModal(false)">Sign in</button></div></div>';
     document.getElementById('sidebar').scrollTop = 0;
     return;
   }
@@ -5862,7 +5866,7 @@ async function showProfile(uid) {
     ? `<img src="${esc(u.avatar_url)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;${avBorder}flex-shrink:0"${avClass} alt="">`
     : added.length && added[0].photos && added[0].photos.length
       ? `<img src="${esc(added[0].photos[0].url)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;${avBorder}flex-shrink:0"${avClass} alt="">`
-      : `<div style="width:54px;height:54px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0"${avClass}>👤</div>`;
+      : `<div style="width:54px;height:54px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0"${avClass}>${ic('profile', 'ic-av-lg')}</div>`;
   const profileLists = await fetchListsFor(uid, isOwn);
   const profileInvites = isOwn ? await referralCount(uid) : 0;
   document.getElementById('sidebarBody').innerHTML = `<div class="panel">
@@ -5870,16 +5874,16 @@ async function showProfile(uid) {
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
       <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
         ${profileThumb}
-        ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:2px" onclick="changeAvatar()">📷 Change</button>' : ''}
+        ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:2px" onclick="changeAvatar()">' + ic('photos') + ' Change</button>' : ''}
       </div>
       <div style="min-width:0">
         <h2 style="margin:0 0 2px">${u.title ? '<span style="color:var(--gold-dark)">' + titleIcon(u.title) + '</span> ' : ''}${esc(u.name)} ${rolePill(u.role)}</h2>
         ${u.title ? '<div style="font-size:12px;color:var(--gold-dark);font-weight:700;margin-bottom:2px">' + esc(u.title) + '</div>' : ''}<div style="font-size:12px;color:var(--muted)">Member since ${u.since || '–'}</div>
         <div style="font-size:12px;color:var(--muted);margin-top:2px"><b style="color:var(--ink)">${_followers}</b> followers · <b style="color:var(--ink)">${_flwing}</b> following</div>
-        ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:4px" onclick="editUsername()">✎ Edit name</button>' : '<button class="' + (_isF ? 'btn-line' : 'btn-gold') + ' btn-sm" style="margin-top:6px" onclick="toggleFollow(\'' + uid + '\')">' + (_isF ? '✓ Following' : '+ Follow') + '</button>'}
+        ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:4px" onclick="editUsername()">' + ic('edit') + ' Edit name</button>' : '<button class="' + (_isF ? 'btn-line' : 'btn-gold') + ' btn-sm" style="margin-top:6px" onclick="toggleFollow(\'' + uid + '\')">' + (_isF ? ic('confirm') + ' Following' : ic('invite') + ' Follow') + '</button>'}
       </div>
     </div>
-    ${u.bio || isOwn ? `<div style="margin:0 0 8px;font-size:13px;line-height:1.5">${u.bio ? esc(u.bio) : '<span style="color:var(--muted)">No bio yet.</span>'}${isOwn ? ' <button class="vote" style="font-size:11px" onclick="editBio()">✎</button>' : ''}</div>` : ''}
+    ${u.bio || isOwn ? `<div style="margin:0 0 8px;font-size:13px;line-height:1.5">${u.bio ? esc(u.bio) : '<span style="color:var(--muted)">No bio yet.</span>'}${isOwn ? ' <button class="vote" style="font-size:11px" onclick="editBio()" aria-label="Edit bio">' + ic('edit') + '</button>' : ''}</div>` : ''}
     <div class="factbox">
       <div class="factrow"><b>Spots added</b><span>${added.length}</span></div>
       <div class="factrow"><b>Reviews written</b><span>${userReviews.length}</span></div>
@@ -5894,9 +5898,9 @@ async function showProfile(uid) {
         .slice(0, 5);
       if (!ts.length && !isOwn) return '';
       const head =
-        '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>★ Top spots</span>' +
+        '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>' + ic('topspots') + ' Top spots</span>' +
         (isOwn
-          ? '<button class="btn-line btn-sm" style="font-size:12px" onclick="editTopSpots()">✎ Edit</button>'
+          ? '<button class="btn-line btn-sm" style="font-size:12px" onclick="editTopSpots()">' + ic('edit') + ' Edit</button>'
           : '') +
         '</div>';
       if (!ts.length)
@@ -5910,16 +5914,14 @@ async function showProfile(uid) {
           .map((s, i) => {
             const av = spotAvg(s);
             const avHtml = av
-              ? '<span style="background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:1px 6px;border-radius:20px">' +
-                av.toFixed(1) +
-                ' 🍺</span>'
+              ? '<span class="rate-pill">' + scoreGlass(av) + '</span>'
               : '';
             const th =
               s.photos && s.photos.length
                 ? '<img class="list-thumb" src="' +
                   esc(s.photos[0].url) +
                   '" alt="" loading="lazy">'
-                : '<div class="list-thumb-ph">🍺</div>';
+                : '<div class="list-thumb-ph">' + ic('glass') + '</div>';
             return (
               '<div class="list-item" onclick="showDetail(\'' +
               s.id +
@@ -5943,7 +5945,7 @@ async function showProfile(uid) {
     ${(() => {
       if (!profileLists.length && !isOwn) return '';
       const listHead =
-        '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>📋 Lists</span>' +
+        '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>' + ic('lists') + ' Lists</span>' +
         (isOwn
           ? '<button class="btn-line btn-sm" style="font-size:12px" onclick="createList()">+ New</button>'
           : '') +
@@ -5970,7 +5972,7 @@ async function showProfile(uid) {
     ${(() => {
       const uCount = badgeProgressList(uid).filter((x) => !x.isEarned).length;
       return (
-        '<details style="margin:10px 0"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--gold-dark);padding:8px 12px;background:var(--paper);border:1px solid var(--line);border-radius:8px;list-style:none;display:flex;justify-content:space-between;align-items:center">&#127919; Badge Progress<span style="font-size:11px;color:var(--muted)">' +
+        '<details style="margin:10px 0"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--gold-dark);padding:8px 12px;background:var(--paper);border:1px solid var(--line);border-radius:8px;list-style:none;display:flex;justify-content:space-between;align-items:center"><span>' + ic('cap') + ' Badge Progress</span><span style="font-size:11px;color:var(--muted)">' +
         uCount +
         ' remaining</span></summary><div style="background:var(--paper);border:1px solid var(--line);border-top:none;border-radius:0 0 8px 8px;padding:10px 12px">' +
         incompleteQuestsHTML(uid) +
@@ -6001,13 +6003,13 @@ async function showProfile(uid) {
     ${(() => {
       const questLabel =
         u.role === 'newcomer'
-          ? '&#128506; Quest Progress'
-          : '&#128506; Quest Progress';
+          ? ic('areas') + ' Quest Progress'
+          : ic('areas') + ' Quest Progress';
       return (
         '<details style="margin:10px 0"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--gold-dark);padding:8px 12px;background:var(--paper);border:1px solid var(--line);border-radius:8px;list-style:none;display:flex;justify-content:space-between;align-items:center">' +
         questLabel +
         '<span style="font-size:11px;color:var(--muted)">' +
-        (u.role === 'newcomer' ? 'tap to view' : 'completed &#10003;') +
+        (u.role === 'newcomer' ? 'tap to view' : 'completed ' + ic('confirm')) +
         '</span></summary>' +
         questProgressHTML(uid, u.role) +
         '</details>'
@@ -7934,16 +7936,16 @@ async function manageAnnouncements() {
       <div style="font-size:12px;color:var(--muted);margin:4px 0;white-space:pre-wrap">${esc((a.body || '').slice(0, 140))}${(a.body || '').length > 140 ? '…' : ''}</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:6px">${(a.created_at || '').slice(0, 10)}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn-line btn-sm" onclick="editAnnouncement('${a.id}')">✎ Edit</button>
+        <button class="btn-line btn-sm" onclick="editAnnouncement('${a.id}')">${ic('edit')} Edit</button>
         <button class="btn-line btn-sm" onclick="toggleAnnouncement('${a.id}',${a.active ? 'false' : 'true'})">${a.active ? 'Turn off' : 'Turn on'}</button>
-        <button class="btn-line btn-sm" style="color:var(--red)" onclick="deleteAnnouncement('${a.id}')">🗑 Delete</button>
+        <button class="btn-line btn-sm" style="color:var(--red)" onclick="deleteAnnouncement('${a.id}')">${ic('delete')} Delete</button>
       </div>
     </div>`,
         )
         .join('')
     : '<div style="color:var(--muted);font-size:13px">No announcements yet.</div>';
   modal(
-    `<h2 style="margin:0 0 10px">📣 Manage announcements</h2><div class="scroll-fade" style="max-height:60vh;overflow-y:auto">${rows}</div><button class="btn-line" style="width:100%;margin-top:10px" onclick="closeModal()">Close</button>`,
+    `<h2 style="margin:0 0 10px">${ic('announce')} Manage announcements</h2><div class="scroll-fade" style="max-height:60vh;overflow-y:auto">${rows}</div><button class="btn-line" style="width:100%;margin-top:10px" onclick="closeModal()">Close</button>`,
   );
 }
 function editAnnouncement(id) {
@@ -7992,13 +7994,13 @@ function renderAdmin(tab) {
     (d.hoursSuggestions || []).length +
     (d.nicknameSuggestions || []).length;
   const tabDefs = {
-    overview: '📊 Overview',
-    spots: '📍 Spots',
-    users: '👥 Users',
-    reports: '⚑ Reports',
-    photos: '📷 Photos',
-    activity: '🔔 Activity',
-    announce: '📣 Announce',
+    overview: ic('wrapped') + ' Overview',
+    spots: ic('pin') + ' Spots',
+    users: ic('community') + ' Users',
+    reports: ic('report') + ' Reports',
+    photos: ic('photos') + ' Photos',
+    activity: ic('bell') + ' Activity',
+    announce: ic('announce') + ' Announce',
   };
   const tabs = Object.keys(tabDefs)
     .map((t) => {
@@ -8019,7 +8021,7 @@ function renderAdmin(tab) {
       <div class="stat-card"><div class="num">${reported.length}</div><div class="lbl">Reported spots</div></div>
       <div class="stat-card"><div class="num">${d.reviews.length}</div><div class="lbl">Total reviews</div></div>
     </div>
-    ${reported.length ? `<div class="hint-verify" style="margin-bottom:14px">⚑ ${reported.length} spot${reported.length > 1 ? 's have' : ' has'} open reports. Check the Reports tab.</div>` : ''}
+    ${reported.length ? `<div class="hint-verify" style="margin-bottom:14px">${ic('report')} ${reported.length} spot${reported.length > 1 ? 's have' : ' has'} open reports. Check the Reports tab.</div>` : ''}
     <div style="font-weight:700;font-size:13px;margin-bottom:8px;color:var(--muted)">UNVERIFIED SPOTS (${unverified.length})</div>
     ${
       unverified.length
@@ -8031,13 +8033,13 @@ function renderAdmin(tab) {
         <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotAdminName(s))}</a></td>
         <td>${esc(s.district || '–')}</td>
         <td style="color:var(--muted)">${adminAddedBy(s.created_by)}</td>
-        <td><button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">✓ Verify</button>
+        <td><button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">${ic('verified')} Verify</button>
             <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" style="margin-left:4px" onclick="adminDeleteSpot('${s.id}')">Delete forever</button></td>
       </tr>`,
         )
         .join('')}
     </table>`
-        : '<div style="color:var(--muted);font-size:13px">All spots are verified ✓</div>'
+        : '<div style="color:var(--muted);font-size:13px">All spots are verified ' + ic('verified-full') + '</div>'
     }`;
   } else if (tab === 'announce') {
     body = `<div style="max-width:540px">
@@ -8046,8 +8048,8 @@ function renderAdmin(tab) {
       <input id="annTitle" placeholder="e.g. New look + you can now change your name!" style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin:4px 0 10px;font-family:inherit">
       <label style="font-weight:700;font-size:13px">Message</label>
       <textarea id="annBody" placeholder="Write your announcement…" style="width:100%;min-height:96px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin:4px 0 12px;font-family:inherit"></textarea>
-      <button class="btn-gold" onclick="postAnnouncement()">📣 Post announcement</button>
-      <button class="btn-line" style="margin-left:8px" onclick="manageAnnouncements()">📋 Manage past announcements</button>
+      <button class="btn-gold" onclick="postAnnouncement()">${ic('announce')} Post announcement</button>
+      <button class="btn-line" style="margin-left:8px" onclick="manageAnnouncements()">${ic('lists')} Manage past announcements</button>
     </div>`;
   } else if (tab === 'spots') {
     body = `<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
@@ -8058,15 +8060,15 @@ function renderAdmin(tab) {
         <option value="reported">Reported only</option>
         <option value="closed">Closed/temp closed</option>
       </select>
-      <button class="btn-line btn-sm" onclick="exportCSV('spots')" style="margin-left:auto">📥 Export CSV</button>
+      <button class="btn-line btn-sm" onclick="exportCSV('spots')" style="margin-left:auto">${ic('download')} Export CSV</button>
     </div>
     <div id="adminSpotTable">${renderAdminSpotTable(d.spots)}</div>`;
   } else if (tab === 'users') {
     body = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
       <b style="font-size:13px">${d.users.length} registered users</b>
-      <button class="btn-line btn-sm" onclick="exportCSV('users')">📥 Export CSV</button>
-      <button class="btn-line btn-sm" onclick="adminRecalcAllBadges()" title="Recalculate badges for every user from live data">↺ Recalc all badges</button>
-      <button class="btn-line btn-sm" onclick="adminBadgeCheck()" title="List people whose saved badges don't match the rules. Changes nothing.">🔍 Badge check</button>
+      <button class="btn-line btn-sm" onclick="exportCSV('users')">${ic('download')} Export CSV</button>
+      <button class="btn-line btn-sm" onclick="adminRecalcAllBadges()" title="Recalculate badges for every user from live data">${ic('undo')} Recalc all badges</button>
+      <button class="btn-line btn-sm" onclick="adminBadgeCheck()" title="List people whose saved badges don't match the rules. Changes nothing.">${ic('search')} Badge check</button>
     </div>
     <div id="badgeCheckOut"></div>
     <table class="admin-table">
@@ -8085,12 +8087,12 @@ function renderAdmin(tab) {
               u.id === cur.id
                 ? '<span style="font-size:11px;color:var(--muted)">you</span> '
                 : `
-            ${u.role !== 'admin' ? `<button class="btn-line btn-sm" title="Promote to Admin" onclick="adminSetRole('${u.id}','admin')">👑 Admin</button> ` : ''}
-            ${u.role !== 'active' ? `<button class="btn-line btn-sm" title="Set role to Active" onclick="adminSetRole('${u.id}','active')">⭐ Active</button> ` : ''}
-            ${u.role !== 'newcomer' ? `<button class="btn-line btn-sm" title="Demote to Newcomer" onclick="adminSetRole('${u.id}','newcomer')">↓ Newcomer</button> ` : ''}
-            <button class="btn-line btn-sm" title="Delete this user's profile (they can re-register)" style="color:var(--red)" onclick="adminRemoveUser('${u.id}','${esc(u.name)}')">🗑 Remove</button>
+            ${u.role !== 'admin' ? `<button class="btn-line btn-sm" title="Promote to Admin" onclick="adminSetRole('${u.id}','admin')">${ic('admin')} Admin</button> ` : ''}
+            ${u.role !== 'active' ? `<button class="btn-line btn-sm" title="Set role to Active" onclick="adminSetRole('${u.id}','active')">${ic('featured')} Active</button> ` : ''}
+            ${u.role !== 'newcomer' ? `<button class="btn-line btn-sm" title="Demote to Newcomer" onclick="adminSetRole('${u.id}','newcomer')">${ic('down')} Newcomer</button> ` : ''}
+            <button class="btn-line btn-sm" title="Delete this user's profile (they can re-register)" style="color:var(--red)" onclick="adminRemoveUser('${u.id}','${esc(u.name)}')">${ic('delete')} Remove</button>
             `
-            }<button class="btn-line btn-sm" title="Recalculate badges from live data" onclick="adminRecalcBadges('${u.id}')">↺ Badges</button>
+            }<button class="btn-line btn-sm" title="Recalculate badges from live data" onclick="adminRecalcBadges('${u.id}')">${ic('undo')} Badges</button>
           </td>
         </tr>`;
         })
@@ -8103,7 +8105,7 @@ function renderAdmin(tab) {
     body = `<div style="margin-bottom:10px;font-size:13px;color:var(--muted)">${photos.length} total · ${flagged.length} flagged</div>
     ${
       flagged.length
-        ? `<div class="form-sec-title" style="color:var(--red);border-color:var(--red);margin-bottom:8px">⚑ Flagged (${flagged.length})</div>
+        ? `<div class="form-sec-title" style="color:var(--red);border-color:var(--red);margin-bottom:8px">${ic('report')} Flagged (${flagged.length})</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:16px">
       ${flagged
         .map(
@@ -8113,8 +8115,8 @@ function renderAdmin(tab) {
         <img src="${esc(p.url)}" style="width:100%;height:90px;object-fit:cover;display:block">
         <div style="padding:4px 6px;background:#fff3f3;font-size:11px;color:var(--muted)">Spot: ${esc(spotAdminName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
         <div style="padding:4px 6px;display:flex;gap:4px;flex-wrap:wrap">
-          <button class="btn-line btn-sm" style="font-size:11px" onclick="adminUnflagPhoto('${p.id}')" title="Unflag this photo">✓ Keep</button>
-          <button class="btn-line btn-sm" style="font-size:11px;color:var(--red)" onclick="adminDeletePhoto('${p.id}','${jsStr(p.path)}')" title="Delete permanently">🗑</button>
+          <button class="btn-line btn-sm" style="font-size:11px" onclick="adminUnflagPhoto('${p.id}')" title="Unflag this photo">${ic('confirm')} Keep</button>
+          <button class="btn-line btn-sm" style="font-size:11px;color:var(--red)" onclick="adminDeletePhoto('${p.id}','${jsStr(p.path)}')" title="Delete permanently" aria-label="Delete permanently">${ic('delete')}</button>
         </div>
       </div>`,
         )
@@ -8134,9 +8136,9 @@ function renderAdmin(tab) {
         <img src="${esc(p.url)}" style="width:100%;height:90px;object-fit:cover;display:block;cursor:pointer" onclick="window.open('${jsStr(storageUrl(p.url))}')">
         <div style="padding:4px 6px;font-size:11px;color:var(--muted)">${esc(spotAdminName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
         <div style="padding:4px 6px;display:flex;gap:4px">
-          <button class="btn-line btn-sm" style="font-size:11px;color:var(--orange)" onclick="adminFlagPhoto('${p.id}')" title="Flag for review">⚑ Flag</button>
-          <button class="btn-line btn-sm" style="font-size:11px;color:var(--red)" onclick="adminDeletePhoto('${p.id}','${jsStr(p.path)}')" title="Delete permanently">🗑</button>
-          <button class="btn-line btn-sm" style="font-size:11px;font-weight:700" onclick="adminSetCover('${(d.spots.find((s) => s.id === p.spot_id) || {}).id}','${jsStr(p.url)}')" title="Set as cover photo">☆ Cover</button>
+          <button class="btn-line btn-sm" style="font-size:11px;color:var(--orange)" onclick="adminFlagPhoto('${p.id}')" title="Flag for review">${ic('report')} Flag</button>
+          <button class="btn-line btn-sm" style="font-size:11px;color:var(--red)" onclick="adminDeletePhoto('${p.id}','${jsStr(p.path)}')" title="Delete permanently" aria-label="Delete permanently">${ic('delete')}</button>
+          <button class="btn-line btn-sm" style="font-size:11px;font-weight:700" onclick="adminSetCover('${(d.spots.find((s) => s.id === p.spot_id) || {}).id}','${jsStr(p.url)}')" title="Set as cover photo">${ic('cover')} Cover</button>
         </div>
       </div>`,
         )
@@ -8147,7 +8149,7 @@ function renderAdmin(tab) {
   } else if (tab === 'reports') {
     const cReports = d.contentReports || [];
     const _spotRep = reported.length
-      ? `<div class="form-sec-title" style="margin-bottom:8px">⚑ Reported spots (${reported.length})</div><table class="admin-table">
+      ? `<div class="form-sec-title" style="margin-bottom:8px">${ic('report')} Reported spots (${reported.length})</div><table class="admin-table">
       <tr><th>Spot</th><th>Report details</th><th>Actions</th></tr>
       ${reported
         .map(
@@ -8160,7 +8162,7 @@ function renderAdmin(tab) {
         <td style="white-space:nowrap">
           <div class="report-actions">
             <button class="btn-gold btn-sm" title="Move to Lost spots, keeping its reviews and photos, and clear the reports" onclick="adminMarkClosed('${s.id}')">Mark closed</button>
-            <button class="btn-line btn-sm" title="Clear all reports for this spot" onclick="adminDismissReports('${s.id}')">✓ Dismiss</button>
+            <button class="btn-line btn-sm" title="Clear all reports for this spot" onclick="adminDismissReports('${s.id}')">${ic('confirm')} Dismiss</button>
             <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" onclick="adminDeleteSpot('${s.id}')">Delete forever</button>
           </div>
         </td>
@@ -8179,7 +8181,7 @@ function renderAdmin(tab) {
     d.spots.forEach((s) => {
       if (s.created_at)
         evts.push({
-          icon: '📍',
+          icon: ic('pin'),
           color: '#2e7d32',
           title: 'New spot: ' + esc(spotAdminName(s)),
           meta: esc(s.district || ''),
@@ -8189,7 +8191,7 @@ function renderAdmin(tab) {
     d.users.forEach((u) => {
       if (u.created_at)
         evts.push({
-          icon: '👤',
+          icon: ic('profile'),
           color: '#185fa5',
           title: 'New user: ' + esc(u.name || u.email || 'Unknown'),
           meta: u.role || '',
@@ -8202,7 +8204,7 @@ function renderAdmin(tab) {
           spotAdminName(d.spots.find((s) => s.id === r.spot_id)) ||
           'Unknown spot';
         evts.push({
-          icon: '⭐',
+          icon: ic('review'),
           color: '#b9780f',
           title: 'Review on: ' + esc(sn),
           meta: esc((r.txt || 'No text').slice(0, 55)),
@@ -8214,7 +8216,7 @@ function renderAdmin(tab) {
       (s.reports || []).forEach((rp) => {
         if (rp.when)
           evts.push({
-            icon: '⚑',
+            icon: ic('report'),
             color: '#c0392b',
             title: 'Report: ' + esc(spotAdminName(s)),
             meta: esc(rp.why || '') + (rp.by ? ' · by ' + esc(rp.by) : ''),
@@ -8252,10 +8254,10 @@ function renderAdmin(tab) {
   }
   document.querySelector('#modal .modal').innerHTML = `
     <div class="admin-header">
-      <span style="font-size:22px">🍺</span>
+      <span class="admin-logo">${ic('glass')}</span>
       <h2 style="margin:0;font-size:17px">Admin Panel</h2>
       <span style="flex:1"></span>
-      <button class="btn-line btn-sm" onclick="closeModal()">✕ Close</button>
+      <button class="btn-line btn-sm" onclick="closeModal()">${ic('close')} Close</button>
     </div>
     <div class="admin-tabs">${tabs}</div>
     <div class="admin-body">${body}</div>`;
@@ -8272,10 +8274,10 @@ function renderAdminSpotTable(list) {
       <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotAdminName(s))}</a></td>
       <td>${esc(s.district || '–')}</td>
       <td><span class="chip ${s.status === 'active' ? 'open' : s.status === 'perm_closed' ? 'closed' : ''}">${s.status}</span></td>
-      <td>${s.verified ? '<span class="chip verified">✓ Yes</span>' : '<span class="chip unverified">✗ No</span>'}</td>
+      <td>${s.verified ? '<span class="chip verified">' + ic('verified-cut') + ' Yes</span>' : '<span class="chip unverified">' + ic('verified') + ' No</span>'}</td>
       <td>${(s.reports || []).length ? `<span style="color:var(--red);font-weight:700">${s.reports.length}</span>` : '–'}</td>
       <td style="white-space:nowrap">
-        ${!s.verified ? `<button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">✓ Verify</button> ` : `<button class="btn-line btn-sm" title="Remove verification" onclick="adminUnverify('${s.id}')" style="color:var(--orange)">✗ Unverify</button> `}
+        ${!s.verified ? `<button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">${ic('verified')} Verify</button> ` : `<button class="btn-line btn-sm" title="Remove verification" onclick="adminUnverify('${s.id}')" style="color:var(--orange)">${ic('blocked')} Unverify</button> `}
         <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" onclick="adminDeleteSpot('${s.id}')">Delete forever</button>
       </td>
     </tr>`,
@@ -8605,7 +8607,7 @@ function hoursSuggestionsHTML(list) {
         '</a> <span class="txt-muted" style="font-size:12px">' +
         esc(sp.district || '') +
         '</span>' +
-        (agree ? '<div class="hs-agree">✓ ' + esc(agree) + '</div>' : '') +
+        (agree ? '<div class="hs-agree">' + ic('confirm') + ' ' + esc(agree) + '</div>' : '') +
         '</div>' +
         items
           .map(
@@ -8632,7 +8634,7 @@ function hoursSuggestionsHTML(list) {
     })
     .join('');
   return (
-    '<div class="form-sec-title" style="margin-bottom:8px">🕓 Hours suggested (' +
+    '<div class="form-sec-title" style="margin-bottom:8px">' + ic('hours') + ' Hours suggested (' +
     list.length +
     ')</div>' +
     blocks
@@ -8767,7 +8769,11 @@ async function adminDismissNickname(id) {
 }
 function contentReportsHTML(list) {
   if (!list || !list.length) return '';
-  const typeLbl = { review: '📝 Review', photo: '📷 Photo', reply: '💬 Reply' };
+  const typeLbl = {
+    review: ic('review') + ' Review',
+    photo: ic('photos') + ' Photo',
+    reply: ic('reply') + ' Reply',
+  };
   const rows = list
     .map((rp) => {
       const isPhoto = rp.content_type === 'photo';
@@ -8781,14 +8787,14 @@ function contentReportsHTML(list) {
         <td><div style="font-weight:700;font-size:12px;margin-bottom:3px">${esc(typeLbl[rp.content_type] || rp.content_type)}</div>${prev}<div style="font-size:11px;color:var(--muted);margin-top:3px">${esc(rp.context || '')}</div><div style="font-size:11px;color:var(--muted)">by ${esc(rp.author_name || 'User')}</div></td>
         <td style="font-size:12px"><b>${esc(rp.reason)}</b>${rp.details ? `<div style="color:var(--muted)">${esc(rp.details)}</div>` : ''}<div style="color:var(--muted);font-size:11px;margin-top:3px">by ${esc(rp.reporter_name || 'User')} · ${(rp.created_at || '').slice(0, 10)}</div></td>
         <td style="white-space:nowrap">
-          <button class="btn-line btn-sm" onclick="adminDismissContentReport(${rp.id})">✓ Dismiss</button><br style="margin:3px 0">
-          <button class="btn-line btn-sm" style="color:var(--red);margin-top:4px" onclick="adminRemoveReportedContent(${rp.id})">🗑 Remove ${esc(rp.content_type)}</button><br style="margin:3px 0">
-          ${rp.author_id ? `<button class="btn-line btn-sm" style="color:var(--red);margin-top:4px" onclick="adminRemoveReportedUser(${rp.id})">⛔ Remove user</button>` : ''}
+          <button class="btn-line btn-sm" onclick="adminDismissContentReport(${rp.id})">${ic('confirm')} Dismiss</button><br style="margin:3px 0">
+          <button class="btn-line btn-sm" style="color:var(--red);margin-top:4px" onclick="adminRemoveReportedContent(${rp.id})">${ic('delete')} Remove ${esc(rp.content_type)}</button><br style="margin:3px 0">
+          ${rp.author_id ? `<button class="btn-line btn-sm" style="color:var(--red);margin-top:4px" onclick="adminRemoveReportedUser(${rp.id})">${ic('blocked')} Remove user</button>` : ''}
         </td>
       </tr>`;
     })
     .join('');
-  return `<div class="form-sec-title" style="margin:16px 0 8px">⚑ Reported reviews, photos &amp; replies (${list.length})</div><table class="admin-table"><tr><th>Content</th><th>Report</th><th>Actions</th></tr>${rows}</table>`;
+  return `<div class="form-sec-title" style="margin:16px 0 8px">${ic('report')} Reported reviews, photos &amp; replies (${list.length})</div><table class="admin-table"><tr><th>Content</th><th>Report</th><th>Actions</th></tr>${rows}</table>`;
 }
 async function adminDismissContentReport(id) {
   const { error } = await db
@@ -9457,8 +9463,8 @@ function showTitlePicker() {
         '<button class="btn-line" style="padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:14px;cursor:pointer" data-tt="' +
         t +
         '" onclick="pickTitle(this)">' +
-        '<span style="font-size:30px">' +
-        t.split(' ')[0] +
+        '<span class="title-pick-ic">' +
+        titleIcon(t) +
         '</span>' +
         '<span style="font-weight:700">' +
         t.split(' ').slice(1).join(' ') +
@@ -9467,7 +9473,7 @@ function showTitlePicker() {
     .join('');
   modal(
     '<div style="text-align:center">' +
-      '<div style="font-size:44px;margin-bottom:10px">🏆</div>' +
+      '<div class="es-ico" style="margin-bottom:10px">' + ic('legend-full') + '</div>' +
       '<h2 style="margin:0 0 8px">Hall of Fame unlocked!</h2>' +
       '<p style="color:var(--muted);font-size:13px;margin:0 0 18px">You\'re in the <strong>Bác Hơi Hall of Fame</strong>. Choose your title. It will appear before your name and on the Hall of Fame wall forever.</p>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
@@ -9817,7 +9823,7 @@ async function showQuests() {
           : '') +
         '</div>' +
         '<div class="qi-chk">' +
-        (x.isEarned ? '✅' : '') +
+        (x.isEarned ? ic('success-full') : '') +
         '</div></div>'
       );
     }
@@ -9836,7 +9842,7 @@ async function showQuests() {
       }).join('');
     const ac = awardCounts(uid);
     progressHTML +=
-      '<div class="sec" style="margin-top:14px">🏅 Monthly Awards</div>' +
+      '<div class="sec" style="margin-top:14px">' + ic('awards') + ' Monthly Awards</div>' +
       '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">Won automatically each month. Reach ×' +
       AWARD_PRESTIGE +
       ' for a prestige badge</p>' +
@@ -9861,7 +9867,7 @@ async function showQuests() {
           '</div>' +
           '<div class="qi-desc">' +
           (pr
-            ? '🏛️ ' + a.prestigeName + ': prestige unlocked!'
+            ? ic('prestige-full') + ' ' + a.prestigeName + ': prestige unlocked!'
             : n > 0
               ? 'Win ' +
                 (AWARD_PRESTIGE - n) +
@@ -9883,7 +9889,7 @@ async function showQuests() {
             : '') +
           '</div>' +
           '<div class="qi-chk">' +
-          (pr ? '✅' : '') +
+          (pr ? ic('success-full') : '') +
           '</div></div>'
         );
       }).join('');
@@ -9892,10 +9898,10 @@ async function showQuests() {
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel">' +
     '<span class="back" onclick="bhBack()">← All spots</span>' +
-    '<h2 style="margin:0 0 4px">🎯 Badges &amp; Quests</h2>' +
+    '<h2 style="margin:0 0 4px">' + ic('cap') + ' Badges &amp; Quests</h2>' +
     '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Explore Vietnam\'s bia hơi scene and earn badges</p>' +
     familyHTML +
-    '<div class="sec">🏆 Bác Hơi Hall of Fame</div>' +
+    '<div class="sec">' + ic('legend') + ' Bác Hơi Hall of Fame</div>' +
     '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">For members who earn all ' +
     HALL_OF_FAME_COUNT +
     ' badges (every badge except Keeper of the Candle). The Bác Hơi Legend badge comes earlier, at ' +
@@ -10055,13 +10061,9 @@ async function showLeaderboard(tab = 'spots') {
     .slice(0, 20);
 
   const rankIcon = (i) =>
-    i === 0
-      ? '🥇'
-      : i === 1
-        ? '🥈'
-        : i === 2
-          ? '🥉'
-          : `<span class="lb-rank">${i + 1}</span>`;
+    i < 3
+      ? ic(['gold', 'silver', 'bronze'][i], 'ic-medal')
+      : `<span class="lb-rank">${i + 1}</span>`;
   const scoreLabel =
     tab === 'spots' ? 'Spots' : tab === 'reviews' ? 'Reviews' : 'Helpful votes';
 
@@ -10085,13 +10087,13 @@ async function showLeaderboard(tab = 'spots') {
   const tabBtns = ['spots', 'reviews', 'helpful']
     .map(
       (t) =>
-        `<button class="lb-tab${t === tab ? ' on' : ''}" onclick="showLeaderboard('${t}')">${t === 'spots' ? '📍 Spots' : t === 'reviews' ? '✍️ Reviews' : '👍 Helpful'}</button>`,
+        `<button class="lb-tab${t === tab ? ' on' : ''}" onclick="showLeaderboard('${t}')">${t === 'spots' ? ic('pin') + ' Spots' : t === 'reviews' ? ic('review') + ' Reviews' : ic('helpful') + ' Helpful'}</button>`,
     )
     .join('');
 
   document.getElementById('sidebarBody').innerHTML = `<div class="panel">
     <span class="back" onclick="bhBack()">← All spots</span>
-    <h2 style="margin:0 0 4px">🏆 Leaderboard</h2>
+    <h2 style="margin:0 0 4px">${ic('leaderboard')} Leaderboard</h2>
     <p style="font-size:13px;color:var(--muted);margin:0 0 14px">Top contributors to Bác Hơi</p>
     <div class="lb-tabs">${tabBtns}</div>
     ${
@@ -10190,7 +10192,7 @@ function badgeListHTML() {
     label,
     BADGES.filter((b) => b.sec === sec),
   ]);
-  groups.push(['🤝 Invites & welcome', BADGES.filter((b) => !b.sec)]);
+  groups.push([ic('invite') + ' Invites & welcome', BADGES.filter((b) => !b.sec)]);
   return groups
     .filter(([, list]) => list.length)
     .map(
