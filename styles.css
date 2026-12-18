@@ -5221,6 +5221,22 @@ html.drawer-on .drawer .dr-foot {
 .cap-reward.is-flip .cap-earned {
   animation: bhShow 0.42s var(--ease-in-out) 0.7s both;
 }
+/* Bia Crawl: the Check in tick stamps onto the cap after it lands. It sits
+   outside the flipping cap, over its lower right, ringed in the card colour. */
+.cap-tick {
+  position: absolute;
+  inset: 0;
+  width: 72px;
+  height: 72px;
+  color: #241d14;
+  --bh-surface: var(--card);
+  pointer-events: none;
+}
+.cap-reward.is-stamp .cap-tick .tick {
+  animation: bhStamp 0.35s ease-out 1.15s both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
 
 @keyframes bhFill {
   from { transform: translateY(var(--bh-travel)); }

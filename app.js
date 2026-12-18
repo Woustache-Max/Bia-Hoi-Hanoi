@@ -716,7 +716,8 @@ async function checkIn(spotId) {
       }
       s.lastCheckinAt = new Date().toISOString();
       (_myCheckins = _myCheckins || {})[spotId] = s.lastCheckinAt;
-      checkBadges();
+      // After the check-in moment, so a badge popup doesn't cover it.
+      setTimeout(checkBadges, motionReduced() ? 0 : 1300);
       showToast(ic('success-full') + ' Checked in. Thanks for keeping the record fresh!');
       // Checking in from the peek leaves it a peek.
       const shown = document.getElementById('sidebar').classList.contains('peek')
@@ -729,7 +730,8 @@ async function checkIn(spotId) {
         ),
       );
       window.offerInstall();
-      introduceQuests();
+      // After the check-in moment, so the popup doesn't cover it.
+      setTimeout(introduceQuests, motionReduced() ? 0 : 1600);
     },
     () => {
       showToast(
@@ -3696,7 +3698,7 @@ async function likePhoto(photoId, spotId) {
   if (i < 0)
     Promise.resolve(shown).then(() =>
       rewardWhen(
-        () => document.querySelector('button[onclick="likePhoto(\'' + photoId + "','" + spotId + '\')"] svg.ic'),
+        () => document.querySelector('button[onclick*="likePhoto(\'' + photoId + '\'"] svg.ic'),
         'like',
       ),
     );
@@ -4002,7 +4004,9 @@ async function toggleBookmark(id) {
       playReward(btn.querySelector('svg.ic'), 'save');
     }
   }
-  renderList();
+  // Saving from a spot's page stays on that page; elsewhere the list is rebuilt.
+  if (btn) drawMarkers();
+  else renderList();
   if (added) {
     checkBadges();
     window.offerInstall();
@@ -11258,17 +11262,34 @@ function showToast(msg, duration) {
 }
 // Badge unlocked: the cap flips one turn while beer fills it, the earned cap
 // fades in over it as it lands (kit README), and confetti. Still: the earned cap.
+// Bia Crawl, the first badge you can earn by checking in, also gets the Check in
+// moment's tick, stamped onto the cap once it lands.
+const STAMP_BADGES = ['bia_crawl'];
+function capTickHTML() {
+  const sym = document.getElementById('bh-checkin-full');
+  const tick = sym && (sym.innerHTML.match(/<g class="tick">[\s\S]*?<\/g>/) || [])[0];
+  return tick
+    ? '<svg class="cap-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + tick + '</svg>'
+    : '';
+}
 async function badgeRewardHTML(id) {
+  const stamp = STAMP_BADGES.includes(id) ? capTickHTML() : '';
   const t = motionReduced() ? null : await capFiles(id);
   const svg = t && capProgressSVG(t, 1);
-  if (!svg) return capHTML(id, 'earned', 1, 'cap-lg');
+  if (!svg)
+    return stamp
+      ? '<span class="bh-reward cap-reward"><span class="cap-stack">' + capHTML(id, 'earned', 1, 'cap-lg') + '</span>' + stamp + '</span>'
+      : capHTML(id, 'earned', 1, 'cap-lg');
   return (
-    '<span class="bh-reward cap-reward"><span class="cap-stack">' +
+    '<span class="bh-reward cap-reward' +
+    (stamp ? ' has-stamp' : '') +
+    '"><span class="cap-stack">' +
     svg.replace('<g transform="translate(0 19.5)">', '<g class="cap-beer" transform="translate(0 19.5)">') +
     '<img class="cap cap-lg cap-earned" src="' +
     CAP_DIR +
     id +
     '.svg" alt="" aria-hidden="true"></span>' +
+    stamp +
     confettiHTML() +
     '</span>'
   );
@@ -11295,7 +11316,8 @@ async function showBadgeToast(b) {
       '</div>';
     document.body.appendChild(el);
     const rw = el.querySelector('.cap-reward');
-    if (rw) playOn(rw, 'is-fill is-flip is-confetti');
+    if (rw && rw.querySelector('.cap-earned'))
+      playOn(rw, 'is-fill is-flip is-confetti' + (rw.classList.contains('has-stamp') ? ' is-stamp' : ''));
     requestAnimationFrame(() => el.classList.add('show'));
     setTimeout(() => {
       el.classList.remove('show');
