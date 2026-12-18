@@ -52,6 +52,16 @@ function areaKey(t) {
     .replace(/\s+/g, ' ')
     .trim();
 }
+// English place names people type, and what they also search. To add one, add a
+// line: 'what people type': ['Words to search', 'More words'].
+const SEARCH_ALIASES = {
+  'west lake': ['Tây Hồ'],
+  'old quarter': ['Hoàn Kiếm'],
+  'beer street': ['Tạ Hiện', 'Hoàn Kiếm'],
+  'beer corner': ['Tạ Hiện', 'Hoàn Kiếm'],
+  'truc bach': ['Trúc Bạch'],
+  'french quarter': ['Hoàn Kiếm', 'Hai Bà Trưng'],
+};
 const VIBES = [
   'Touristy',
   'Local favourite',
@@ -1675,7 +1685,8 @@ function onSearch() {
   const q = document.getElementById('searchBox').value;
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.toggle('show', q.length > 0);
-  renderList();
+  clearTimeout(window._searchT);
+  window._searchT = setTimeout(renderList, 120);
 }
 function clearSearch() {
   const sb = document.getElementById('searchBox');
@@ -1706,24 +1717,44 @@ function clearFilters() {
   setC('fOpen', false);
   setC('fVerified', false);
   try {
-    localStorage.removeItem('bhFilters');
+    sessionStorage.removeItem('bhFilters');
   } catch (e) {}
   renderList();
+}
+// "Clear filters" on the Showing line: every filter and the search box.
+function clearAllFilters() {
+  const sb = document.getElementById('searchBox');
+  if (sb) sb.value = '';
+  const clr = document.getElementById('searchClear');
+  if (clr) clr.classList.remove('show');
+  clearTimeout(window._searchT);
+  clearFilters();
+}
+// The filters that are on, by name. Vibes count as one, however many are picked.
+function activeFilterNames() {
+  const v = (id) => (document.getElementById(id) || {}).value;
+  const c = (id) => !!(document.getElementById(id) || {}).checked;
+  return [
+    v('fDistrict') && 'Area',
+    (window._vibeFilter || []).length && 'Vibe',
+    +v('fRating') > 0 && 'Rating',
+    +v('fPrice') > 0 && 'Price',
+    c('fOpen') && 'Open now',
+    c('fVerified') && 'Verified only',
+  ].filter(Boolean);
+}
+// "Open now and Verified only"
+function joinAnd(a) {
+  return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 }
 // Filters button: full when any filter is set (the state rule).
 function markFiltersBtn() {
   const b = document.getElementById('filtersBtn');
   if (!b) return;
-  const v = (id) => (document.getElementById(id) || {}).value;
-  const c = (id) => !!(document.getElementById(id) || {}).checked;
-  const any =
-    !!v('fDistrict') ||
-    (window._vibeFilter || []).length > 0 ||
-    +v('fRating') > 0 ||
-    +v('fPrice') > 0 ||
-    c('fOpen') ||
-    c('fVerified');
-  b.classList.toggle('filters-on', any);
+  const n = activeFilterNames().length;
+  b.classList.toggle('filters-on', n > 0);
+  const lbl = document.getElementById('filtersLbl');
+  if (lbl) lbl.textContent = n ? ' Filters · ' + n : ' Filters';
 }
 // "Local favourite" carries the nón lá wherever a vibe shows (design kit rule).
 function vibeHTML(v) {
@@ -1740,12 +1771,17 @@ function saveFilters() {
       vf: !!(document.getElementById('fVerified') || {}).checked,
       rad: (document.getElementById('fRadius') || {}).value || '',
     };
-    localStorage.setItem('bhFilters', JSON.stringify(f));
+    sessionStorage.setItem('bhFilters', JSON.stringify(f));
   } catch (e) {}
 }
+// Filters last only while the app is open: they survive a reload, but not closing
+// and opening it again. Older versions kept them for good; that copy is removed.
 function loadFilters() {
   try {
-    const raw = localStorage.getItem('bhFilters');
+    localStorage.removeItem('bhFilters');
+  } catch (e) {}
+  try {
+    const raw = sessionStorage.getItem('bhFilters');
     if (!raw) return;
     const f = JSON.parse(raw);
     const setV = (id, val) => {
@@ -1767,8 +1803,176 @@ function loadFilters() {
     if (f.rad) setV('fRadius', { 2: '5', 10: '0' }[f.rad] || f.rad);
   } catch (e) {}
 }
+/* ── SEARCH: a forgiving matcher, built in (no library) ────────────────
+   Finds spots however people type: accents, capitals, hyphens and spaces don't
+   matter, small typos are forgiven, and a few English place names work. Used by
+   the spot list and map (visibleSpots) and by Admin → Spots and Users. */
+
+// Accents, đ, capitals (areaKey), then punctuation (hyphens, apostrophes...) as spaces.
+function searchFold(t) {
+  return areaKey(t)
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+// Letters allowed to be wrong in a word: 4 to 7 letters 1, 8 or more 2, else 0.
+function searchTypos(w) {
+  const n = w.length;
+  return n >= 8 ? 2 : n >= 4 ? 1 : 0;
+}
+// Edit distance with neighbour swaps (optimal string alignment), stopping early
+// once it's past max.
+function searchEdits(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let p2 = null,
+    p1 = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(p1[j] + 1, row[j - 1] + 1, p1[j - 1] + cost);
+      if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        v = Math.min(v, p2[j - 2] + 1);
+      row.push(v);
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > max) return max + 1;
+    p2 = p1;
+    p1 = row;
+  }
+  return p1[b.length];
+}
+// The query: the whole of it, plus units that must each match. An English place
+// name is one unit that matches through its own words or the places it stands for.
+function searchParse(raw) {
+  let q = searchFold(raw);
+  if (!q) return null;
+  const whole = q;
+  const units = [];
+  Object.keys(SEARCH_ALIASES)
+    .sort((a, b) => b.length - a.length)
+    .forEach((k) => {
+      const kf = searchFold(k);
+      const re = new RegExp('(^| )' + kf.replace(/ /g, ' ?') + '(?= |$)');
+      if (re.test(q)) {
+        units.push({ words: kf.split(' '), terms: SEARCH_ALIASES[k].map(searchFold) });
+        q = q.replace(re, ' ').trim();
+      }
+    });
+  q.split(' ')
+    .filter(Boolean)
+    .forEach((w) => units.push({ words: [w] }));
+  return { whole, units };
+}
+// An item's searchable fields, folded once and kept until the text changes.
+// kinds: 'title' (nickname, sign name, display name), 'area', 'vibe' or 'text'.
+const _searchCache = new WeakMap();
+function searchFields(item, texts) {
+  const sig = texts.map((t) => t[0] + ':' + t[1]).join('\u0001');
+  const hit = _searchCache.get(item);
+  if (hit && hit.sig === sig) return hit.fields;
+  const fields = texts.map(([kind, text]) => {
+    const f = searchFold(text);
+    return { kind, f, words: f ? f.split(' ') : [], c: f.replace(/ /g, '') };
+  });
+  _searchCache.set(item, { sig, fields });
+  return fields;
+}
+// Rank tiers, best first: 0 whole query in a title; 1 a word starts a title;
+// 2 exact word anywhere; 3 area; 4 typo; 5 vibe.
+function searchWordTier(w, fields) {
+  let best = null;
+  const take = (t) => (best = best === null ? t : Math.min(best, t));
+  const allow = searchTypos(w);
+  for (const fd of fields) {
+    if (!fd.f) continue;
+    const base = fd.kind === 'area' ? 3 : fd.kind === 'vibe' ? 5 : 2;
+    if (fd.kind === 'title' && fd.words[0] && fd.words[0].startsWith(w)) take(1);
+    if (fd.words.includes(w)) take(base);
+    else if (fd.words.some((x) => x.startsWith(w))) take(base);
+    else if (w.length >= 4 && fd.c.includes(w)) take(base);
+    else if (allow) {
+      if (
+        fd.words.some((x) => searchEdits(w, x, allow) <= allow) ||
+        searchEdits(w, fd.c, allow) <= allow
+      )
+        take(fd.kind === 'vibe' ? 5 : 4);
+    }
+  }
+  return best;
+}
+function searchUnitTier(u, fields) {
+  let best = null;
+  const take = (t) => (best = best === null ? t : Math.min(best, t));
+  if (u.terms)
+    u.terms.forEach((t) => {
+      const tc = t.replace(/ /g, '');
+      fields.forEach((fd) => {
+        if (fd.f && (fd.f.includes(t) || fd.c.includes(tc)))
+          take(fd.kind === 'area' ? 3 : fd.kind === 'vibe' ? 5 : 2);
+      });
+    });
+  const own = u.words.map((w) => searchWordTier(w, fields));
+  if (own.every((t) => t !== null)) take(Math.max(...own));
+  return best;
+}
+// items: in today's order. textsOf(item): [[kind, text], ...].
+// Returns { mode: 'all' | 'closest' | 'none', list, tier: Map(item -> tier) }.
+// 'all': every word matched, best first, ties in today's order. 'closest': nothing
+// matched every word, so up to 5 that match the most. 'none': nothing came close.
+function searchRank(items, raw, textsOf) {
+  const P = searchParse(raw);
+  if (!P) return { mode: 'all', list: items, tier: new Map() };
+  const wc = P.whole.replace(/ /g, '');
+  const scored = items.map((item, i) => {
+    const fields = searchFields(item, textsOf(item));
+    let matched = 0,
+      tier = 9;
+    for (const u of P.units) {
+      const t = searchUnitTier(u, fields);
+      if (t !== null) {
+        matched++;
+        tier = Math.min(tier, t);
+      }
+    }
+    if (
+      fields.some(
+        (fd) =>
+          fd.kind === 'title' &&
+          fd.f &&
+          (fd.f.includes(P.whole) || (wc.length >= 4 && fd.c.includes(wc))),
+      )
+    )
+      tier = 0;
+    return { item, i, matched, tier, all: matched === P.units.length };
+  });
+  const byRank = (a, b) => a.tier - b.tier || a.i - b.i;
+  const all = scored.filter((x) => x.all).sort(byRank);
+  if (all.length)
+    return { mode: 'all', list: all.map((x) => x.item), tier: new Map(all.map((x) => [x.item, x.tier])) };
+  const close = scored
+    .filter((x) => x.matched > 0)
+    .sort((a, b) => b.matched - a.matched || byRank(a, b))
+    .slice(0, 5);
+  return close.length
+    ? { mode: 'closest', list: close.map((x) => x.item), tier: new Map(close.map((x) => [x.item, x.tier])) }
+    : { mode: 'none', list: [], tier: new Map() };
+}
+// A spot's searchable text.
+function spotSearchTexts(s) {
+  return [
+    ['title', s.nickname],
+    ['title', s.name],
+    ['area', s.district],
+    ['text', s.address],
+    ['vibe', (s.vibes || []).join(' ')],
+  ];
+}
+// The spots the filters allow, then the search on top (best match first). The
+// search result is kept in window._search for the list (ranking, Closest matches).
 function visibleSpots() {
-  const q = areaKey(document.getElementById('searchBox').value);
+  const raw = document.getElementById('searchBox').value;
   const d = document.getElementById('fDistrict').value;
   const vibeSel = window._vibeFilter || [];
   const minR = +document.getElementById('fRating').value,
@@ -1778,21 +1982,12 @@ function visibleSpots() {
   const radiusSel = document.getElementById('fRadius');
   const maxKm =
     radiusSel && radiusSel.style.display !== 'none' ? +radiusSel.value : 0;
-  return spots.filter((s) => {
+  const filtered = spots.filter((s) => {
     if (s.status === 'perm_closed') return false;
     if (
       maxKm &&
       window._me &&
       dist(window._me[0], window._me[1], s.lat, s.lng) > maxKm
-    )
-      return false;
-    if (
-      q &&
-      !(
-        areaKey(s.name).includes(q) ||
-        areaKey(s.nickname).includes(q) ||
-        areaKey(s.address).includes(q)
-      )
     )
       return false;
     if (d && s.district !== d) return false;
@@ -1807,6 +2002,12 @@ function visibleSpots() {
     if (verifiedOnly && !s.verified) return false;
     return true;
   });
+  if (!searchFold(raw)) {
+    window._search = null;
+    return filtered;
+  }
+  window._search = searchRank(filtered, raw, spotSearchTexts);
+  return window._search.list;
 }
 
 /* ============================================================
@@ -2016,6 +2217,19 @@ function renderListBody(sortByDist) {
       if (unranked.length) dividerAt = ranked.length;
     }
   }
+  // A search puts the best matches first; ties keep the order above. Closest
+  // matches keep their own order (most words matched first).
+  const srch = window._search;
+  if (srch && srch.mode === 'closest') {
+    const inList = new Set(list);
+    list = srch.list.filter((s) => inList.has(s));
+    dividerAt = -1;
+  } else if (srch && srch.mode === 'all') {
+    const pos = new Map(list.map((s, i) => [s, i]));
+    const t = (s) => (srch.tier.has(s) ? srch.tier.get(s) : 9);
+    list = list.slice().sort((a, b) => t(a) - t(b) || pos.get(a) - pos.get(b));
+    dividerAt = -1;
+  }
   // Open now: spots with confirmed hours first, then those without, labelled.
   let hoursDividerAt = -1;
   if (openNowOn()) {
@@ -2029,12 +2243,22 @@ function renderListBody(sortByDist) {
   }
   if (!window._weekLoaded) loadWeekPopular();
   const body = document.getElementById('sidebarBody');
-  // Update result count bar
+  // "Showing 24 of 51 spots · Clear filters" whenever a filter or the search is
+  // narrowing the list. 51 is what the same area shows with nothing on.
   const rb = document.getElementById('resultBar');
+  const filterNames = activeFilterNames();
   if (rb) {
-    const q = (document.getElementById('searchBox').value || '').trim();
-    if (q && spots.length) {
-      rb.textContent = `${list.length} result${list.length === 1 ? '' : 's'} for "${q}"`;
+    const inView = byArea ? map.getBounds() : null;
+    const totalHere = spots.filter(
+      (s) => s.status !== 'perm_closed' && (!inView || inView.contains([s.lat, s.lng])),
+    ).length;
+    if ((filterNames.length || searching) && spots.length && list.length < totalHere) {
+      rb.innerHTML =
+        'Showing ' +
+        list.length +
+        ' of ' +
+        totalHere +
+        ' spots · <button type="button" class="rb-clear" onclick="clearAllFilters()">Clear filters</button>';
       rb.classList.add('show');
     } else {
       rb.textContent = '';
@@ -2057,32 +2281,27 @@ function renderListBody(sortByDist) {
     return;
   }
   if (!list.length) {
-    const activeFilters = [];
-    const q = (document.getElementById('searchBox') || {}).value || '';
-    if (q.trim()) activeFilters.push(`"${q.trim()}"`);
-    if ((document.getElementById('fDistrict') || {}).value)
-      activeFilters.push('area');
-    if ((window._vibeFilter || []).length) activeFilters.push('vibe');
-    if (parseFloat((document.getElementById('fRating') || {}).value) > 0)
-      activeFilters.push('rating');
-    if (parseFloat((document.getElementById('fPrice') || {}).value) > 0)
-      activeFilters.push('price');
-    if ((document.getElementById('fOpen') || {}).checked)
-      activeFilters.push('open now');
-    if ((document.getElementById('fVerified') || {}).checked)
-      activeFilters.push('verified only');
-    const filterTxt = activeFilters.length
-      ? `Nothing matches ${esc(activeFilters.join(', '))}. Try fewer filters or another name.`
-      : 'Your current filters returned nothing.';
-    // Only a search: clear the search. Otherwise clear filters (and the search).
-    const onlySearch = q.trim() && activeFilters.length === 1;
-    body.innerHTML = emptyStateHTML({
-      icon: ic('search'),
-      title: 'No spots found',
-      text: filterTxt,
-      cta: onlySearch ? 'Clear search' : q.trim() ? 'Clear search and filters' : 'Clear filters',
-      onclick: onlySearch ? 'clearSearch()' : q.trim() ? 'clearSearch();clearFilters()' : 'clearFilters()',
-    });
+    // Name the filters that are on, so a forgotten one is easy to spot.
+    const onTxt = filterNames.length
+      ? esc(joinAnd(filterNames)) + (filterNames.length === 1 ? ' is on.' : ' are on.')
+      : '';
+    body.innerHTML = searching
+      ? emptyStateHTML({
+          icon: ic('search'),
+          title: 'No spots found',
+          text:
+            'Know it? <a class="es-link" onclick="startAdd()">Add it to the map</a>' +
+            (onTxt ? '<br>' + onTxt : ''),
+          cta: filterNames.length ? 'Clear search and filters' : 'Clear search',
+          onclick: filterNames.length ? 'clearAllFilters()' : 'clearSearch()',
+        })
+      : emptyStateHTML({
+          icon: ic('filters'),
+          title: 'No spots found',
+          text: onTxt || 'Nothing matches right now.',
+          cta: 'Clear filters',
+          onclick: 'clearFilters()',
+        });
     return;
   }
   const _wk = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -2092,6 +2311,9 @@ function renderListBody(sortByDist) {
     sortBarHTML(sortByDist && window._me) +
     (byArea
       ? `<div id="areaLine" style="font-size:12px;font-weight:600;color:var(--muted);padding:0 12px 8px">${list.length} spot${list.length === 1 ? '' : 's'} in this area${showAllBtn}</div>`
+      : '') +
+    (srch && srch.mode === 'closest'
+      ? '<div class="search-note">No exact match. Closest matches:</div>'
       : '') +
     _newSec +
     list
@@ -8052,6 +8274,7 @@ function renderAdmin(tab) {
   } else if (tab === 'spots') {
     body = `<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
       <b style="font-size:13px">${d.spots.length} spots total</b>
+      <input id="adminSpotQ" class="admin-search" type="search" placeholder="Search spots" aria-label="Search spots" oninput="filterAdminSpots()" autocomplete="off">
       <select id="adminSpotFilter" onchange="filterAdminSpots()" style="padding:5px 8px;border:1px solid var(--line-2);border-radius:var(--r-sm);font-size:13px">
         <option value="all">All spots</option>
         <option value="unverified">Unverified only</option>
@@ -8069,32 +8292,11 @@ function renderAdmin(tab) {
       <button class="btn-line btn-sm" onclick="adminBadgeCheck()" title="List people whose saved badges don't match the rules. Changes nothing.">${ic('search')} Badge check</button>
     </div>
     <div id="badgeCheckOut"></div>
+    <input id="adminUserQ" class="admin-search" type="search" placeholder="Search people" aria-label="Search people" oninput="filterAdminUsers()" autocomplete="off">
+    <div id="adminUserNote"></div>
     <table class="admin-table">
-      <tr><th>Name</th><th>Role</th><th>Since</th><th>Spots</th><th>Reviews</th><th>Actions</th></tr>
-      ${d.users
-        .map((u) => {
-          const uSpots = d.spots.filter((s) => s.created_by === u.id).length;
-          const uRevs = d.reviews.filter((r) => r.user_id === u.id).length;
-          return `<tr>
-          <td><b>${esc(u.name)}</b></td>
-          <td>${rolePill(u.role)}</td>
-          <td style="color:var(--muted);font-size:12px">${u.since || '–'}</td>
-          <td>${uSpots}</td><td>${uRevs}</td>
-          <td style="white-space:nowrap">
-            ${
-              u.id === cur.id
-                ? '<span style="font-size:11px;color:var(--muted)">you</span> '
-                : `
-            ${u.role !== 'admin' ? `<button class="btn-line btn-sm" title="Promote to Admin" onclick="adminSetRole('${u.id}','admin')">${ic('admin')} Admin</button> ` : ''}
-            ${u.role !== 'active' ? `<button class="btn-line btn-sm" title="Set role to Active" onclick="adminSetRole('${u.id}','active')">${ic('featured')} Active</button> ` : ''}
-            ${u.role !== 'newcomer' ? `<button class="btn-line btn-sm" title="Demote to Newcomer" onclick="adminSetRole('${u.id}','newcomer')">${ic('down')} Newcomer</button> ` : ''}
-            <button class="btn-line btn-sm" title="Delete this user's profile (they can re-register)" style="color:var(--red)" onclick="adminRemoveUser('${u.id}','${esc(u.name)}')">${ic('delete')} Remove</button>
-            `
-            }<button class="btn-line btn-sm" title="Recalculate badges from live data" onclick="adminRecalcBadges('${u.id}')">${ic('undo')} Badges</button>
-          </td>
-        </tr>`;
-        })
-        .join('')}
+      <thead><tr><th>Name</th><th>Role</th><th>Since</th><th>Spots</th><th>Reviews</th><th>Actions</th></tr></thead>
+      <tbody id="adminUserRows">${d.users.map(adminUserRowHTML).join('')}</tbody>
     </table>`;
   } else if (tab === 'photos') {
     const photos = d.photos || [];
@@ -8297,6 +8499,39 @@ function adminAddedBy(uid) {
     '</a>'
   );
 }
+// One row of Admin → Users.
+function adminUserRowHTML(u) {
+  const d = adminData;
+  const uSpots = d.spots.filter((s) => s.created_by === u.id).length;
+  const uRevs = d.reviews.filter((r) => r.user_id === u.id).length;
+  return `<tr>
+  <td><b>${esc(u.name)}</b></td>
+  <td>${rolePill(u.role)}</td>
+  <td style="color:var(--muted);font-size:12px">${u.since || '–'}</td>
+  <td>${uSpots}</td><td>${uRevs}</td>
+  <td style="white-space:nowrap">
+    ${
+      u.id === cur.id
+        ? '<span style="font-size:11px;color:var(--muted)">you</span> '
+        : `
+    ${u.role !== 'admin' ? `<button class="btn-line btn-sm" title="Promote to Admin" onclick="adminSetRole('${u.id}','admin')">${ic('admin')} Admin</button> ` : ''}
+    ${u.role !== 'active' ? `<button class="btn-line btn-sm" title="Set role to Active" onclick="adminSetRole('${u.id}','active')">${ic('featured')} Active</button> ` : ''}
+    ${u.role !== 'newcomer' ? `<button class="btn-line btn-sm" title="Demote to Newcomer" onclick="adminSetRole('${u.id}','newcomer')">${ic('down')} Newcomer</button> ` : ''}
+    <button class="btn-line btn-sm" title="Delete this user's profile (they can re-register)" style="color:var(--red)" onclick="adminRemoveUser('${u.id}','${esc(u.name)}')">${ic('delete')} Remove</button>
+    `
+    }<button class="btn-line btn-sm" title="Recalculate badges from live data" onclick="adminRecalcBadges('${u.id}')">${ic('undo')} Badges</button>
+  </td>
+</tr>`;
+}
+// Admin search: the same matcher as the spot list. A note when it falls back.
+function adminSearchNote(r, raw) {
+  if (!searchFold(raw) || r.mode === 'all') return '';
+  return (
+    '<div class="search-note">' +
+    (r.mode === 'closest' ? 'No exact match. Closest matches:' : 'Nothing found.') +
+    '</div>'
+  );
+}
 function filterAdminSpots() {
   const f = document.getElementById('adminSpotFilter').value;
   let list = adminData.spots;
@@ -8304,8 +8539,30 @@ function filterAdminSpots() {
   else if (f === 'reported')
     list = list.filter((s) => (s.reports || []).length > 0);
   else if (f === 'closed') list = list.filter((s) => s.status !== 'active');
+  // Search: nickname, sign name, area, address and who added it.
+  const raw = (document.getElementById('adminSpotQ') || {}).value || '';
+  const name = (uid) => ((adminData.users || []).find((u) => u.id === uid) || {}).name || '';
+  const r = searchRank(list, raw, (s) => [
+    ['title', s.nickname],
+    ['title', s.name],
+    ['area', s.district],
+    ['text', s.address],
+    ['text', name(s.created_by)],
+  ]);
   document.getElementById('adminSpotTable').innerHTML =
-    renderAdminSpotTable(list);
+    adminSearchNote(r, raw) + (r.list.length ? renderAdminSpotTable(r.list) : '');
+}
+// Admin → Users search: display name, and email when the admin data has it.
+function filterAdminUsers() {
+  const raw = (document.getElementById('adminUserQ') || {}).value || '';
+  const r = searchRank(adminData.users || [], raw, (u) => [
+    ['title', u.name],
+    ['text', u.email || ''],
+  ]);
+  const note = document.getElementById('adminUserNote');
+  const rows = document.getElementById('adminUserRows');
+  if (note) note.innerHTML = adminSearchNote(r, raw);
+  if (rows) rows.innerHTML = r.list.map(adminUserRowHTML).join('');
 }
 
 async function adminVerify(id) {
@@ -10213,7 +10470,7 @@ function showHelp() {
       '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Everything you can do on Bác Hơi. Tap a topic to expand.</p>' +
       s('🚀 Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely; you only need a free account to add spots, write reviews, or upload photos.') +
       s('📲 Install it on your phone', 'Add Bác Hơi to your home screen so it opens full-screen like an app.<br><b>iPhone (Safari):</b> tap the Share button (□↑) at the bottom → “Add to Home Screen” → Add.<br><b>Android (Chrome):</b> tap the ⋮ menu → “Install app” → Install.') +
-      s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, or <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. <b>📍 Near me</b> sorts spots by distance using your location. <b>🔀 Random</b> picks a surprise spot from whatever’s on your screen.') +
+      s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. <b>📍 Near me</b> sorts spots by distance using your location. <b>🔀 Random</b> picks a surprise spot from whatever’s on your screen.') +
       s('➕ Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a full Google Maps link, or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s('🏷️ Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
       s('🕓 Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
@@ -10289,7 +10546,7 @@ function showPrivacy() {
         '<b>Nickname suggestions.</b> Other people see the nicknames suggested for a spot and how many +1s each has, but not who suggested them or who gave a +1. The people who run Bác Hơi can see both. If your suggestion is used, your display name shows on the spot as the person who named it.',
       ) +
       _pp(
-        "<b>Device storage.</b> We use your browser's local storage to remember preferences such as your theme, filters and age confirmation. We do not use advertising cookies or trackers.",
+        "<b>Device storage.</b> We use your browser's local storage to remember preferences such as your theme, Animations and age confirmation. We do not use advertising cookies or trackers.",
       ) +
       _pp(
         '<b>Analytics.</b> We use Cloudflare Web Analytics to see how many people visit the app. It is cookieless and collects no personal data.',
