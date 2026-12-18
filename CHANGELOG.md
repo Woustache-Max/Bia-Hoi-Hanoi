@@ -8,6 +8,19 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.33.1 (2026-12-18, cache v132)
+
+**Changed**
+- The last emoji and text symbols are now the app's own icons: Help and About, the welcome screen, messages (done, warning and a spinning loading icon), empty states, What's New, Lost spots, Wrapped, invites, lists, the add-a-spot form, reporting, the sign-in screens and the 404 page. Report reasons have their own icons too.
+- Password fields have a Show / Hide button.
+- The price filter reads "Up to 15,000₫", and Help's install tip names the browser buttons in words.
+- Text you share outside the app, badge art, titles and the games are unchanged.
+
+**Fixed**
+- The tab bar no longer covers the add-a-spot form on phones.
+
+---
+
 ## v0.33.0 (2026-12-18, cache v131)
 
 **Added**
