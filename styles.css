@@ -2772,7 +2772,8 @@ header,
 .chip.closed,
 .chip.unverified,
 .chip-risk,
-.het-bia-box.on {
+.het-bia-box.on,
+#lbLike {
   --bh-beer: #fff4d6;
   --bh-beer-edge: #c98a00;
   --bh-bubble: #f2c94c;

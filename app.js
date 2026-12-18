@@ -414,6 +414,42 @@ function hetBiaTooFar(on, km) {
     ' away.'
   );
 }
+// Your own recent check-ins (spot id -> time), for the Check in button's full state.
+// Check-ins are private, so this only ever holds the signed-in person's.
+const CHECKIN_WINDOW_MS = 8 * 3600 * 1000;
+let _myCheckins = null;
+async function loadMyCheckins() {
+  if (!cur) {
+    _myCheckins = null;
+    return;
+  }
+  const uid = cur.id;
+  try {
+    const since = new Date(Date.now() - CHECKIN_WINDOW_MS).toISOString();
+    const { data } = await db
+      .from('check_ins')
+      .select('spot_id,created_at')
+      .eq('user_id', uid)
+      .gte('created_at', since);
+    if (!cur || cur.id !== uid) return;
+    _myCheckins = {};
+    (data || []).forEach((r) => (_myCheckins[r.spot_id] = r.created_at));
+    const open = document.querySelector('#sidebarBody .sv[data-spot]');
+    if (open && _myCheckins[open.dataset.spot]) {
+      const b = open.querySelector('.sv-btn.primary');
+      if (b) b.innerHTML = checkInLabel(open.dataset.spot);
+    }
+  } catch (e) {}
+}
+function checkedInRecently(spotId) {
+  const t = _myCheckins && _myCheckins[spotId];
+  return !!t && Date.now() - Date.parse(t) < CHECKIN_WINDOW_MS;
+}
+function checkInLabel(spotId) {
+  return checkedInRecently(spotId)
+    ? ic('checkin-full') + ' Checked in'
+    : ic('checkin') + ' Check in';
+}
 async function checkIn(spotId) {
   if (!cur) {
     authModal(false);
@@ -482,6 +518,7 @@ async function checkIn(spotId) {
         return;
       }
       s.lastCheckinAt = new Date().toISOString();
+      (_myCheckins = _myCheckins || {})[spotId] = s.lastCheckinAt;
       checkBadges();
       showToast('✅ Checked in. Thanks for keeping the record fresh!');
       // Checking in from the peek leaves it a peek.
@@ -1310,8 +1347,8 @@ function svChipsHTML(s) {
               ? '<span class="chip open">' + ic('opennow') + ' Open now</span>'
               : '';
   const verified = s.verified
-    ? '<span class="chip verified">' + ic('verified') + ' Verified</span>'
-    : '<span class="chip unverified sv-full-only">' + ic('unverified') + ' Unverified</span>';
+    ? '<span class="chip verified">' + ic('verified-cut') + ' Verified</span>'
+    : '<span class="chip unverified sv-full-only">' + ic('verified') + ' Unverified</span>';
   const risk =
     s.atRisk && s.status !== 'perm_closed'
       ? '<span class="chip chip-risk">' + ic('atrisk') + ' At risk</span>'
@@ -1420,7 +1457,7 @@ function spotViewHTML(s) {
         </div>
       </div>
       <div class="sv-actions">
-        <button type="button" class="sv-btn primary" onclick="checkIn('${id}')">${ic('checkin')} Check in</button>
+        <button type="button" class="sv-btn primary" onclick="checkIn('${id}')">${checkInLabel(id)}</button>
         <a class="sv-btn" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Directions</a>
         <button type="button" class="sv-btn sv-btn-icon" onclick="shareSpot('${id}')" aria-label="Share" title="Share">${ic('share')}</button>
       </div>
@@ -2207,7 +2244,7 @@ function restoreReviewDraft(id) {
 }
 function photoStripHTML(s) {
   const admin = cur && cur.role === 'admin';
-  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img src="${esc(p.url)}" onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">✕</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? '★ Cover' : '☆ Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? '❤️' : '🤍'}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet. Be the first to add one!</div>';
+  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img src="${esc(p.url)}" onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">✕</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? '★ Cover' : '☆ Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? ic('like-full') : ic('like')}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet. Be the first to add one!</div>';
 }
 async function showDetail(id) {
   clearEditPin();
@@ -2662,7 +2699,7 @@ function reviewHTML(s, r) {
       )
       .join('')}</div>
     ${r.txt ? (r.txt.length > 200 ? `<div class="txt">${esc(r.txt.slice(0, 200))}<span id="txe_${r.id}">… </span><span id="txm_${r.id}" style="display:none">${esc(r.txt.slice(200))} </span><button class="vote" id="txb_${r.id}" onclick="toggleMore('${r.id}')">Read more</button></div>` : `<div class="txt">${esc(r.txt)}</div>`) : ''}
-    <div class="when">${whenHTML(r.when)} · <button class="vote" onclick="voteHelpful('${s.id}','${r.id}')">${didI ? '✓ Helpful' : '👍 Helpful'}${helped ? ' (' + helped + ')' : ''}</button>${replyBtn}${reportBtn}</div>
+    <div class="when">${whenHTML(r.when)} · <button class="vote" onclick="voteHelpful('${s.id}','${r.id}')">${didI ? ic('helpful-full') + ' Helpful' : ic('helpful') + ' Helpful'}${helped ? ' (' + helped + ')' : ''}</button>${replyBtn}${reportBtn}</div>
     ${repliesHtml}${replyFormHtml}
   </div>`;
 }
@@ -3327,7 +3364,7 @@ function renderLightbox() {
   if (lb) {
     const liked = cur && p.likes && p.likes.includes(cur.id);
     lb.innerHTML =
-      (liked ? '❤️ Liked photo' : '🤍 Like photo') +
+      (liked ? ic('like-full') + ' Liked photo' : ic('like') + ' Like photo') +
       (p.likes && p.likes.length ? ' · ' + p.likes.length : '');
     lb.style.background = liked ? '#ffd9d9' : 'var(--gold)';
   }
@@ -6632,6 +6669,7 @@ async function logout() {
 /* ── User account menu (header dropdown) ── */
 function setUserLabel() {
   checkBackupReminder();
+  loadMyCheckins();
   const el = document.getElementById('userLabel');
   if (!cur) {
     el.innerHTML =
