@@ -7,7 +7,7 @@ Use it in the redesign's icons stage and badges stage. Nothing here is secret, s
 
 ## What's inside
 
-- `icons/`: 102 icons as separate SVGs, plus `sprite.svg` (all of them as `<symbol id="bh-NAME">`), `icon-map.json`
+- `icons/`: 103 icons as separate SVGs, plus `sprite.svg` (all of them as `<symbol id="bh-NAME">`), `icon-map.json`
   (which emoji each one replaces) and the Phosphor licence.
 - `badges/`: the 40 badges plus Hall of Fame, each as `ID.svg` (earned) and `ID-locked.svg`, with `badges.json` (section,
   rim, picture) and `colours.json` (enamel and rim colours). File names are the `id`s in `BADGES` in app.js;
@@ -21,8 +21,20 @@ Use it in the redesign's icons stage and badges stage. Nothing here is secret, s
 - Line colour is `currentColor`, so icons follow the text colour (light and dark mode just work).
 - A few icons cut a gap with the background colour (for example the Hết bia slash). That uses
   `var(--bh-surface, #fff)`: set `--bh-surface` to the card or page colour in dark mode.
-- "The pour": icons that could hold a drink have a little gold beer. `NAME-full.svg` (or `#bh-NAME-full`) is the
-  selected state, filled to the top: Saved, Liked, the active tab.
+- "The pour": icons that could hold a drink have a gold beer. `NAME.svg` is half full; `NAME-full.svg` (or
+  `#bh-NAME-full`) is filled to the top.
+- **State rule.** An icon with an on/off state shows **half full when not done or not chosen** and **full when done**:
+  Verified (half seal = unverified, `verified-cut` on the Verified chip), Save, Like, Helpful, Check in (full once
+  you've checked in), the active tab. Hết bia is the reverse: `hetbia-report` (full glass) = beer available,
+  `hetbia` (drained, with the slash) = finished. Pure action and navigation icons (Directions, Add, Share, Close,
+  More, Search) stay as they are.
+- **Half means half by area.** Every half icon holds 50% of its shape by area, not 50% of its height (which reads as
+  nearly empty on shapes that narrow at the top). The levels are in `source/half-levels.json`.
+- **Beer colour follows the background.** Gold on neutral surfaces (cards, pages, the neutral rating pill). On gold
+  buttons and coloured chips, draw the beer light cream so the fill level still shows. The beer reads three CSS custom
+  properties, which reach inside `<use>`: `--bh-beer` (default `#f5b301`), `--bh-beer-edge` (default `#d99400`) and
+  `--bh-bubble` (default `#fff3c4`). The app uses `#fff4d6`, `#c98a00` and `#f2c94c` on gold and coloured backgrounds.
+  The Verified chip keeps a gold seal so its cut-out tick reads against the chip in light and dark.
 - Lines never hold beer (arrows, close, menu, lists): those have no `-full` version.
 - Inline use, best for colour and animation: `<svg class="ic"><use href="#bh-save"/></svg>` with `sprite.svg` pasted once
   into index.html. Size with CSS (`.ic{width:20px;height:20px}`).
@@ -92,7 +104,8 @@ Use it in the redesign's icons stage and badges stage. Nothing here is secret, s
 | `cover` | ★ ☆ | Set as cover | yes | phosphor:image |
 | `featured` | ⭐ 🌟 | Featured lists | yes | phosphor:star |
 | `topspots` | ★ | A profile's top spots |  | phosphor:list-numbers |
-| `verified` | ✅ ✓ | Verified chip, verify | yes | phosphor:seal-check |
+| `verified` | ✅ ✓ | Verify button; half seal = unverified | yes | phosphor:seal-check |
+| `verified-cut` | ✅ | Verified chip: full seal, tick cut out |  | phosphor:seal-check (fill) + seal |
 | `unverified` | ⚠ ✗ | Unverified chip | yes | phosphor:seal-question |
 | `atrisk` | ⚠ | At risk, warnings | yes | phosphor:warning |
 | `ghost` | 👻 | Ghost pins | yes | phosphor:ghost |
@@ -213,6 +226,11 @@ Use it in the redesign's icons stage and badges stage. Nothing here is secret, s
 | Badge unlocked (in the popup) | `is-fill is-flip is-confetti` | the badge cap |
 | First spot added (first time only) | `is-fill is-pop is-confetti` | `pin-full` |
 | Hết bia marked | `is-drain` | `hetbia-report`, with `hetbia` in a `.bh-drained` layer |
+| Spot verified | `is-fill is-pop is-confetti is-light` | `verified-full` |
+
+**Spot verified.** When someone taps Verify, the seal fills, pops slightly and throws light confetti (`is-light`: four
+pieces, shorter travel). The spot's creator sees the same moment once, the next time they open that spot (remember
+which spots they've seen it on, per device).
 
 Confetti markup: `<span class="bh-confetti">` holding eight `<i style="--dx:-34px;--dy:-40px;--r:120deg;background:#f5b301">`
 (vary the values; colours gold, teal, red, cream, blue). Set `--bh-travel: 200px` on the wrapper for Phosphor-based icons and
@@ -220,7 +238,7 @@ leave the default 16px for custom ones. To play again, restart the classes:
 
 ```js
 function bhPlay(el, classes) {
-  el.classList.remove('is-fill', 'is-pop', 'is-flip', 'is-stamp', 'is-confetti', 'is-drain');
+  el.classList.remove('is-fill', 'is-pop', 'is-flip', 'is-stamp', 'is-confetti', 'is-drain', 'is-light');
   void el.offsetWidth; // restart the animation
   el.classList.add(...classes.split(' '));
 }
@@ -235,6 +253,11 @@ Animations setting adds `.no-motion` to `<html>`.
 adjust the paths at the top (`PH` in `iconset.py` and `badge_glyphs.py`, `OUT`, and `KIT` in `build_kit.py` and
 `kit_docs.py`), then run `python3 build_kit.py` and `python3 kit_docs.py`. `badge_glyphs.py` holds every badge picture;
 `iconset.py` holds the custom icons.
+
+After a redraw, run `python3 apply_states.py PH` (PH = the Phosphor `assets` folder): it sets the half levels from
+`half-levels.json`, switches the beer to the `--bh-beer` custom properties and adds `verified-cut`. The README
+sections on the state rule, beer colour, `directions`, `verified-cut` and the Spot verified moment were added by hand
+after `kit_docs.py`, so carry them over.
 
 ## Licence
 

@@ -436,9 +436,18 @@
   "label": "Verified",
   "group": "Map and spot details",
   "replaces": "✅ ✓",
-  "used_for": "Verified chip, verify",
+  "used_for": "Verify button; half seal = unverified",
   "source": "phosphor:seal-check",
   "has_full": true
+ },
+ {
+  "name": "verified-cut",
+  "label": "Verified (chip)",
+  "group": "Map and spot details",
+  "replaces": "✅",
+  "used_for": "Verified chip: full seal, tick cut out",
+  "source": "phosphor:seal-check (fill) + seal",
+  "has_full": false
  },
  {
   "name": "unverified",
