@@ -18,6 +18,7 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 **Fixed**
 - The tab bar no longer covers the add-a-spot form on phones.
+- The "Drop a pin" banner is readable in dark mode.
 
 ---
 
