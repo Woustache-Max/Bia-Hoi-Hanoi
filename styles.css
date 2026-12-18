@@ -5059,3 +5059,17 @@ html.drawer-on .drawer .dr-foot {
 .drawer .dm-switch.on {
   background: var(--gold);
 }
+
+/* Password fields: Show / Hide instead of an eye emoji. */
+.pw-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  background: none;
+  border: none;
+  color: var(--tone-gold);
+  font-size: 12px;
+  font-weight: 700;
+}

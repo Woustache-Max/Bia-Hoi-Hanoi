@@ -140,8 +140,8 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
           <option value="0">Any rating</option><option value="3">Rated 3+</option>
           <option value="4">Rated 4+</option><option value="4.5">Rated 4.5+</option></select>
         <select id="fPrice" onchange="renderList();saveFilters()">
-          <option value="0">Any price</option><option value="15000">≤15,000₫</option>
-          <option value="20000">≤20,000₫</option><option value="30000">≤30,000₫</option></select>
+          <option value="0">Any price</option><option value="15000">Up to 15,000₫</option>
+          <option value="20000">Up to 20,000₫</option><option value="30000">Up to 30,000₫</option></select>
         <label style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--muted)">
           <input type="checkbox" id="fOpen" style="width:auto" onchange="renderList();saveFilters()"> <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-opennow"/></svg> Open now</label>
         <div class="f-hinted">
@@ -163,25 +163,25 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
 <script src="app.js" defer></script>
 <div class="badge-toast" id="badgeToast"></div>
 <div id="photoLightbox" onclick="lbBgClick(event)">
-  <button class="lb-close" onclick="closeLightbox()" aria-label="Close photo">✕</button>
-  <button class="lb-nav lb-prev" id="lbPrev" onclick="lbStep(-1)" aria-label="Previous photo">‹</button>
+  <button class="lb-close" onclick="closeLightbox()" aria-label="Close photo"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
+  <button class="lb-nav lb-prev" id="lbPrev" onclick="lbStep(-1)" aria-label="Previous photo"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-back"/></svg></button>
   <img id="lbImg" src="" alt="">
-  <button class="lb-nav lb-next" id="lbNext" onclick="lbStep(1)" aria-label="Next photo">›</button>
+  <button class="lb-nav lb-next" id="lbNext" onclick="lbStep(1)" aria-label="Next photo"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-next"/></svg></button>
   <div class="lb-dots" id="lbDots"></div>
   <div class="lb-counter" id="lbCounter"></div>
   <div class="lb-caption" id="lbCaption"></div>
   <button id="lbLike" onclick="event.stopPropagation();lbLike()" style="margin-top:12px;border:none;border-radius:20px;padding:9px 20px;font-size:14px;font-weight:700;cursor:pointer;background:var(--gold);color:#000"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-like"/></svg> Like photo</button>
-  <button id="lbReport" onclick="event.stopPropagation();lbReport()" style="margin-top:12px;margin-left:8px;border:none;border-radius:20px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.16);color:#fff">⚑ Report</button>
+  <button id="lbReport" onclick="event.stopPropagation();lbReport()" style="margin-top:12px;margin-left:8px;border:none;border-radius:20px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.16);color:#fff"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-report-full"/></svg> Report</button>
 </div>
 <div id="welcomeOverlay" class="hidden">
   <div class="welcome-card" id="welcomeCard">
-    <div class="welcome-logo">🍺</div>
+    <div class="welcome-logo"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-glass-full"/></svg></div>
     <h2>Bác Hơi</h2>
     <p class="sub">Vietnam's bia hơi map, born in Hanoi</p>
     <div class="welcome-features">
-      <div class="wf"><span class="wf-icon">🗺️</span><div class="wf-text"><strong>Explore the map</strong><span>Find bia hơi spots near you across Vietnam</span></div></div>
-      <div class="wf"><span class="wf-icon">⭐</span><div class="wf-text"><strong>Add &amp; rate spots</strong><span>Pin a spot we're missing and share your honest take</span></div></div>    </div>
-    <button type="button" class="btn-welcome" id="welcomeMainBtn" onclick="acceptWelcome()">I'm 18+, explore the map 🍺</button>
+      <div class="wf"><span class="wf-icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-areas-full"/></svg></span><div class="wf-text"><strong>Explore the map</strong><span>Find bia hơi spots near you across Vietnam</span></div></div>
+      <div class="wf"><span class="wf-icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-review-full"/></svg></span><div class="wf-text"><strong>Add &amp; rate spots</strong><span>Pin a spot we're missing and share your honest take</span></div></div>    </div>
+    <button type="button" class="btn-welcome" id="welcomeMainBtn" onclick="acceptWelcome()">I'm 18+, explore the map <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-glass-full"/></svg></button>
     <button type="button" class="btn-welcome-2" onclick="acceptWelcome(true)">Sign in</button>
     <div class="welcome-age">
       <p>By continuing you confirm you're 18 or older and agree to our <a onclick="showTerms()">Terms of Use</a> and <a onclick="showPrivacy()">Privacy Policy</a>. Please enjoy responsibly.</p>
@@ -191,10 +191,10 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
 </div>
 
 <div id="pwaPrompt">
-  <span style="font-size:22px">📲</span>
+  <span style="font-size:22px;display:inline-flex"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-install-full"/></svg></span>
   <span class="pwa-text">Add <b>Bác Hơi</b> to your home screen</span>
   <button class="pwa-install" id="pwaInstallBtn">Install</button>
-  <button class="pwa-dismiss" id="pwaDismissBtn" aria-label="Dismiss install message">✕</button>
+  <button class="pwa-dismiss" id="pwaDismissBtn" aria-label="Dismiss install message"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
 </div>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "9c590fe19bb64b30bb0cc5b94f323eb5"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

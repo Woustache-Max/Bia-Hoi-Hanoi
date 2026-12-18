@@ -325,7 +325,7 @@ async function introduceQuests() {
     return;
   }
   modal(
-    '<div style="text-align:center"><div style="font-size:42px;margin-bottom:6px">🎯</div>' +
+    '<div style="text-align:center"><div style="font-size:42px;margin-bottom:6px">' + ic('cap-full') + '</div>' +
       '<h2 style="margin:0 0 8px">Nice, your first check-in!</h2>' +
       '<p style="font-size:14px;color:var(--muted);margin:0 0 14px">Checking in, reviewing and adding spots all earn badges. See what you can go for next.</p>' +
       '<button class="btn-gold" style="width:100%" onclick="closeModal();showQuests()">See Badges &amp; Quests</button>' +
@@ -364,7 +364,7 @@ function setHetBia(spotId, on) {
     return;
   }
   window._hetBiaBusy = true;
-  showToast('📍 Checking your location…', 2000);
+  showToast(ic('locate') + ' Checking your location…', 2000);
   navigator.geolocation.getCurrentPosition(
     async (p) => {
       try {
@@ -404,7 +404,7 @@ function setHetBia(spotId, on) {
         if (row) s.hetBiaAt = row.het_bia_at || null;
         drawMarkers();
         showDetail(spotId);
-        showToast(on ? '🚫 Marked Hết bia. Thanks for the tip!' : "🍺 Beer's back. Thanks!");
+        showToast(on ? ic('hetbia') + ' Marked Hết bia. Thanks for the tip!' : ic('glass-full') + " Beer's back. Thanks!");
       } finally {
         window._hetBiaBusy = false;
       }
@@ -472,7 +472,7 @@ async function checkIn(spotId) {
     showToast('Location not available on this device.');
     return;
   }
-  showToast('📍 Checking your location…', 2000);
+  showToast(ic('locate') + ' Checking your location…', 2000);
   navigator.geolocation.getCurrentPosition(
     async (p) => {
       const d = dist(p.coords.latitude, p.coords.longitude, s.lat, s.lng);
@@ -495,7 +495,7 @@ async function checkIn(spotId) {
           .gte('created_at', since)
           .limit(1);
         if (recent && recent.length) {
-          showToast('You already checked in here recently. 🍺');
+          showToast('You already checked in here recently. ' + ic('checkin-full'));
           return;
         }
       } catch (e) {}
@@ -512,7 +512,7 @@ async function checkIn(spotId) {
         return;
       }
       if (result === 'too soon') {
-        showToast('You already checked in here recently. 🍺');
+        showToast('You already checked in here recently. ' + ic('checkin-full'));
         return;
       }
       if (result === 'too far') {
@@ -531,7 +531,7 @@ async function checkIn(spotId) {
       s.lastCheckinAt = new Date().toISOString();
       (_myCheckins = _myCheckins || {})[spotId] = s.lastCheckinAt;
       checkBadges();
-      showToast('✅ Checked in. Thanks for keeping the record fresh!');
+      showToast(ic('success-full') + ' Checked in. Thanks for keeping the record fresh!');
       // Checking in from the peek leaves it a peek.
       if (document.getElementById('sidebar').classList.contains('peek'))
         peekDetail(spotId, true);
@@ -955,7 +955,7 @@ function openInbox() {
         text: 'Likes on your photos, replies and helpful votes on your reviews will show up here.',
       });
   modal(
-    '<h2 style="margin:0 0 12px;font-size:18px">🔔 Notifications</h2><div class="scroll-fade" style="max-height:60vh;overflow-y:auto;margin:0 -4px;padding:0 4px">' +
+    '<h2 style="margin:0 0 12px;font-size:18px">' + ic('bell-full') + ' Notifications</h2><div class="scroll-fade" style="max-height:60vh;overflow-y:auto;margin:0 -4px;padding:0 4px">' +
       items +
       '</div>',
   );
@@ -1018,9 +1018,9 @@ async function checkAndUpgrade() {
     profilesCache[cur.id] = cur;
     setUserLabel();
     if (typeof fireConfetti === 'function') fireConfetti();
-    modal(`<h2>🎉 You're now Active!</h2>
+    modal(`<h2>${ic('celebrate-full')} You're now Active!</h2>
       <p>You've contributed enough to unlock full reviews and trusted status. Your spots will now be auto-verified. Thanks for helping build the map!</p>
-      <button class="btn-gold" style="width:100%;margin-top:10px" onclick="closeModal()">Let's go 🍺</button>`);
+      <button class="btn-gold" style="width:100%;margin-top:10px" onclick="closeModal()">Let's go ${ic('celebrate-full')}</button>`);
   }
 }
 function questProgressHTML(uid, role) {
@@ -1029,17 +1029,17 @@ function questProgressHTML(uid, role) {
   const aRev = done ? QUEST_A_REVIEWS : Math.min(reviewCount, QUEST_A_REVIEWS);
   const aDone = done || reviewCount >= QUEST_A_REVIEWS;
   const subtitle = done
-    ? '<span style="color:var(--green);font-size:12px">&#10003; Completed: Active status unlocked</span>'
+    ? '<span style="color:var(--green);font-size:12px">' + ic('confirm') + ' Completed: Active status unlocked</span>'
     : '<span style="font-size:12px;color:var(--muted)">Write ' +
       QUEST_A_REVIEWS +
       ' reviews to unlock full-length reviews and auto-verified spots.</span>';
   return `<div class="quest-box">
     <h4 style="display:flex;justify-content:space-between;align-items:center;margin:0 0 6px">
-      <span>&#128506; Quest: Active status</span>
+      <span>${ic('areas-full')} Quest: Active status</span>
     </h4>
     <div style="margin-bottom:10px">${subtitle}</div>
     <div class="quest-path">
-      <div class="label" style="color:${aDone ? 'var(--green)' : 'var(--ink)'}">Write ${QUEST_A_REVIEWS} reviews ${aDone ? '&#10003;' : ''}</div>
+      <div class="label" style="color:${aDone ? 'var(--green)' : 'var(--ink)'}">Write ${QUEST_A_REVIEWS} reviews ${aDone ? ic('confirm') : ''}</div>
       <div class="q-step"><span>Reviews written</span><span>${aRev}/${QUEST_A_REVIEWS}</span></div>
       <div class="q-bar"><div class="q-bar-fill${aRev >= QUEST_A_REVIEWS ? ' done' : ''}" style="width:${(aRev / QUEST_A_REVIEWS) * 100}%"></div></div>
     </div>
@@ -1307,7 +1307,7 @@ function svGalScroll(g) {
     d.setAttribute('aria-current', x === i ? 'true' : 'false');
   });
   const c = hero.querySelector('.sv-count');
-  if (c) c.textContent = '📷 ' + (i + 1) + ' / ' + n;
+  if (c) c.innerHTML = ic('gallery') + ' ' + (i + 1) + ' / ' + n;
 }
 function svGalGo(btn, i) {
   const g = btn.closest('.sv-hero').querySelector('.sv-gallery');
@@ -1524,7 +1524,7 @@ function spotViewHTML(s) {
         </section>
       </div>
     </div></div>
-    <button type="button" class="sv-expand" onclick="expandFromPeek()">View full details <span aria-hidden="true">↑</span></button>
+    <button type="button" class="sv-expand" onclick="expandFromPeek()">View full details <span aria-hidden="true">${ic('up')}</span></button>
   </div>`;
 }
 /* ── SPOTS: pin-drop confirmation (part of Add Spot flow) ── */
@@ -1536,11 +1536,11 @@ function showPinConfirmBar(lat, lng) {
   if (sub) sub.textContent = 'Drag the pin or tap the map, then confirm';
   const bar = document.createElement('div');
   bar.id = 'pinConfirmBar';
-  bar.innerHTML = `<div class="pcb-label">📍 Confirm this location?</div>
+  bar.innerHTML = `<div class="pcb-label">${ic('pin-full')} Confirm this location?</div>
     <div class="pcb-coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
     <div class="pcb-btns">
-      <button class="pcb-confirm" onclick="acceptPin()">✓ Confirm location</button>
-      <button class="pcb-move" onclick="movePinAgain()">↺ Move pin</button>
+      <button class="pcb-confirm" onclick="acceptPin()">${ic('confirm')} Confirm location</button>
+      <button class="pcb-move" onclick="movePinAgain()">${ic('movepin')} Move pin</button>
     </div>`;
   document.body.appendChild(bar);
   saveAddDraft();
@@ -1670,13 +1670,13 @@ function drawMarkers() {
         gm.bindPopup(
           '<div style="padding:6px 8px"><b style="font-size:14px">' +
             esc(spotTitle(s)) +
-            '</b><div style="color:#888;font-size:11px;margin:3px 0">🕯️ Closed' +
+            '</b><div style="color:#888;font-size:11px;margin:3px 0">' + ic('candle-full') + ' Closed' +
             (s.closedAt ? ' · ' + s.closedAt : '') +
             '</div><button onclick="map.closePopup();innerWidth<=680?peekDetail(\'' +
             s.id +
             "'):showDetail('" +
             s.id +
-            '\')" style="background:#8a8272;color:#fff;border:none;border-radius:7px;padding:5px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View →</button></div>',
+            '\')" style="background:#8a8272;color:#fff;border:none;border-radius:7px;padding:5px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View ' + ic('next') + '</button></div>',
           { maxWidth: 200, className: 'bh-popup' },
         );
         cluster.addLayer(gm);
@@ -2255,7 +2255,7 @@ function renderListBody() {
   showResultBar(0, 0);
   if (!spots.length) {
     body.innerHTML =
-      '<div class="empty-note">🍺 No spots yet.<br><br><b>Sign in</b>, then tap <b>+ Add spot</b> to put the first bia hơi on the map!</div>';
+      '<div class="empty-note">' + ic('glass-full') + ' No spots yet.<br><br><b>Sign in</b>, then tap <b>+ Add spot</b> to put the first bia hơi on the map!</div>';
     return;
   }
   const hanoiHidden =
@@ -2526,7 +2526,7 @@ function restoreReviewDraft(id) {
 }
 function photoStripHTML(s) {
   const admin = cur && cur.role === 'admin';
-  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img src="${esc(p.url)}" onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">✕</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? '★ Cover' : '☆ Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? ic('like-full') : ic('like')}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet. Be the first to add one!</div>';
+  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img src="${esc(p.url)}" onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">${ic('delete-full')}</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? ic('cover-full') + ' Cover' : ic('cover') + ' Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? ic('like-full') : ic('like')}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet. Be the first to add one!</div>';
 }
 async function showDetail(id) {
   clearEditPin();
@@ -2713,7 +2713,7 @@ async function saveHours(id) {
     closeModal();
     showDetail(id);
     drawMarkers();
-    showToast('🕓 Hours saved');
+    showToast(ic('hours-full') + ' Hours saved');
     return;
   }
   const { data, error } = await db.rpc('suggest_hours', {
@@ -2735,7 +2735,7 @@ async function saveHours(id) {
     return showAuthError("Couldn't send that. Please try again.");
   if (msg[data]) return showAuthError(msg[data]);
   closeModal();
-  showToast('🕓 Thanks! An admin will check your suggestion.');
+  showToast(ic('hours-full') + ' Thanks! An admin will check your suggestion.');
 }
 /* ── NICKNAMES: suggest, +1, withdraw ─────────────────────────────────
    The spot's creator and admins set the nickname in the edit form. Anyone else
@@ -2957,19 +2957,19 @@ function reviewHTML(s, r) {
         .map((rep) => {
           const rn = esc((profilesCache[rep.user_id] || {}).name || 'User');
           const own = cur && cur.id === rep.user_id;
-          return `<div class="reply-item"><span class="reply-who">${rn}:</span> ${esc(rep.body)}${own ? ` <button class="vote" style="color:var(--red)" onclick="deleteReply('${rep.id}','${r.id}','${s.id}')">delete</button>` : ''}${!own && cur ? ` <button class="vote" onclick="reportContent('reply','${rep.id}','reply')">⚑ Report</button>` : ''}</div>`;
+          return `<div class="reply-item"><span class="reply-who">${rn}:</span> ${esc(rep.body)}${own ? ` <button class="vote" style="color:var(--red)" onclick="deleteReply('${rep.id}','${r.id}','${s.id}')">delete</button>` : ''}${!own && cur ? ` <button class="vote" onclick="reportContent('reply','${rep.id}','reply')">${ic('report-full')} Report</button>` : ''}</div>`;
         })
         .join('')}</div>`
     : '';
   const canReply = cur && (cur.role === 'active' || cur.role === 'admin');
   const replyBtn = canReply
-    ? ` · <button class="vote" onclick="toggleReplyForm('${r.id}')">💬 Reply</button>`
+    ? ` · <button class="vote" onclick="toggleReplyForm('${r.id}')">${ic('reply-full')} Reply</button>`
     : '';
   const replyFormHtml = canReply
     ? `<div id="rf_${r.id}" style="display:none;margin-top:6px"><textarea class="reply-textarea" id="rt_${r.id}" placeholder="Write a reply…"></textarea><div style="display:flex;gap:6px;margin-top:4px"><button class="btn-gold btn-sm" style="font-size:12px" onclick="submitReply('${r.id}','${s.id}')">Post</button><button class="btn-line btn-sm" style="font-size:12px" onclick="toggleReplyForm('${r.id}')">Cancel</button></div></div>`
     : '';
   const reportBtn = cur && r.userId !== cur.id
-    ? ` · <button class="vote" onclick="reportContent('review','${r.id}','review')">⚑ Report</button>`
+    ? ` · <button class="vote" onclick="reportContent('review','${r.id}','review')">${ic('report-full')} Report</button>`
     : '';
   return `<div class="review" id="rv-${r.id}">
     <div class="who"><span>${whoLink}${avgBadge}${countedReviews(s).includes(r) ? '' : ' <small style="color:var(--muted);font-weight:400">Earlier review, not counted</small>'}</span>
@@ -2977,7 +2977,7 @@ function reviewHTML(s, r) {
     <div class="rgrid">${RCATS.filter((c) => r.ratings[c[0]] > 0)
       .map(
         (c) =>
-          `<span><b style="font-size:13px">${r.ratings[c[0]]}🍺</b> <span style="color:var(--muted)">${c[1]}</span></span>`,
+          `<span><b style="font-size:13px">${r.ratings[c[0]]}${ic('glass-full')}</b> <span style="color:var(--muted)">${c[1]}</span></span>`,
       )
       .join('')}</div>
     ${r.txt ? (r.txt.length > 200 ? `<div class="txt">${esc(r.txt.slice(0, 200))}<span id="txe_${r.id}">… </span><span id="txm_${r.id}" style="display:none">${esc(r.txt.slice(200))} </span><button class="vote" id="txb_${r.id}" onclick="toggleMore('${r.id}')">Read more</button></div>` : `<div class="txt">${esc(r.txt)}</div>`) : ''}
@@ -3045,11 +3045,11 @@ function reviewFormHTML(id) {
     : '';
   const oninput = `oninput="saveReviewDraft('${id}')${isNewcomer ? ';updateCharCount(this)' : ''}"`;
   return `<div>
-    ${isNewcomer ? `<div class="hint-upgrade">✨ Write reviews (up to ${NEWCOMER_CHAR_LIMIT} chars). Complete the quest in your profile to unlock full reviews!</div>` : ''}
+    ${isNewcomer ? `<div class="hint-upgrade">${ic('latest-full')} Write reviews (up to ${NEWCOMER_CHAR_LIMIT} chars). Complete the quest in your profile to unlock full reviews!</div>` : ''}
     ${RCATS.map(
       (c) => `
     <div class="rate-row"><span class="lbl">${c[1]}</span>
-      <span class="gpick" id="gp_${c[0]}">${[1, 2, 3, 4, 5].map((i) => `<span onclick="pick('${c[0]}',${i})">🍺</span>`).join('')}<span class="clr" onclick="pick('${c[0]}',0)">clear</span></span></div>`,
+      <span class="gpick" id="gp_${c[0]}">${[1, 2, 3, 4, 5].map((i) => `<span onclick="pick('${c[0]}',${i})">${ic('glass-full')}</span>`).join('')}<span class="clr" onclick="pick('${c[0]}',0)">clear</span></span></div>`,
     ).join('')}
     <div class="rv-thoughts">
       <div class="rv-thoughts-lbl">Your thoughts${textNote}</div>
@@ -3097,7 +3097,7 @@ function editReview(sid, rid) {
   modal(`<h2 style="margin:0 0 10px;font-size:18px">Edit your review</h2>
     ${RCATS.map(
       (c) => `<div class="rate-row"><span class="lbl">${c[1]}</span>
-      <span class="gpick" id="egp_${c[0]}">${[1, 2, 3, 4, 5].map((i) => `<span onclick="epick('${c[0]}',${i})">🍺</span>`).join('')}<span class="clr" onclick="epick('${c[0]}',0)">clear</span></span></div>`,
+      <span class="gpick" id="egp_${c[0]}">${[1, 2, 3, 4, 5].map((i) => `<span onclick="epick('${c[0]}',${i})">${ic('glass-full')}</span>`).join('')}<span class="clr" onclick="epick('${c[0]}',0)">clear</span></span></div>`,
     ).join('')}
     <textarea id="eRevTxt" style="width:100%;padding:8px 10px;border:1.5px solid var(--line-2);border-radius:var(--r-sm);font-size:14px;font-family:inherit;resize:vertical;min-height:72px;margin-top:8px">${esc(r.txt || '')}</textarea>
     <button class="btn-gold" style="width:100%;margin-top:10px" onclick="saveReviewEdit()">Save changes</button>
@@ -3137,7 +3137,7 @@ async function saveReviewEdit() {
   r.txt = txt;
   closeModal();
   showDetail(sid);
-  showToast('✅ Review updated.');
+  showToast(ic('success-full') + ' Review updated.');
 }
 
 async function submitReview(id) {
@@ -3267,7 +3267,7 @@ async function uploadPhoto(spotId) {
   }
   window._pendingUploadSpotId = spotId;
   modal(
-    '<h2>📷 Add a Photo</h2>' +
+    '<h2>' + ic('photos-full') + ' Add a Photo</h2>' +
       '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Photos are shrunk before upload, so they load fast.</p>' +
       '<button class="btn-gold" style="width:100%" onclick="proceedUpload()">Choose Photo & Upload</button>' +
       '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal()">Cancel</button>',
@@ -3337,7 +3337,7 @@ async function proceedUpload() {
       return showToast(
         'That image is very large (max 25 MB). Please pick a smaller one.',
       );
-    showToast('⏳ Optimising photo…', 8000);
+    showToast(ic('wait', 'ic-spin') + ' Optimising photo…', 8000);
     let upload;
     try {
       upload = await compressImage(file, 1280, 0.75, 900);
@@ -3345,7 +3345,7 @@ async function proceedUpload() {
       return showToast('Could not process that image. Please try another.');
     }
     const path = spotId + '/' + cur.id + '_' + Date.now() + '.jpg';
-    showToast('⏳ Uploading photo…', 10000);
+    showToast(ic('wait', 'ic-spin') + ' Uploading photo…', 10000);
     const { error: upErr } = await db.storage
       .from('spot-photos')
       .upload(path, upload, {
@@ -3385,7 +3385,7 @@ async function proceedUpload() {
       strip.innerHTML = photoStripHTML(spot);
       svRefreshHero(spot);
     }
-    showToast('✅ Photo added.');
+    showToast(ic('success-full') + ' Photo added.');
   };
   input.click();
 }
@@ -3741,21 +3741,21 @@ function spotMoreMenu(id) {
     btns +=
       '<button class="btn-line" style="width:100%;margin-bottom:8px" onclick="closeModal();addToList(\'' +
       id +
-      '\')">➕ Add to list</button>';
+      '\')">' + ic('addtolist') + ' Add to list</button>';
   btns +=
     '<button class="btn-line" style="width:100%;margin-bottom:8px" onclick="closeModal();reportSpot(\'' +
     id +
-    '\')">⚑ Report</button>';
+    '\')">' + ic('report-full') + ' Report</button>';
   if (canEdit)
     btns +=
       '<button class="btn-line" style="width:100%;margin-bottom:8px" onclick="closeModal();startAdd(\'' +
       id +
-      '\')">✎ Edit</button>';
+      '\')">' + ic('edit') + ' Edit</button>';
   if (admin)
     btns +=
       '<button class="btn-line" style="width:100%;margin-bottom:8px" onclick="closeModal();setStatus(\'' +
       id +
-      '\')">⚙ Status</button>' +
+      '\')">' + ic('settings-full') + ' Status</button>' +
       '<button class="btn-delete-forever" style="width:100%;margin-bottom:8px" onclick="closeModal();delSpot(\'' +
       id +
       '\')">Delete forever</button>';
@@ -3773,20 +3773,20 @@ function reportSpot(id) {
   window._reportReason = '';
   const s = byId(id);
   const reasons = [
-    ['Closed down', '🚫'],
-    ['Might be closing', '⏳'],
-    ['Wrong location', '📍'],
-    ['Duplicate listing', '👯'],
-    ['Inappropriate content', '⚠️'],
-    ['Other', '✏️'],
+    ['Closed down', 'candle-full'],
+    ['Might be closing', 'closing-full'],
+    ['Wrong location', 'wrongloc'],
+    ['Duplicate listing', 'duplicate-full'],
+    ['Inappropriate content', 'inapprop'],
+    ['Other', 'other-full'],
   ];
   modal(`
     <div style="display:flex;align-items:center;gap:8px;margin:0 0 2px">
-      <span style="font-size:20px">⚑</span><h2 style="margin:0;font-size:18px">Report this spot</h2>
+      <span style="font-size:20px;display:inline-flex">${ic('report-full')}</span><h2 style="margin:0;font-size:18px">Report this spot</h2>
     </div>
     <p style="font-size:13px;color:var(--muted);margin:2px 0 14px">${s ? '“' + esc(spotTitle(s) || 'this spot') + '”: ' : ''}help keep the map accurate. What's wrong?</p>
     <div id="reportReasons" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
-      ${reasons.map(([r, e]) => `<button type="button" class="report-reason" data-r="${r}" onclick="pickReportReason(this)" style="display:flex;align-items:center;gap:10px;text-align:left;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s"><span style="font-size:16px">${e}</span>${r}</button>`).join('')}
+      ${reasons.map(([r, e]) => `<button type="button" class="report-reason" data-r="${r}" onclick="pickReportReason(this)" style="display:flex;align-items:center;gap:10px;text-align:left;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s"><span style="font-size:16px;display:inline-flex">${ic(e)}</span>${r}</button>`).join('')}
     </div>
     <textarea id="reportDetails" placeholder="Add any details (optional)…" style="width:100%;box-sizing:border-box;min-height:66px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;background:var(--card);color:var(--ink);resize:vertical"></textarea>
     <button id="reportSubmitBtn" class="btn-gold" style="width:100%;margin-top:14px;padding:11px;font-weight:800;border-radius:10px" onclick="submitReport('${id}')">Submit report</button>
@@ -3845,7 +3845,7 @@ async function submitReport(id) {
       },
     ];
   closeModal();
-  showToast('✅ Report sent. Thanks, an admin will review it.');
+  showToast(ic('success-full') + ' Report sent. Thanks, an admin will review it.');
 }
 /* ============================================================
    LISTS — curated, shareable collections of spots
@@ -3892,10 +3892,10 @@ function listCardHTML(l) {
   return (
     '<div class="list-item" onclick="showListDetail(\'' +
     l.id +
-    '\')"><div class="list-thumb-ph">📋</div><div class="list-text"><h3>' +
+    '\')"><div class="list-thumb-ph">' + ic('lists') + '</div><div class="list-text"><h3>' +
     esc(l.name) +
     (l.is_featured
-      ? ' <span class="chip verified" style="font-size:10px">⭐ Featured</span>'
+      ? ' <span class="chip verified" style="font-size:10px">' + ic('featured-full') + ' Featured</span>'
       : '') +
     '</h3><div class="meta"><span>' +
     (l.is_public ? 'Public' : 'Private') +
@@ -3910,12 +3910,12 @@ async function showLists(uid) {
     if (_tb) _tb.style.display = 'none';
   }
   document.getElementById('sidebarBody').innerHTML =
-    '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
   const isOwn = cur && cur.id === uid;
   const lists = await fetchListsFor(uid, isOwn);
   const u = userById(uid) || {};
   const head =
-    '<span class="back" onclick="bhBack()">← All spots</span><h2 style="margin:4px 0 10px">📋 ' +
+    '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><h2 style="margin:4px 0 10px">' + ic('lists') + ' ' +
     (isOwn ? 'My Lists' : esc(u.name || 'Their') + '’s Lists') +
     '</h2>';
   const createBtn = isOwn
@@ -3940,17 +3940,17 @@ async function showListDetail(listId) {
     if (_tb) _tb.style.display = 'none';
   }
   document.getElementById('sidebarBody').innerHTML =
-    '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
   const l = await fetchList(listId);
   if (!l) {
     document.getElementById('sidebarBody').innerHTML =
-      '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:40px 20px"><div style="font-size:36px;margin-bottom:8px">📋</div><h2 style="margin:0 0 8px">List not found</h2><p style="color:var(--muted);font-size:14px">It may be private or have been deleted.</p></div></div>';
+      '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:40px 20px"><div style="font-size:36px;margin-bottom:8px">' + ic('lists') + '</div><h2 style="margin:0 0 8px">List not found</h2><p style="color:var(--muted);font-size:14px">It may be private or have been deleted.</p></div></div>';
     return;
   }
   const isOwner = cur && cur.id === l.owner_id;
   if (!l.is_public && !l.is_featured && !isOwner) {
     document.getElementById('sidebarBody').innerHTML =
-      '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:40px 20px"><div style="font-size:36px;margin-bottom:8px">🔒</div><h2 style="margin:0 0 8px">Private list</h2></div></div>';
+      '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:40px 20px"><div style="font-size:36px;margin-bottom:8px">' + ic('private-full') + '</div><h2 style="margin:0 0 8px">Private list</h2></div></div>';
     return;
   }
   const items = await fetchListItems(listId);
@@ -3959,10 +3959,10 @@ async function showListDetail(listId) {
     .filter((x) => x.spot);
   const owner = userById(l.owner_id) || {};
   const head =
-    '<span class="back" onclick="bhBack()">← All spots</span>' +
-    '<h2 style="margin:4px 0 2px">📋 ' +
+    '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span>' +
+    '<h2 style="margin:4px 0 2px">' + ic('lists') + ' ' +
     esc(l.name) +
-    (l.is_featured ? ' <span style="font-size:13px">⭐</span>' : '') +
+    (l.is_featured ? ' <span style="font-size:13px">' + ic('featured-full') + '</span>' : '') +
     '</h2>' +
     (l.description
       ? '<div style="font-size:13px;color:var(--muted);margin-bottom:6px">' +
@@ -3985,14 +3985,14 @@ async function showListDetail(listId) {
       '<button class="btn-line btn-sm" onclick="toggleListPublic(\'' +
       listId +
       '\')">' +
-      (l.is_public ? '🔒 Make private' : '🌐 Make public') +
+      (l.is_public ? ic('private-full') + ' Make private' : ic('public-full') + ' Make public') +
       '</button>' +
       '<button class="btn-line btn-sm" onclick="editListInfo(\'' +
       listId +
-      '\')">✎ Edit</button>' +
+      '\')">' + ic('edit') + ' Edit</button>' +
       '<button class="btn-line btn-sm" style="color:var(--red)" onclick="deleteListConfirm(\'' +
       listId +
-      '\')">🗑 Delete</button>' +
+      '\')">' + ic('delete-full') + ' Delete</button>' +
       '</div>'
     : '';
   const adminControls =
@@ -4002,14 +4002,14 @@ async function showListDetail(listId) {
         '\',' +
         !l.is_featured +
         ')">' +
-        (l.is_featured ? '⭐ Unfeature' : '⭐ Feature this list') +
+        (l.is_featured ? ic('featured-full') + ' Unfeature' : ic('featured-full') + ' Feature this list') +
         '</button>'
       : '';
   const shareBtn =
     l.is_public || l.is_featured
       ? '<button class="btn-gold btn-sm" style="margin-bottom:12px;width:100%" onclick="shareList(\'' +
         listId +
-        '\')">📲 Share this list</button>'
+        '\')">' + ic('share-full') + ' Share this list</button>'
       : '';
   const itemsHTML = listSpots.length
     ? listSpots
@@ -4019,7 +4019,7 @@ async function showListDetail(listId) {
               ? '<img class="list-thumb" src="' +
                 esc(s.photos[0].url) +
                 '" alt="" loading="lazy">'
-              : '<div class="list-thumb-ph">🍺</div>';
+              : '<div class="list-thumb-ph">' + ic('glass-full') + '</div>';
           const av = spotAvg(s);
           const avHtml = av
             ? '<span class="rate-pill">' + scoreGlass(av) + '</span>'
@@ -4032,14 +4032,14 @@ async function showListDetail(listId) {
               listId +
               "','" +
               s.id +
-              '\',-1)">▲</button>' +
+              '\',-1)" aria-label="Move up">' + ic('up') + '</button>' +
               '<button class="vote" style="padding:1px 6px;font-size:11px"' +
               (i === listSpots.length - 1 ? ' disabled' : '') +
               ' onclick="reorderListItem(\'' +
               listId +
               "','" +
               s.id +
-              '\',1)">▼</button>' +
+              '\',1)" aria-label="Move down">' + ic('down') + '</button>' +
               '</div>'
             : '';
           const removeBtn = isOwner
@@ -4047,7 +4047,7 @@ async function showListDetail(listId) {
               listId +
               "','" +
               s.id +
-              '\')">✕</button>'
+              '\')">' + ic('close') + '</button>'
             : '';
           return (
             '<div class="list-item" style="align-items:center" onclick="showDetail(\'' +
@@ -4068,7 +4068,7 @@ async function showListDetail(listId) {
         })
         .join('')
     : '<div class="txt-muted" style="padding:12px 2px">No spots in this list yet.' +
-      (isOwner ? ' Add spots via a spot’s ⋯ More menu.' : '') +
+      (isOwner ? ' Add spots via a spot’s ' + ic('more') + ' More menu.' : '') +
       '</div>';
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel">' +
@@ -4110,9 +4110,9 @@ async function submitCreateList() {
     await db
       .from('list_items')
       .insert({ list_id: data.id, spot_id: pending, position: 0 });
-    showToast('✅ List created and spot added.');
+    showToast(ic('success-full') + ' List created and spot added.');
   } else {
-    showToast('✅ List created.');
+    showToast(ic('success-full') + ' List created.');
   }
   checkBadges();
   showListDetail(data.id);
@@ -4144,7 +4144,7 @@ async function submitEditList(listId) {
     .eq('id', listId);
   if (error) return alert('Error: ' + error.message);
   closeModal();
-  showToast('✅ List updated.');
+  showToast(ic('success-full') + ' List updated.');
   showListDetail(listId);
 }
 async function toggleListPublic(listId) {
@@ -4161,7 +4161,7 @@ async function deleteListConfirm(listId) {
   if (!confirm('Delete this list? This cannot be undone.')) return;
   const { error } = await db.from('lists').delete().eq('id', listId);
   if (error) return alert('Error: ' + error.message);
-  showToast('🗑 List deleted.');
+  showToast(ic('delete-full') + ' List deleted.');
   showLists(cur.id);
 }
 async function removeFromList(listId, spotId) {
@@ -4227,7 +4227,7 @@ async function showFeaturedLists() {
     if (_tb) _tb.style.display = 'none';
   }
   document.getElementById('sidebarBody').innerHTML =
-    '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
   let lists = [];
   try {
     const { data } = await db
@@ -4238,7 +4238,7 @@ async function showFeaturedLists() {
     lists = data || [];
   } catch (e) {}
   const head =
-    '<span class="back" onclick="bhBack()">← All spots</span><h2 style="margin:4px 0 10px">🌟 Featured Lists</h2>';
+    '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><h2 style="margin:4px 0 10px">' + ic('featured-full') + ' Featured Lists</h2>';
   const body = lists.length
     ? lists.map(listCardHTML).join('')
     : '<div class="txt-muted" style="padding:12px 2px">No featured lists yet. Check back soon!</div>';
@@ -4252,7 +4252,7 @@ async function adminToggleFeatured(listId, newVal) {
     .update({ is_featured: newVal })
     .eq('id', listId);
   if (error) return alert('Error: ' + error.message);
-  showToast(newVal ? '⭐ List featured.' : 'List unfeatured.');
+  showToast(newVal ? ic('featured-full') + ' List featured.' : 'List unfeatured.');
   showListDetail(listId);
 }
 async function addToList(spotId) {
@@ -4321,7 +4321,7 @@ async function toggleSpotInList(checkbox, spotId) {
       checkbox.checked = false;
       return alert('Error: ' + error.message);
     }
-    showToast('✅ Added to list.');
+    showToast(ic('success-full') + ' Added to list.');
   } else {
     const { error } = await db
       .from('list_items')
@@ -4341,12 +4341,12 @@ function createListThenAdd(spotId) {
 }
 /* ── Generic content reporting (reviews, photos, replies) ── */
 const REPORT_REASONS = [
-  ['Spam or advertising', '📢'],
-  ['Offensive or abusive', '⚠️'],
-  ['Off-topic or wrong info', '❓'],
-  ['Inappropriate photo', '🔞'],
-  ['Duplicate', '👯'],
-  ['Other', '✏️'],
+  ['Spam or advertising', 'spam-full'],
+  ['Offensive or abusive', 'inapprop'],
+  ['Off-topic or wrong info', 'info-full'],
+  ['Inappropriate photo', 'inapprop'],
+  ['Duplicate', 'duplicate-full'],
+  ['Other', 'other-full'],
 ];
 function reportContent(type, id, label) {
   if (!cur) {
@@ -4362,11 +4362,11 @@ function reportContent(type, id, label) {
   );
   modal(`
     <div style="display:flex;align-items:center;gap:8px;margin:0 0 2px">
-      <span style="font-size:20px">⚑</span><h2 style="margin:0;font-size:18px">Report this ${titles[type] || 'content'}</h2>
+      <span style="font-size:20px">${ic('report-full')}</span><h2 style="margin:0;font-size:18px">Report this ${titles[type] || 'content'}</h2>
     </div>
     <p style="font-size:13px;color:var(--muted);margin:2px 0 14px">${label ? '“' + esc(label) + '”: ' : ''}thanks for helping keep Bác Hơi friendly. What's wrong?</p>
     <div id="reportReasons" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
-      ${reasons.map(([r, e]) => `<button type="button" class="report-reason" data-r="${r}" onclick="pickReportReason(this)" style="display:flex;align-items:center;gap:10px;text-align:left;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s"><span style="font-size:16px">${e}</span>${r}</button>`).join('')}
+      ${reasons.map(([r, e]) => `<button type="button" class="report-reason" data-r="${r}" onclick="pickReportReason(this)" style="display:flex;align-items:center;gap:10px;text-align:left;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s"><span style="font-size:16px;display:inline-flex">${ic(e)}</span>${r}</button>`).join('')}
     </div>
     <textarea id="reportDetails" placeholder="Add any details (optional)…" style="width:100%;box-sizing:border-box;min-height:66px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;background:var(--card);color:var(--ink);resize:vertical"></textarea>
     <button id="reportSubmitBtn" class="btn-gold" style="width:100%;margin-top:14px;padding:11px;font-weight:800;border-radius:10px" onclick="submitContentReport()">Submit report</button>
@@ -4406,7 +4406,7 @@ async function submitContentReport() {
     return;
   }
   closeModal();
-  showToast('✅ Report sent. Thanks, an admin will review it.');
+  showToast(ic('success-full') + ' Report sent. Thanks, an admin will review it.');
 }
 
 async function shareSpot(id) {
@@ -4435,11 +4435,11 @@ async function shareSpot(id) {
 /* ── ADMIN: spot status / deletion ── */
 async function setStatus(id) {
   const s = byId(id);
-  modal(`<h2>Set status</h2><p>Current: ${s.status}${s.atRisk ? ' · ⚠ at-risk' : ''}</p>
+  modal(`<h2>Set status</h2><p>Current: ${s.status}${s.atRisk ? ' · ' + ic('warning-full') + ' at-risk' : ''}</p>
     <div class="seg"><button onclick="applyStatus('${id}','active')" class="${s.status === 'active' ? 'on' : ''}">Active</button>
     <button onclick="applyStatus('${id}','temp_closed')" class="${s.status === 'temp_closed' ? 'on' : ''}">Temp closed</button>
     <button onclick="applyStatus('${id}','perm_closed')" class="${s.status === 'perm_closed' ? 'on' : ''}">Closed</button></div>
-    <button class="btn-line btn-sm" style="margin-top:12px;width:100%" onclick="applyAtRisk('${id}',${s.atRisk ? 'false' : 'true'})">${s.atRisk ? '✓ At-risk (tap to clear)' : '⚠ Mark as at-risk'}</button>`);
+    <button class="btn-line btn-sm" style="margin-top:12px;width:100%" onclick="applyAtRisk('${id}',${s.atRisk ? 'false' : 'true'})">${s.atRisk ? ic('confirm') + ' At-risk (tap to clear)' : ic('warning-full') + ' Mark as at-risk'}</button>`);
 }
 
 async function applyStatus(id, st) {
@@ -4516,7 +4516,7 @@ async function creditClosureReporters(spotId, reports) {
     .upsert(rows, { onConflict: 'spot_id,user_id', ignoreDuplicates: true });
   if (error) {
     console.error('closure_credits', error);
-    showToast('⚠ Spot closed, but the reporters could not be credited.');
+    showToast(ic('warning-full') + ' Spot closed, but the reporters could not be credited.');
   }
 }
 async function applyAtRisk(id, val) {
@@ -4551,18 +4551,22 @@ async function delSpot(id) {
    ============================================================ */
 function renderAddForm(editId, lat, lng) {
   const s = editId ? byId(editId) : null;
+  // The form fills the sheet on phones, so the tab bar steps aside (closeSidebar
+  // and cancelAdd bring it back).
+  const _afi = document.getElementById('floatingIsland');
+  if (_afi && innerWidth <= 680) _afi.style.display = 'none';
   const _fd = window._addFormData || {};
   const body = document.getElementById('sidebarBody');
   body.innerHTML = `<div class="panel spot-form" style="padding-bottom:28px"><form ${s ? '' : 'id="addSpotForm" oninput="saveAddDraft()" onchange="saveAddDraft()"'} onsubmit="return false">
-    <span class="back" onclick="${s ? 'cancelEdit()' : 'cancelAdd()'}">← Cancel</span>
+    <span class="back" onclick="${s ? 'cancelEdit()' : 'cancelAdd()'}">${ic('back')} Cancel</span>
     <h2 style="font-size:20px;margin:4px 0 2px;font-weight:800">${s ? 'Edit spot' : 'Add a spot'}</h2>
     <p style="font-size:13px;color:var(--muted);margin:0 0 4px">${s ? 'Update the details below.' : 'Fill in what you know. Every field helps!'}</p>
-    ${!s && innerWidth > 680 ? '<div class="hint" style="margin:8px 0 2px">📌 Drag the pin or click the map to move it.</div>' : ''}
+    ${!s && innerWidth > 680 ? '<div class="hint" style="margin:8px 0 2px">' + ic('droppin') + ' Drag the pin or click the map to move it.</div>' : ''}
 
     ${s ? '' : whereSearchHTML()}
     <div class="form-sec-title">Basic info</div>
     <div class="form-section">
-      <div><label for="f_name">Name on the sign *</label><input id="f_name" value="${s ? esc(s.name) : esc(_fd.name || '')}" placeholder="e.g. Bia Hơi Minh" oninput="checkNickField()"><div id="f_name_err" style="display:none;color:#c62828;font-size:12px;margin-top:4px;font-weight:600">⚠ Spot name is required</div></div>
+      <div><label for="f_name">Name on the sign *</label><input id="f_name" value="${s ? esc(s.name) : esc(_fd.name || '')}" placeholder="e.g. Bia Hơi Minh" oninput="checkNickField()"><div id="f_name_err" style="display:none;color:#c62828;font-size:12px;margin-top:4px;font-weight:600">${ic('warning-full')} Spot name is required</div></div>
       ${!s || canSetHours(s) ? `<div><label for="f_nick">Nickname (optional)</label><input id="f_nick" maxlength="30" autocomplete="off" value="${s ? esc(s.nickname || '') : esc(_fd.nick || '')}" placeholder="e.g. Flower Valley Hơi" oninput="checkNickField()" data-spot="${s ? s.id : ''}"><div class="field-note">What regulars call it, e.g. Flower Valley Hơi. Leave blank if it hasn't got one.</div><div id="f_nick_err" class="field-err" role="alert" hidden></div></div>` : ''}
       <div><label>Area</label><select id="f_district"><option value="">Auto-detect…</option>${(s && s.district && !DISTRICTS.includes(s.district) ? [...DISTRICTS, s.district] : DISTRICTS).map((d) => `<option value="${d}" ${(s && s.district === d) || (_fd.district && _fd.district === d) ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
       <div><label>Price per glass</label>
@@ -4592,7 +4596,7 @@ function renderAddForm(editId, lat, lng) {
         <div><label>Closes (24h)</label><input id="f_close" type="number" min="0" max="30" placeholder="e.g. 23" value="${s && s.closeH != null ? s.closeH : ''}"></div>
       </div>
       <label class="form-unsure"><input type="checkbox" id="f_hours_unsure" onchange="applyHoursUnsure()"> I'm not sure</label>
-      <div id="f_hours_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">⚠ Add both hours, or tick "I'm not sure"</div>
+      <div id="f_hours_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">${ic('warning-full')} Add both hours, or tick "I'm not sure"</div>
       <div><label for="f_hours_note">Different on some days? (optional)</label><input id="f_hours_note" maxlength="120" placeholder="e.g. Closed Mondays" value="${s ? esc(s.hoursNote || '') : ''}"></div>
       <div><label>Payment</label><input id="f_pay" value="${s ? esc(s.payment) : 'Cash or QR code transfer'}"></div>
     </div>
@@ -4602,16 +4606,16 @@ function renderAddForm(editId, lat, lng) {
 
     <div class="form-sec-title">${s ? 'Description' : 'Describe this place: neutral facts, not a review'}</div>
     <textarea id="f_desc" placeholder="${s ? 'Atmosphere, crowd, what makes it special…' : 'What is this place? e.g. street-side bia hơi on a busy corner, serves grilled snacks, popular with locals after work…'}">${s ? esc(s.desc) : ''}</textarea>
-    ${s ? '' : '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">This is a neutral description so people know what the place is. After you submit, open the spot to add your personal ⭐ review separately.</p>'}
+    ${s ? '' : '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">This is a neutral description so people know what the place is. After you submit, open the spot to add your personal ' + ic('featured-full') + ' review separately.</p>'}
 
-    <div class="form-sec-title" style="display:flex;justify-content:space-between;align-items:center">📍 Pin location${!s ? `<button type="button" style="font-size:12px;font-weight:700;color:var(--blue);background:none;border:none;cursor:pointer;padding:0" onclick="changeSpotLocation()">📍 Change location</button>` : ''}
+    <div class="form-sec-title" style="display:flex;justify-content:space-between;align-items:center">${ic('pin-full')} Pin location${!s ? `<button type="button" style="font-size:12px;font-weight:700;color:var(--blue);background:none;border:none;cursor:pointer;padding:0" onclick="changeSpotLocation()">${ic('pin-full')} Change location</button>` : ''}
     </div>
     <div class="form-section">
       <div><label>Address</label><input id="f_addr" value="${s ? esc(s.address) : ''}" placeholder="Street or nearby landmark"></div>
-      ${s ? '' : '<button type="button" class="btn-line btn-sm form-use-loc" onclick="useMyLocationForPin()">📡 Use my location</button>'}
-      ${s ? (innerWidth > 680 ? '<div class="hint" style="margin:0">📌 Drag the pin on the map to move this spot.</div>' : '<button type="button" class="btn-line btn-sm" onclick="editPinOnMap()">📍 Move pin on map</button>') : ''}
-      ${s ? '<div id="f_pin_moved" class="pin-moved" style="display:none"><b>📍 Pin moved</b><button type="button" onclick="undoEditPin()">Undo</button><button type="button" onclick="updateAddressFromPin()">Update address from pin</button></div>' : ''}
-      <div id="f_pin_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">⚠ Pin required${s ? '' : '. Use the 📍 Change location button above.'}</div>
+      ${s ? '' : '<button type="button" class="btn-line btn-sm form-use-loc" onclick="useMyLocationForPin()">' + ic('locate') + ' Use my location</button>'}
+      ${s ? (innerWidth > 680 ? '<div class="hint" style="margin:0">' + ic('droppin') + ' Drag the pin on the map to move this spot.</div>' : '<button type="button" class="btn-line btn-sm" onclick="editPinOnMap()">' + ic('pin-full') + ' Move pin on map</button>') : ''}
+      ${s ? '<div id="f_pin_moved" class="pin-moved" style="display:none"><b>' + ic('pin-full') + ' Pin moved</b><button type="button" onclick="undoEditPin()">Undo</button><button type="button" onclick="updateAddressFromPin()">Update address from pin</button></div>' : ''}
+      <div id="f_pin_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">${ic('warning-full')} Pin required${s ? '' : '. Use the ' + ic('pin-full') + ' Change location button above.'}</div>
       <details id="f_coords" class="form-coords">
         <summary>Enter coordinates</summary>
         <div class="row2">
@@ -4912,8 +4916,8 @@ function editPinOnMap() {
   map.setView(tmpMarker.getLatLng(), Math.max(map.getZoom(), 16));
   const bar = document.createElement('div');
   bar.id = 'pinConfirmBar';
-  bar.innerHTML = `<div class="pcb-label">📍 Drag the pin to the right place</div>
-    <div class="pcb-btns"><button class="pcb-confirm" onclick="editPinDone()">✓ Done</button></div>`;
+  bar.innerHTML = `<div class="pcb-label">${ic('droppin')} Drag the pin to the right place</div>
+    <div class="pcb-btns"><button class="pcb-confirm" onclick="editPinDone()">${ic('confirm')} Done</button></div>`;
   document.body.appendChild(bar);
 }
 function editPinDone() {
@@ -4943,11 +4947,11 @@ function startPinDrop(at) {
   if (isl) isl.style.display = 'none';
   const b = document.createElement('div');
   b.id = 'pinDropBanner';
-  b.innerHTML = `<div class="pdb-title">📍 Drop a pin</div>
+  b.innerHTML = `<div class="pdb-title">${ic('droppin')} Drop a pin</div>
     <div class="pdb-sub">Drag the pin or tap the map to place your spot</div>
     <div class="pdb-btns">
-      <button class="pdb-use-loc" onclick="useMyLocationForPin()">📡 Use my location</button>
-      <button class="pdb-cancel" onclick="cancelAdd()">✕ Cancel</button>
+      <button class="pdb-use-loc" onclick="useMyLocationForPin()">${ic('locate')} Use my location</button>
+      <button class="pdb-cancel" onclick="cancelAdd()">${ic('close')} Cancel</button>
     </div>`;
   document.body.appendChild(b);
   const c = at || map.getCenter();
@@ -5005,13 +5009,13 @@ function useMyLocationForPin() {
   const btn = document.querySelector(
     document.getElementById('pinDropBanner') ? '.pdb-use-loc' : '.form-use-loc',
   );
-  if (btn) btn.textContent = '⏳ Locating…';
+  if (btn) btn.innerHTML = ic('wait', 'ic-spin') + ' Locating…';
   if (window._me) {
     const [lat, lng] = window._me;
     placeAddPin(lat, lng);
     map.setView([lat, lng], 17);
     addPinMoved(lat, lng);
-    if (btn) btn.textContent = '📡 Use my location';
+    if (btn) btn.innerHTML = ic('locate') + ' Use my location';
     return;
   }
   if (!navigator.geolocation) {
@@ -5034,11 +5038,11 @@ function useMyLocationForPin() {
       placeAddPin(lat, lng);
       map.setView([lat, lng], 17);
       addPinMoved(lat, lng);
-      if (btn) btn.textContent = '📡 Use my location';
+      if (btn) btn.innerHTML = ic('locate') + ' Use my location';
     },
     () => {
       showToast('Could not get your location. Please allow location access.');
-      if (btn) btn.textContent = '📡 Use my location';
+      if (btn) btn.innerHTML = ic('locate') + ' Use my location';
     },
     { enableHighAccuracy: true, timeout: 8000 },
   );
@@ -5483,7 +5487,7 @@ function checkNickField() {
   const issue = el.value.trim()
     ? nameRuleIssue(el.value, 'nickname', el.dataset.spot || null, val('f_name'))
     : '';
-  err.textContent = issue ? '⚠ ' + issue : '';
+  err.innerHTML = issue ? ic('warning-full') + ' ' + esc(issue) : '';
   err.hidden = !issue;
   el.classList.toggle('field-bad', !!issue);
   return issue;
@@ -5493,7 +5497,7 @@ function showNickError(msg) {
   const el = document.getElementById('f_nick');
   const err = document.getElementById('f_nick_err');
   if (err) {
-    err.textContent = '⚠ ' + msg;
+    err.innerHTML = ic('warning-full') + ' ' + esc(msg);
     err.hidden = false;
   }
   if (el) {
@@ -5559,7 +5563,7 @@ async function saveSpot(editId) {
   if (_hoursHalf) _errs.push('both hours');
   if (_errs.length) {
     if (_ae) {
-      _ae.textContent = '⚠ Required: ' + _errs.join(' and ');
+      _ae.innerHTML = ic('warning-full') + ' Required: ' + esc(_errs.join(' and '));
       _ae.style.display = 'block';
     }
     const _fe = !name
@@ -5622,7 +5626,7 @@ async function saveSpot(editId) {
         showNickError(nm);
         return;
       }
-      showToast('⚠ Error saving: ' + error.message);
+      showToast(ic('warning-full') + ' Error saving: ' + error.message);
       return;
     }
     if (saved)
@@ -5736,7 +5740,7 @@ async function saveSpot(editId) {
   renderList();
   showDetail(id);
   modal(
-    '<div style="text-align:center"><div style="font-size:42px;margin-bottom:6px">🍺</div>' +
+    '<div style="text-align:center"><div style="font-size:42px;margin-bottom:6px">' + ic('glass-full') + '</div>' +
       '<h2 style="margin:0 0 8px">Spot added! Rate it now?</h2>' +
       '<p style="font-size:14px;color:var(--muted);margin:0 0 14px">You know this place, so your review helps the next person decide.</p>' +
       '<button class="btn-gold" style="width:100%" onclick="closeModal();goToReviewForm()">Rate it now</button>' +
@@ -5786,7 +5790,7 @@ function incompleteQuestsHTML(uid) {
   const all = badgeProgressList(uid);
   const unearned = all.filter((x) => !x.isEarned);
   if (!unearned.length)
-    return '<div style="color:var(--green);font-size:13px;padding:8px 0">&#127942; All badges earned!</div>';
+    return '<div style="color:var(--green);font-size:13px;padding:8px 0">' + ic('legend-full') + ' All badges earned!</div>';
   unearned.sort((a, b) => b.progress - a.progress);
   const top5 = unearned.slice(0, 5);
   const rest = unearned.slice(5);
@@ -5803,17 +5807,17 @@ function incompleteQuestsHTML(uid) {
   let html = '';
   if (top5.length) {
     html +=
-      '<div class="qsec">&#9889; Closest to earning</div>' +
+      '<div class="qsec">' + ic('popular-full') + ' Closest to earning</div>' +
       top5.map((x) => item(x, true)).join('');
   }
   if (inProg.length) {
     html +=
-      '<div class="qsec">&#128260; In progress</div>' +
+      '<div class="qsec">' + ic('hours-full') + ' In progress</div>' +
       inProg.map((x) => item(x, true)).join('');
   }
   if (notStarted.length) {
     html +=
-      '<div class="qsec">&#9711; Not started</div>' +
+      '<div class="qsec">' + ic('cap-full') + ' Not started</div>' +
       notStarted.map((x) => item(x, false)).join('');
   }
   return html;
@@ -5849,14 +5853,14 @@ function showSaved() {
     return bk.indexOf(s.id) >= 0;
   });
   var html =
-    '<div class="panel"><span class="back" onclick="bhBack()">&#8592; All spots</span><div class="sec">&#128278; Saved spots (' +
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div class="sec">' + ic('save-full') + ' Saved spots (' +
     bkSpots.length +
     ')</div>';
   if (!bkSpots.length) {
     html += emptyStateHTML({
       icon: ic('glass'),
       title: 'No saved spots yet',
-      text: 'Tap 🔖 Save on any spot to keep it here for your next round.',
+      text: 'Tap ' + ic('save-full') + ' Save on any spot to keep it here for your next round.',
       cta: 'Explore the map',
       onclick: 'bhBack()',
     });
@@ -5884,7 +5888,7 @@ function showSaved() {
           '<div class="list-text"><h3>' +
           spotTitleHTML(s) +
           (s.verified
-            ? ' <span class="chip verified" style="font-size:10px">✓</span>'
+            ? ' <span class="chip verified" style="font-size:10px">' + ic('confirm') + '</span>'
             : '') +
           '</h3><div class="meta"><span>' +
           avHtml +
@@ -5969,7 +5973,7 @@ async function saveBio() {
   closeModal();
   checkBadges();
   showProfile(cur.id);
-  showToast('✅ Bio updated.');
+  showToast(ic('success-full') + ' Bio updated.');
 }
 function _topCandidates() {
   const ids = new Set();
@@ -6007,7 +6011,7 @@ function renderTopEditor() {
                 spotTitleHTML(s) +
                 '</h3><div class="meta"><span>' +
                 esc(s.district || '') +
-                '</span><span style="color:var(--red)">Remove ✕</span></div></div></div>'
+                '</span><span style="color:var(--red)">Remove ' + ic('close') + '</span></div></div></div>'
             : '';
         })
         .join('')
@@ -6019,7 +6023,7 @@ function renderTopEditor() {
           (s) =>
             '<div class="list-item" onclick="topAdd(\'' +
             s.id +
-            '\')" style="cursor:pointer"><div class="list-thumb-ph">🍺</div><div class="list-text"><h3>' +
+            '\')" style="cursor:pointer"><div class="list-thumb-ph">' + ic('glass-full') + '</div><div class="list-text"><h3>' +
             spotTitleHTML(s) +
             '</h3><div class="meta"><span>' +
             esc(s.district || '') +
@@ -6061,7 +6065,7 @@ async function saveTopSpots() {
   if (profilesCache[cur.id]) profilesCache[cur.id].top_spots = arr;
   closeModal();
   showProfile(cur.id);
-  showToast('✅ Top spots updated.');
+  showToast(ic('success-full') + ' Top spots updated.');
 }
 async function showProfile(uid) {
   navPush('profile:' + uid);
@@ -6361,7 +6365,7 @@ async function showProfile(uid) {
               s.id +
               "')\"><div style='position:relative;flex-shrink:0'>" +
               (s.verified
-                ? "<span style='position:absolute;top:2px;left:2px;font-size:10px;background:var(--gold);border-radius:3px;padding:0 3px;font-weight:700'>✓</span>"
+                ? "<span style='position:absolute;top:2px;left:2px;font-size:10px;background:var(--gold);border-radius:3px;padding:0 3px;font-weight:700'>" + ic('confirm') + "</span>"
                 : '') +
               th +
               '</div><div class="list-text"><h3>' +
@@ -6406,7 +6410,7 @@ async function editUsername() {
   );
   setUserLabel();
   showProfile(cur.id);
-  showToast('✅ Name updated.');
+  showToast(ic('success-full') + ' Name updated.');
 }
 async function changeAvatar() {
   if (!cur) return;
@@ -6420,7 +6424,7 @@ async function changeAvatar() {
       return showToast('Please choose an image file.');
     if (file.size > 25 * 1024 * 1024)
       return showToast('That image is very large. Please pick a smaller one.');
-    showToast('⏳ Optimising photo…', 6000);
+    showToast(ic('wait', 'ic-spin') + ' Optimising photo…', 6000);
     let up;
     try {
       up = await compressImage(file, 400, 0.82, 200);
@@ -6449,7 +6453,7 @@ async function changeAvatar() {
     setUserLabel();
     checkBadges();
     showProfile(cur.id);
-    showToast('✅ Profile photo updated!');
+    showToast(ic('success-full') + ' Profile photo updated!');
     if (oldPath) {
       try {
         await db.storage.from('spot-photos').remove([oldPath]);
@@ -6468,13 +6472,20 @@ const PW_RULE = `At least ${PW_MIN} characters.`;
 // With hint set, the password rule shows under the field before anyone types.
 function pwField(id, placeholder, mb = '10px', autocomplete = 'new-password', hint = false) {
   return `<div style="position:relative;margin-bottom:${hint ? '0' : mb}">
-    <input id="${id}" type="password" autocomplete="${autocomplete}" placeholder="${placeholder}"${hint ? ` minlength="${PW_MIN}" aria-describedby="${id}_hint"` : ''} style="width:100%;padding:8px 36px 8px 8px;border:1px solid var(--line-2);border-radius:var(--r-sm)">
-    <span onclick="togglePw('${id}')" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:16px;user-select:none" id="${id}_eye">👁</span>
+    <input id="${id}" type="password" autocomplete="${autocomplete}" placeholder="${placeholder}"${hint ? ` minlength="${PW_MIN}" aria-describedby="${id}_hint"` : ''} style="width:100%;padding:8px 58px 8px 8px;border:1px solid var(--line-2);border-radius:var(--r-sm)">
+    <button type="button" class="pw-toggle" onclick="togglePw('${id}')" id="${id}_eye" aria-label="Show password" aria-pressed="false">Show</button>
   </div>${hint ? `<div class="pw-hint" id="${id}_hint" style="margin-bottom:${mb}">${PW_RULE}</div>` : ''}`;
 }
 function togglePw(id) {
   const el = document.getElementById(id);
   el.type = el.type === 'password' ? 'text' : 'password';
+  const b = document.getElementById(id + '_eye');
+  if (b) {
+    const shown = el.type === 'text';
+    b.textContent = shown ? 'Hide' : 'Show';
+    b.setAttribute('aria-label', shown ? 'Hide password' : 'Show password');
+    b.setAttribute('aria-pressed', shown ? 'true' : 'false');
+  }
 }
 function showAuthError(msg, action) {
   const el = document.getElementById('authErr');
@@ -6540,7 +6551,7 @@ async function resendConfirmation() {
   document.getElementById('authErr').style.color = 'var(--green)';
 }
 function authModal(signup) {
-  modal(`<h2>${signup ? 'Create a free account 🍺' : 'Welcome back 🍺'}</h2>
+  modal(`<h2>${signup ? 'Create a free account ' + ic('glass-full') : 'Welcome back ' + ic('glass-full')}</h2>
    <p>${signup ? 'Free to join. Rate spots, write reviews, and track your contributions.' : 'Sign in to your account.'}</p>
    <form class="auth-form" novalidate onsubmit="${signup ? 'doSignup()' : 'doLogin()'};return false">
      ${signup ? '<input id="a_name" type="text" autocomplete="nickname" placeholder="Display name" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">' : ''}
@@ -6822,9 +6833,9 @@ async function submitSignup() {
     return showAuthError(authErrorMessage(error, error.message));
   }
   closeModal();
-  modal(`<h2>Welcome, ${esc(name)}! 🍺</h2>
+  modal(`<h2>Welcome, ${esc(name)}! ${ic('glass-full')}</h2>
     <p>Check your email for a confirmation link, then sign in to start contributing.</p>
-    <button class="btn-gold" style="width:100%" onclick="closeModal()">Got it 🗺</button>`);
+    <button class="btn-gold" style="width:100%" onclick="closeModal()">Got it ${ic('areas-full')}</button>`);
 }
 
 // New accounts have no session until they confirm their email, so a code typed at
@@ -6844,7 +6855,7 @@ async function redeemPendingInvite(user) {
     cur.role = 'active';
     if (profilesCache[cur.id]) profilesCache[cur.id].role = 'active';
     setUserLabel();
-    showToast("🎉 Invite code accepted. You're now an Active member!", 6000);
+    showToast(ic('celebrate-full') + " Invite code accepted. You're now an Active member!", 6000);
   } else if (data === 'invalid' || data === 'too many tries') {
     showToast(
       "That invite code didn't work, so you've joined as a Newcomer. Review 2 spots to become Active.",
@@ -6881,7 +6892,7 @@ async function submitLogin() {
 
 function forgotPasswordModal() {
   modal(
-    '<h2 style="margin:0 0 6px">Reset your password 🔑</h2>' +
+    '<h2 style="margin:0 0 6px">Reset your password ' + ic('key-full') + '</h2>' +
       '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">Enter your email and we\'ll send you a link to set a new password.</p>' +
       '<form class="auth-form" novalidate onsubmit="sendReset();return false">' +
       '<input id="fp_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:8px;font-family:inherit;background:var(--card);color:var(--ink)">' +
@@ -6911,7 +6922,7 @@ async function submitReset() {
   }
   closeModal();
   modal(
-    '<h2 style="margin:0 0 8px">Check your email 📧</h2>' +
+    '<h2 style="margin:0 0 8px">Check your email ' + ic('email-full') + '</h2>' +
       '<p style="font-size:14px">If an account exists for <b>' +
       esc(email) +
       '</b>, we\'ve sent a link to reset your password. Open it on this device to set a new one.</p>' +
@@ -6920,7 +6931,7 @@ async function submitReset() {
 }
 function setNewPasswordModal() {
   modal(
-    '<h2 style="margin:0 0 6px">Set a new password 🔒</h2>' +
+    '<h2 style="margin:0 0 6px">Set a new password ' + ic('private-full') + '</h2>' +
       '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">Enter a new password for your account.</p>' +
       '<form class="auth-form" novalidate onsubmit="savePassword();return false">' +
       pwField('np_pw', 'New password', '8px', 'new-password', true) +
@@ -6943,7 +6954,7 @@ async function submitNewPassword() {
   const { error } = await db.auth.updateUser({ password: pw });
   if (error) return showAuthError(authErrorMessage(error, error.message));
   closeModal();
-  showToast("✅ Password updated. You're signed in.");
+  showToast(ic('success-full') + " Password updated. You're signed in.");
 }
 
 async function logout() {
@@ -7213,7 +7224,7 @@ function toggleGhosts() {
   drawMarkers();
   showToast(
     window._showGhosts
-      ? '👻 Ghost pins on: closed spots show faintly on the map'
+      ? ic('ghost-full') + ' Ghost pins on: closed spots show faintly on the map'
       : 'Ghost pins off',
   );
 }
@@ -7237,17 +7248,17 @@ function showLostSpots() {
     .sort((a, b) => (b.closedAt || '').localeCompare(a.closedAt || ''));
   const body = document.getElementById('sidebarBody');
   let html =
-    '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span>' +
-    '<h2 style="margin:0 0 4px">🕯️ Lost spots</h2>' +
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span>' +
+    '<h2 style="margin:0 0 4px">' + ic('candle-full') + ' Lost spots</h2>' +
     '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Spots that have closed, kept here so they\'re never forgotten.</p>' +
     '<button type="button" class="ghost-toggle" id="ghostToggle" role="switch" aria-checked="' +
     (window._showGhosts ? 'true' : 'false') +
-    '" onclick="toggleGhosts()"><span>👻 Show them on the map as ghost pins</span><span class="dm-switch' +
+    '" onclick="toggleGhosts()"><span>' + ic('ghost-full') + ' Show them on the map as ghost pins</span><span class="dm-switch' +
     (window._showGhosts ? ' on' : '') +
     '" id="ghostSwitch" aria-hidden="true"></span></button>';
   if (!lost.length) {
     html +=
-      '<div class="txt-muted" style="padding:10px 0">No lost spots recorded yet. Long may they pour. 🍺</div>';
+      '<div class="txt-muted" style="padding:10px 0">No lost spots recorded yet. Long may they pour. ' + ic('glass-full') + '</div>';
   } else {
     html += lost
       .map((s) => {
@@ -7259,7 +7270,7 @@ function showLostSpots() {
           ? '<img class="list-thumb" src="' +
             th +
             '" alt="" style="filter:grayscale(1)">'
-          : '<div class="list-thumb-ph">🕯️</div>';
+          : '<div class="list-thumb-ph">' + ic('candle-full') + '</div>';
         const best = [...(s.reviews || [])]
           .filter((r) => r.txt)
           .sort((a, b) => revAvg(b) - revAvg(a))[0];
@@ -7369,7 +7380,7 @@ function openShare() {
   const nativeBtn = navigator.share
     ? `<button class="btn-gold" style="width:100%;margin-top:12px" onclick="nativeShare()">Share via…</button>`
     : '';
-  modal(`<h2 style="margin:0 0 6px">📲 Share Bác Hơi</h2>
+  modal(`<h2 style="margin:0 0 6px">${ic('share-full')} Share Bác Hơi</h2>
     <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Show this QR for someone to scan, or copy the link.</p>
     <div id="qrBox" style="display:flex;justify-content:center;min-height:170px;align-items:center"></div>
     ${nativeBtn}
@@ -7910,7 +7921,7 @@ async function showWhatsNew() {
     if (s.createdAt)
       evts.push({
         t: ts(s.createdAt),
-        icon: '📍',
+        icon: ic('pin-full'),
         id: s.id,
         author: s.createdBy,
         title: 'New spot: ' + esc(spotTitle(s)),
@@ -7921,7 +7932,7 @@ async function showWhatsNew() {
       if (d)
         evts.push({
           t: ts(d),
-          icon: '⭐',
+          icon: ic('review-full'),
           id: s.id,
           author: r.userId,
           title: esc(spotTitle(s)),
@@ -7932,7 +7943,7 @@ async function showWhatsNew() {
       if (p && p.created_at)
         evts.push({
           t: ts(p.created_at),
-          icon: '📷',
+          icon: ic('photos-full'),
           id: s.id,
           author: p.uploaded_by,
           title: 'New photo: ' + esc(spotTitle(s)),
@@ -7953,7 +7964,7 @@ async function showWhatsNew() {
     '</div>';
   const head =
     '<div style="padding:12px 14px 2px;text-align:center">' +
-    '<span style="font-size:16px;font-weight:800;color:var(--ink)">✨ What\'s New</span>' +
+    '<span style="font-size:16px;font-weight:800;color:var(--ink)">' + ic('whatsnew-full') + ' What\'s New</span>' +
     '</div>' +
     seg +
     '<div style="border-bottom:2px solid var(--line)"></div>';
@@ -8071,7 +8082,7 @@ function followSuggestHTML() {
             ? '<img class="list-thumb" src="' +
               esc(u.avatar_url) +
               '" style="border-radius:50%" alt="">'
-            : '<div class="list-thumb-ph">👤</div>';
+            : '<div class="list-thumb-ph">' + ic('profile-full') + '</div>';
         return (
           '<div class="list-item"><div onclick="showProfile(\'' +
           id +
@@ -8140,7 +8151,7 @@ function nearStart() {
           weight: 2.5,
         })
           .addTo(map)
-          .bindPopup('📍 You are here');
+          .bindPopup(ic('pin-full') + ' You are here');
       } else window._meMarker.setLatLng([lat, lng]);
       nearCircle();
       if (first) nearFit();
@@ -8382,8 +8393,6 @@ function motionMenuHTML() {
 function toggleDark() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
-  const _dbtn = document.getElementById('darkBtn');
-  if (_dbtn) _dbtn.textContent = dark ? '🌙' : '☀️';
   const _dm = document.getElementById('dmSwitch');
   if (_dm) _dm.classList.toggle('on', !dark);
   localStorage.setItem('theme', dark ? 'light' : 'dark');
@@ -8398,10 +8407,6 @@ function toggleDark() {
 (function () {
   const t = localStorage.getItem('theme') || 'light';
   document.documentElement.setAttribute('data-theme', t);
-  window.addEventListener('DOMContentLoaded', () => {
-    const btn = document.getElementById('darkBtn');
-    if (btn) btn.textContent = t === 'dark' ? '☀️' : '🌙';
-  });
 })();
 
 function hideSplash() {
@@ -8527,7 +8532,7 @@ async function openAdmin() {
   bg.className = 'modal-bg';
   bg.id = 'modal';
   bg.innerHTML =
-    '<div class="modal modal-admin"><div style="text-align:center;padding:40px;color:var(--muted)">🍺 Loading admin data…</div></div>';
+    '<div class="modal modal-admin"><div style="text-align:center;padding:40px;color:var(--muted)">' + ic('glass-full') + ' Loading admin data…</div></div>';
   document.body.appendChild(bg);
   const [sr, ur, rr, pr, cr, hs, ns, nv] = await Promise.all([
     db.from('spots').select('*'),
@@ -8570,7 +8575,7 @@ async function openAdmin() {
 
 async function downloadFullBackup() {
   if (!cur || cur.role !== 'admin') return;
-  showToast('⏳ Preparing backup…');
+  showToast(ic('wait', 'ic-spin') + ' Preparing backup…');
   try {
     // Every table an admin can read. Check-ins are private to each person, so the
     // backup can't include them; the database's own copy is the only one.
@@ -8613,7 +8618,7 @@ async function downloadFullBackup() {
     } catch (e) {}
     localStorage.setItem('bhLastBackup', new Date().toISOString());
     checkBackupReminder();
-    showToast('✅ Backup downloaded. Save it somewhere safe.');
+    showToast(ic('success-full') + ' Backup downloaded. Save it somewhere safe.');
   } catch (e) {
     showToast('Backup failed: ' + ((e && e.message) || e));
   }
@@ -8639,11 +8644,11 @@ function checkBackupReminder() {
   bar.style.cssText =
     'position:fixed;left:0;right:0;bottom:0;z-index:2500;background:#7a1f1f;color:#fff;padding:9px 14px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;box-shadow:0 -2px 10px rgba(0,0,0,.3);flex-wrap:wrap';
   bar.innerHTML =
-    '⏰ <b>Weekly backup due</b>' +
+    ic('hours-full') + ' <b>Weekly backup due</b>' +
     (days != null
       ? ', the last one ' + days + ' day' + (days === 1 ? '' : 's') + ' ago.'
       : ', none yet.') +
-    ' <button class="btn-gold btn-sm" onclick="downloadFullBackup()">⬇ Back up now</button>';
+    ' <button class="btn-gold btn-sm" onclick="downloadFullBackup()">' + ic('download') + ' Back up now</button>';
   document.body.appendChild(bar);
 }
 function exportCSV(type) {
@@ -8785,7 +8790,7 @@ async function checkAnnouncement() {
       <img src="icon-192.png" alt="" style="width:54px;height:54px;border-radius:12px;margin-bottom:10px">
       <h2 style="margin:0 0 8px">${esc(a.title || 'Announcement')}</h2>
       <p style="font-size:14px;line-height:1.5;margin:0 0 16px;white-space:pre-wrap;text-align:left">${esc(a.body || '')}</p>
-      <button class="btn-gold" style="width:100%" onclick="dismissAnnouncement('${a.id}')">Got it 🍺</button>
+      <button class="btn-gold" style="width:100%" onclick="dismissAnnouncement('${a.id}')">Got it ${ic('glass-full')}</button>
     </div>`);
   } catch (e) {
     /* table may not exist yet — ignore */
@@ -8812,7 +8817,7 @@ async function postAnnouncement() {
     .from('announcements')
     .insert({ title, body, active: true });
   if (error) return showToast('Could not post: ' + error.message);
-  showToast('📣 Posted. Users will see it next time they open the app.');
+  showToast(ic('announce-full') + ' Posted. Users will see it next time they open the app.');
   if (t) t.value = '';
   if (b) b.value = '';
 }
@@ -8864,7 +8869,7 @@ async function saveAnnouncementEdit(id) {
     .update({ title: t ? t.value.trim() : '', body: b ? b.value.trim() : '' })
     .eq('id', id);
   if (error) return showToast('Error: ' + error.message);
-  showToast('✅ Updated.');
+  showToast(ic('success-full') + ' Updated.');
   manageAnnouncements();
 }
 async function toggleAnnouncement(id, makeActive) {
@@ -8913,7 +8918,7 @@ function renderAdmin(tab) {
 
   let body = '';
   if (tab === 'overview') {
-    body = `<div style="margin-bottom:12px;padding:10px 12px;background:#fbf6ea;border:1px solid var(--line);border-radius:8px"><button class="btn-gold btn-sm" onclick="downloadFullBackup()">⬇ Download full backup</button> <span style="font-size:12px;color:var(--muted)">Run this weekly and save the file (computer or Drive). It's your data safety net.</span></div><div class="stat-grid">
+    body = `<div style="margin-bottom:12px;padding:10px 12px;background:#fbf6ea;border:1px solid var(--line);border-radius:8px"><button class="btn-gold btn-sm" onclick="downloadFullBackup()">${ic('download')} Download full backup</button> <span style="font-size:12px;color:var(--muted)">Run this weekly and save the file (computer or Drive). It's your data safety net.</span></div><div class="stat-grid">
       <div class="stat-card"><div class="num">${d.spots.length}</div><div class="lbl">Total spots</div></div>
       <div class="stat-card"><div class="num">${unverified.length}</div><div class="lbl">Unverified</div></div>
       <div class="stat-card"><div class="num">${d.users.length}</div><div class="lbl">Registered users</div></div>
@@ -9348,12 +9353,12 @@ async function adminSetCover(sid, url) {
     .update({ cover_photo_url: newUrl })
     .eq('id', sid);
   if (error) {
-    showToast('⚠ Cover save failed: ' + error.message);
+    showToast(ic('warning-full') + ' Cover save failed: ' + error.message);
     console.error('adminSetCover', error);
     return;
   }
   s.cover_photo_url = newUrl;
-  showToast(newUrl ? '★ Cover photo set' : 'Cover photo cleared');
+  showToast(newUrl ? ic('cover-full') + ' Cover photo set' : 'Cover photo cleared');
   showDetail(sid);
 }
 // Invite and Family badges can't be worked out here, and people who earned The
@@ -9382,7 +9387,7 @@ async function adminRecalcBadges(uid) {
   const u = adminData.users.find((x) => x.id === uid);
   if (u) u.badges = correct;
   if (profilesCache[uid]) profilesCache[uid].badges = correct;
-  showToast('↺ Badges recalculated for ' + (u ? u.name : uid));
+  showToast(ic('undo') + ' Badges recalculated for ' + (u ? u.name : uid));
   renderAdmin('users');
 }
 // Lists saved badges the rules can't confirm. It only reports, and changes nothing:
@@ -9419,7 +9424,7 @@ async function adminBadgeCheck() {
         '<table class="admin-table"><tr><th>Name</th><th>Badges</th></tr>' +
         rows +
         '</table>'
-      : '✅ Everyone\'s saved badges match the rules.') +
+      : ic('success-full') + ' Everyone\'s saved badges match the rules.') +
     '</div>';
 }
 async function adminRecalcAllBadges() {
@@ -9437,7 +9442,7 @@ async function adminRecalcAllBadges() {
     u.badges = correct;
     if (profilesCache[u.id]) profilesCache[u.id].badges = correct;
   }
-  showToast('↺ Badges recalculated for ' + adminData.users.length + ' users');
+  showToast(ic('undo') + ' Badges recalculated for ' + adminData.users.length + ' users');
   renderAdmin('users');
 }
 async function adminRemoveUser(uid, name) {
@@ -9497,7 +9502,7 @@ async function adminDeletePhoto(id, path) {
 async function adminMarkClosed(id) {
   if (!(await closeSpot(id, true))) return;
   const s = byId(id) || adminData.spots.find((x) => x.id === id);
-  showToast('🕯 ' + (s && s.name ? spotAdminName(s) : 'Spot') + ' moved to Lost spots');
+  showToast(ic('candle-full') + ' ' + (s && s.name ? spotAdminName(s) : 'Spot') + ' moved to Lost spots');
   renderAdmin('reports');
   renderList();
   drawMarkers();
@@ -9587,7 +9592,7 @@ async function adminApplyHours(id) {
   );
   const s = x && byId(x.spot_id);
   if (s) Object.assign(s, { openH: x.open_h, closeH: x.close_h, hoursNote: x.note || '' });
-  showToast('🕓 Hours applied. The suggester has been thanked.');
+  showToast(ic('hours-full') + ' Hours applied. The suggester has been thanked.');
   renderAdmin('reports');
   renderList();
   drawMarkers();
@@ -9773,7 +9778,7 @@ async function adminRemoveReportedContent(id) {
     (r) =>
       !(r.content_type === rp.content_type && r.content_id === rp.content_id),
   );
-  showToast('Removed. ✅');
+  showToast('Removed. ' + ic('success-full'));
   renderAdmin('reports');
 }
 
@@ -9815,7 +9820,7 @@ function showLoadError() {
   if (body && body.querySelector('.sk-row, .sv-skel')) {
     body.removeAttribute('aria-busy');
     body.innerHTML =
-      '<div class="empty-note">⚠ Couldn\'t load the spots. Check your connection and reload.</div>';
+      '<div class="empty-note">' + ic('warning-full') + ' Couldn\'t load the spots. Check your connection and reload.</div>';
   }
   if (typeof hideSplash === 'function') hideSplash();
 }
@@ -9904,7 +9909,7 @@ async function init() {
     console.error('Load error:', error);
     document.getElementById('sidebarBody').removeAttribute('aria-busy');
     document.getElementById('sidebarBody').innerHTML =
-      '<div class="empty-note">⚠ ' +
+      '<div class="empty-note">' + ic('warning-full') + ' ' +
       error.message +
       ' (' +
       error.code +
@@ -10046,7 +10051,7 @@ async function showInvite() {
     if (_tb) _tb.style.display = 'none';
   }
   document.getElementById('sidebarBody').innerHTML =
-    '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
   const code = await ensureReferralCode();
   const count = await referralCount(cur.id);
   await checkBadges();
@@ -10057,13 +10062,13 @@ async function showInvite() {
   const nextGoal = count < 1 ? 1 : count < 3 ? 3 : count < 5 ? 5 : null;
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel">' +
-    '<span class="back" onclick="bhBack()">← All spots</span>' +
-    '<h2 style="margin:4px 0 2px">👥 Invite a friend</h2>' +
+    '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span>' +
+    '<h2 style="margin:4px 0 2px">' + ic('invite-full') + ' Invite a friend</h2>' +
     '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Share your link. When a friend joins Bác Hơi, you get credit.</p>' +
     (url
       ? '<div style="background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;word-break:break-all;margin-bottom:10px">' +
         esc(url) +
-        '</div><button class="btn-gold" style="width:100%;margin-bottom:16px" onclick="shareInvite()">📲 Share invite link</button>'
+        '</div><button class="btn-gold" style="width:100%;margin-bottom:16px" onclick="shareInvite()">' + ic('share-full') + ' Share invite link</button>'
       : '<div class="txt-muted" style="padding:12px 2px;margin-bottom:16px">Could not generate your invite link. Please try again.</div>') +
     '<div class="factbox"><div class="factrow"><b>Friends invited</b><span>' +
     count +
@@ -10074,7 +10079,7 @@ async function showInvite() {
         ' / ' +
         nextGoal +
         ' toward your next invite badge</div>'
-      : '<div style="font-size:12px;color:var(--muted);margin-top:8px">🏆 You’ve earned every invite badge!</div>') +
+      : '<div style="font-size:12px;color:var(--muted);margin-top:8px">' + ic('leaderboard-full') + ' You’ve earned every invite badge!</div>') +
     '</div>';
   document.getElementById('sidebar').scrollTop = 0;
 }
@@ -10127,43 +10132,43 @@ async function familyChecklist() {
   ]);
   return [
     {
-      icon: '👤',
+      icon: ic('profile-full'),
       label: 'Introduce yourself',
       desc: 'Set a profile photo and a short bio',
       done: !!(cur.avatar_url && cur.bio && cur.bio.trim()),
     },
     {
-      icon: '🗺️',
+      icon: ic('areas-full'),
       label: 'Find your local',
       desc: 'Open a spot via Near me or the map',
       done: !!localStorage.getItem('bhViewedSpot'),
     },
     {
-      icon: '⭐',
+      icon: ic('review-full'),
       label: 'Write your first review',
       desc: 'Rate a spot you know',
       done: badgesFor(cur.id).includes('first_review'),
     },
     {
-      icon: '🔖',
+      icon: ic('save-full'),
       label: 'Save a spot',
       desc: 'Bookmark one for later',
       done: (cur.bookmarks || []).length >= 1,
     },
     {
-      icon: '📋',
+      icon: ic('lists'),
       label: 'Create a list',
       desc: 'Start your own collection',
       done: myLists.length >= 1,
     },
     {
-      icon: '🍺',
+      icon: ic('checkin-full'),
       label: 'Check in',
       desc: 'Visit a bia hơi in person',
       done: myCheckins.length >= 1,
     },
     {
-      icon: '📨',
+      icon: ic('email-full'),
       label: 'Invite a friend',
       desc: 'Share your invite link',
       done: !!localStorage.getItem('bhInviteShared'),
@@ -10186,7 +10191,7 @@ function familyItemHTML(item) {
     '</div><div class="qi-desc">' +
     esc(item.desc) +
     '</div></div><div class="qi-chk">' +
-    (item.done ? '✅' : '') +
+    (item.done ? ic('success-full') : '') +
     '</div></div>'
   );
 }
@@ -10195,7 +10200,7 @@ async function familyChecklistHTML() {
   const items = await familyChecklist();
   const doneCount = items.filter((i) => i.done).length;
   return (
-    '<div class="sec">🏡 Part of the Family (' +
+    '<div class="sec">' + ic('home-full') + ' Part of the Family (' +
     doneCount +
     ' / ' +
     items.length +
@@ -10438,7 +10443,7 @@ async function setTitle(t) {
   cur.title = t;
   if (profilesCache[cur.id]) profilesCache[cur.id].title = t;
   closeModal();
-  showToast('🏆 ' + t + '! You are now in the Bác Hơi Hall of Fame!', 4000);
+  showToast(ic('legend-full') + ' ' + t + '! You are now in the Bác Hơi Hall of Fame!', 4000);
 }
 
 /* ============================================================
@@ -10603,7 +10608,7 @@ async function showWrapped() {
     if (_tb) _tb.style.display = 'none';
   }
   document.getElementById('sidebarBody').innerHTML =
-    '<div class="panel"><span class="back" onclick="bhBack()">← All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading your Wrapped…</div></div>';
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading your Wrapped…</div></div>';
 
   const st = await wrappedStats(cur.id);
   window._lastWrapped = st;
@@ -10614,7 +10619,7 @@ async function showWrapped() {
       '\')">' +
       (st.topSpot.photos && st.topSpot.photos.length
         ? '<img class="list-thumb" src="' + esc(st.topSpot.photos[0].url) + '" alt="" loading="lazy">'
-        : '<div class="list-thumb-ph">🍺</div>') +
+        : '<div class="list-thumb-ph">' + ic('checkin-full') + '</div>') +
       '<div class="list-text"><h3>' +
       esc(spotTitle(st.topSpot)) +
       '</h3><div class="meta"><span>' +
@@ -10624,22 +10629,22 @@ async function showWrapped() {
 
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel">' +
-    '<span class="back" onclick="bhBack()">← All spots</span>' +
-    '<h2 style="margin:4px 0 2px">🎁 Your Bác Hơi Wrapped</h2>' +
+    '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span>' +
+    '<h2 style="margin:4px 0 2px">' + ic('wrapped-full') + ' Your Bác Hơi Wrapped</h2>' +
     '<div style="font-size:12px;color:var(--muted);margin-bottom:14px">Member since ' +
     (st.memberSince || '–') +
     '</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
-    wrappedTile('🍺', st.spotsVisited, 'Spots visited') +
-    wrappedTile('🗺️', st.districtsCount + '/' + st.districtsTotal, 'Areas explored') +
-    wrappedTile('✍️', st.reviewsWritten, 'Reviews written') +
-    wrappedTile('📷', st.photosAdded, 'Photos added') +
-    wrappedTile('🎯', st.badgesEarned + '/' + st.badgesTotal, 'Badges earned') +
+    wrappedTile(ic('checkin-full'), st.spotsVisited, 'Spots visited') +
+    wrappedTile(ic('areas-full'), st.districtsCount + '/' + st.districtsTotal, 'Areas explored') +
+    wrappedTile(ic('review-full'), st.reviewsWritten, 'Reviews written') +
+    wrappedTile(ic('photos-full'), st.photosAdded, 'Photos added') +
+    wrappedTile(ic('cap-full'), st.badgesEarned + '/' + st.badgesTotal, 'Badges earned') +
     '</div>' +
     districtsWidgetHTML(st.districtsCount, st.districtsTotal, 'districtsWidgetWrapped') +
-    '<div class="sec">★ Your top spot</div>' +
+    '<div class="sec">' + ic('topspots') + ' Your top spot</div>' +
     topSpotHTML +
-    '<button class="btn-gold" style="width:100%;margin-top:16px" onclick="shareWrapped()">📲 Share my Wrapped</button>' +
+    '<button class="btn-gold" style="width:100%;margin-top:16px" onclick="shareWrapped()">' + ic('share-full') + ' Share my Wrapped</button>' +
     '</div>';
   document.getElementById('sidebar').scrollTop = 0;
 }
@@ -10710,7 +10715,7 @@ async function showQuests() {
         .join('') +
       '</div>'
     : '<div class="legends-empty">' +
-      '<div style="font-size:36px;margin-bottom:8px">🍺</div>' +
+      '<div style="font-size:36px;margin-bottom:8px">' + ic('glass-full') + '</div>' +
       '<p style="font-weight:700;margin:0 0 5px;font-size:15px">Nobody here yet</p>' +
       '<p style="color:var(--muted);font-size:13px;margin:0">Earn all ' +
       HALL_OF_FAME_COUNT +
@@ -10831,7 +10836,7 @@ async function showQuests() {
 
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel">' +
-    '<span class="back" onclick="bhBack()">← All spots</span>' +
+    '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span>' +
     '<h2 style="margin:0 0 4px">' + ic('cap') + ' Badges &amp; Quests</h2>' +
     '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Explore Vietnam\'s bia hơi scene and earn badges</p>' +
     familyHTML +
@@ -10915,7 +10920,7 @@ function showBadgeToast(b) {
     el.style.cssText =
       'position:fixed;top:44%;left:50%;transform:translate(-50%,-50%) scale(.7);z-index:9600;pointer-events:none;background:var(--card);border:2px solid var(--gold);border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.4);padding:22px 26px;width:min(84vw,318px);text-align:center;opacity:0;transition:opacity .3s ease,transform .35s cubic-bezier(.2,.9,.3,1.5)';
     el.innerHTML =
-      '<div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--gold-dark);text-transform:uppercase;margin-bottom:10px">🎉 Badge unlocked</div>' +
+      '<div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--gold-dark);text-transform:uppercase;margin-bottom:10px">' + ic('celebrate-full') + ' Badge unlocked</div>' +
       '<div style="font-size:54px;line-height:1;margin-bottom:12px">' +
       b.icon +
       '</div>' +
@@ -11026,7 +11031,7 @@ async function showLeaderboard(tab = 'spots') {
     .join('');
 
   document.getElementById('sidebarBody').innerHTML = `<div class="panel">
-    <span class="back" onclick="bhBack()">← All spots</span>
+    <span class="back" onclick="bhBack()">${ic('back')} All spots</span>
     <h2 style="margin:0 0 4px">${ic('leaderboard')} Leaderboard</h2>
     <p style="font-size:13px;color:var(--muted);margin:0 0 14px">Top contributors to Bác Hơi</p>
     <div class="lb-tabs">${tabBtns}</div>
@@ -11096,14 +11101,14 @@ function maybeShowEmailVerified() {
   } catch (e) {}
   const name = cur && cur.id === uid && cur.name ? ', ' + esc(cur.name) : '';
   fireConfetti();
-  modal(`<h2>✅ Your email is verified. Welcome to Bác Hơi${name}!</h2>
+  modal(`<h2>${ic('success-full')} Your email is verified. Welcome to Bác Hơi${name}!</h2>
     <p>You're signed in and ready to go. Find a spot, leave a review, and help map the best bia hơi around.</p>
-    <button class="btn-gold" style="width:100%;margin-top:10px" onclick="closeModal()">Start exploring 🍺</button>`);
+    <button class="btn-gold" style="width:100%;margin-top:10px" onclick="closeModal()">Start exploring ${ic('glass-full')}</button>`);
 }
 function showAbout() {
   modal(
     '<div class="scroll-fade" style="text-align:center;max-height:76vh;overflow-y:auto">' +
-      '<div style="font-size:42px;margin-bottom:4px">🍺</div>' +
+      '<div style="font-size:42px;margin-bottom:4px">' + ic('glass-full') + '</div>' +
       '<h2 style="margin:0 0 2px">About Bác Hơi</h2>' +
       '<div style="font-size:12px;color:var(--muted);margin-bottom:14px">v' +
       APP_VERSION +
@@ -11145,30 +11150,30 @@ function showHelp() {
     '</div></details>';
   modal(
     '<div class="scroll-fade" style="max-height:78vh;overflow-y:auto;text-align:left;padding-right:4px">' +
-      '<h2 style="margin:0 0 4px">❓ Help &amp; FAQ</h2>' +
+      '<h2 style="margin:0 0 4px">' + ic('help-full') + ' Help &amp; FAQ</h2>' +
       '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Everything you can do on Bác Hơi. Tap a topic to expand.</p>' +
-      s('🚀 Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely; you only need a free account to add spots, write reviews, or upload photos.') +
-      s('📲 Install it on your phone', 'Add Bác Hơi to your home screen so it opens full-screen like an app.<br><b>iPhone (Safari):</b> tap the Share button (□↑) at the bottom → “Add to Home Screen” → Add.<br><b>Android (Chrome):</b> tap the ⋮ menu → “Install app” → Install.') +
-      s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ✕ on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
-      s('➕ Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a full Google Maps link, or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
-      s('🏷️ Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
-      s('🕓 Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
-      s('⭐ Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as 👍 Helpful and reply to them.') +
-      s('📷 Photos', 'On a spot, tap “Add photo” to upload one. Photos are automatically shrunk so they load fast and save space. Tap ❤️ to like a photo.') +
-      s('🕓 Check-ins & freshness', 'Sitting at a spot? Tap <b>✓ Check in</b> to confirm it’s still open. You need to be nearby for it to count. Each spot shows when it was “last checked in,” so everyone can trust the info is fresh.') +
-      s('🚫 Hết bia (beer’s run out)', 'At a spot and the keg’s empty? Tap <b>Mark Hết bia</b> so nobody makes a wasted trip. Flagged spots leave “Open now” until someone taps <b>Beer’s back</b>, or until 6am Hanoi time. You need to be signed in and at the spot.') +
-      s('👥 Following & the Latest feed', 'Open someone’s profile and tap <b>Follow</b>. The <b>Latest</b> feed has two tabs: <b>Everyone</b> (all recent activity) and <b>Following</b> (just people you follow). There’s no messaging: following is only for seeing each other’s contributions.') +
-      s('🏅 Badges, Quests & Rewards', 'Earn badges for contributing: adding spots, writing reviews, checking in, uploading photos, exploring areas, and more. The 🎯 Badges &amp; Quests screen shows your progress. The Bác Hơi Legend badge takes ' + LEGEND_GOAL + ' other badges; earning ' + HALL_OF_FAME_COUNT + ' (every badge except Keeper of the Candle) puts you in the Hall of Fame with a title of your choice. Some awards are monthly (Photo / Reviewer / Explorer of the Month), and winning one repeatedly unlocks a prestige tier. Only spots in Hanoi’s 12 urban areas count toward City-Wide and Deep in the Districts.') +
-      s('📜 All ' + BADGES.length + ' badges', badgeListHTML()) +
-      s('🔑 Account & levels', 'Sign up free with an email (you’ll confirm it via a link). New members start as <b>Newcomer</b> with a shorter review limit; write <b>2 reviews</b> to become <b>Active</b>, which unlocks full-length reviews and auto-verified spots. Forgot your password? Use “Forgot password?” on the sign-in screen.') +
-      s('🏆 Leaderboard', 'See the top contributors by spots added, reviews written, or helpful votes. Switch between <b>Everyone</b> and <b>Following</b> to compare with just the people you follow.') +
-      s('🔖 Saved spots', 'Tap 🔖 Save on any spot to bookmark it, then find your saved spots from the <b>Saved</b> button or your profile. Saving is for spots you want to keep; ❤️ Like is only for photos, to tell the photographer you enjoyed it.') +
-      s('🔔 Notifications', 'The 🔔 bell lights up when someone likes your photo, marks your review helpful, replies to you, verifies your spot, or follows you.') +
-      s('🕯️ Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the menu: tap your picture or ☰ at the top right) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ⋯ More → Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
-      s('🎲 Games & sharing', 'The menu (top right) has drinking games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use 📲 Share, or a spot’s Share button, to send friends a link or QR code.') +
-      s('🌙 Dark mode', 'Switch between light and dark themes any time from the menu (tap your picture or ☰ at the top right, then Settings → Dark mode).') +
-      s('⚑ Reporting & safety', 'See something wrong, like a closed spot, wrong location, or bad content? Open the spot → ⋯ More → Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
-      s('🔒 Privacy', 'We only collect what’s needed to run the app, and we never sell your data. Read the full <a onclick="showPrivacy()" style="color:var(--gold-dark);cursor:pointer">Privacy Policy</a> and <a onclick="showTerms()" style="color:var(--gold-dark);cursor:pointer">Terms of Use</a>.') +
+      s(ic('info-full') + ' Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely; you only need a free account to add spots, write reviews, or upload photos.') +
+      s(ic('install-full') + ' Install it on your phone', 'Add Bác Hơi to your home screen so it opens full-screen like an app.<br><b>iPhone (Safari):</b> tap the Share button at the bottom of the screen ' + ic('next') + ' “Add to Home Screen” ' + ic('next') + ' Add.<br><b>Android (Chrome):</b> tap the three-dot menu ' + ic('next') + ' “Install app” ' + ic('next') + ' Install.') +
+      s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
+      s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a full Google Maps link, or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
+      s(ic('nonla-full') + ' Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
+      s(ic('hours-full') + ' Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
+      s(ic('review-full') + ' Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as ' + ic('helpful-full') + ' Helpful and reply to them.') +
+      s(ic('photos-full') + ' Photos', 'On a spot, tap “Add photo” to upload one. Photos are automatically shrunk so they load fast and save space. Tap ' + ic('like-full') + ' to like a photo.') +
+      s(ic('hours-full') + ' Check-ins & freshness', 'Sitting at a spot? Tap <b>' + ic('confirm') + ' Check in</b> to confirm it’s still open. You need to be nearby for it to count. Each spot shows when it was “last checked in,” so everyone can trust the info is fresh.') +
+      s(ic('blocked-full') + ' Hết bia (beer’s run out)', 'At a spot and the keg’s empty? Tap <b>Mark Hết bia</b> so nobody makes a wasted trip. Flagged spots leave “Open now” until someone taps <b>Beer’s back</b>, or until 6am Hanoi time. You need to be signed in and at the spot.') +
+      s(ic('community-full') + ' Following & the Latest feed', 'Open someone’s profile and tap <b>Follow</b>. The <b>Latest</b> feed has two tabs: <b>Everyone</b> (all recent activity) and <b>Following</b> (just people you follow). There’s no messaging: following is only for seeing each other’s contributions.') +
+      s(ic('awards-full') + ' Badges, Quests & Rewards', 'Earn badges for contributing: adding spots, writing reviews, checking in, uploading photos, exploring areas, and more. The ' + ic('cap-full') + ' Badges &amp; Quests screen shows your progress. The Bác Hơi Legend badge takes ' + LEGEND_GOAL + ' other badges; earning ' + HALL_OF_FAME_COUNT + ' (every badge except Keeper of the Candle) puts you in the Hall of Fame with a title of your choice. Some awards are monthly (Photo / Reviewer / Explorer of the Month), and winning one repeatedly unlocks a prestige tier. Only spots in Hanoi’s 12 urban areas count toward City-Wide and Deep in the Districts.') +
+      s(ic('cap-full') + ' All ' + BADGES.length + ' badges', badgeListHTML()) +
+      s(ic('key-full') + ' Account & levels', 'Sign up free with an email (you’ll confirm it via a link). New members start as <b>Newcomer</b> with a shorter review limit; write <b>2 reviews</b> to become <b>Active</b>, which unlocks full-length reviews and auto-verified spots. Forgot your password? Use “Forgot password?” on the sign-in screen.') +
+      s(ic('leaderboard-full') + ' Leaderboard', 'See the top contributors by spots added, reviews written, or helpful votes. Switch between <b>Everyone</b> and <b>Following</b> to compare with just the people you follow.') +
+      s(ic('save-full') + ' Saved spots', 'Tap ' + ic('save-full') + ' Save on any spot to bookmark it, then find your saved spots from the <b>Saved</b> button or your profile. Saving is for spots you want to keep; ' + ic('like-full') + ' Like is only for photos, to tell the photographer you enjoyed it.') +
+      s(ic('bell-full') + ' Notifications', 'The ' + ic('bell-full') + ' bell lights up when someone likes your photo, marks your review helpful, replies to you, verifies your spot, or follows you.') +
+      s(ic('candle-full') + ' Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the menu: tap your picture or ' + ic('menu') + ' at the top right) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ' + ic('more') + ' More ' + ic('next') + ' Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
+      s(ic('games-full') + ' Games & sharing', 'The menu (top right) has drinking games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use ' + ic('install-full') + ' Share, or a spot’s Share button, to send friends a link or QR code.') +
+      s(ic('dark-full') + ' Dark mode', 'Switch between light and dark themes any time from the menu (tap your picture or ' + ic('menu') + ' at the top right, then Settings ' + ic('next') + ' Dark mode).') +
+      s(ic('report-full') + ' Reporting & safety', 'See something wrong, like a closed spot, wrong location, or bad content? Open the spot ' + ic('next') + ' ' + ic('more') + ' More ' + ic('next') + ' Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
+      s(ic('private-full') + ' Privacy', 'We only collect what’s needed to run the app, and we never sell your data. Read the full <a onclick="showPrivacy()" style="color:var(--gold-dark);cursor:pointer">Privacy Policy</a> and <a onclick="showTerms()" style="color:var(--gold-dark);cursor:pointer">Terms of Use</a>.') +
       '<div style="margin-top:14px;text-align:right"><button class="btn-gold btn-sm" onclick="closeModal()">Close</button></div>' +
       '</div>',
   );
@@ -11328,8 +11333,8 @@ function showWelcomeGate() {
   w.classList.toggle('wc-age-ok', ageOk);
   const btn = document.getElementById('welcomeMainBtn');
   if (btn) {
-    if (ageOk) btn.textContent = 'Explore the map 🍺';
-    else if (!full) btn.textContent = "I'm 18+, continue 🍺";
+    if (ageOk) btn.innerHTML = 'Explore the map ' + ic('glass-full');
+    else if (!full) btn.innerHTML = "I'm 18+, continue " + ic('glass-full');
   }
   w.classList.remove('hidden');
 }
@@ -11337,7 +11342,7 @@ function denyAge() {
   const card = document.getElementById('welcomeCard');
   if (!card) return;
   card.innerHTML =
-    '<div class="welcome-logo">🔞</div><h2>Come back when you’re 18</h2><p class="sub" style="margin:8px 0 0">Sorry, Bác Hơi is only for adults of legal drinking age. Please close this page.</p>';
+    '<div class="welcome-logo">' + ic('age-full') + '</div><h2>Come back when you’re 18</h2><p class="sub" style="margin:8px 0 0">Sorry, Bác Hơi is only for adults of legal drinking age. Please close this page.</p>';
 }
 init().catch((e) => {
   console.error('Load error:', e);
