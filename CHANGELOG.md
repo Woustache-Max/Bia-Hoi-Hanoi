@@ -8,6 +8,29 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.34.0 (2026-12-18, cache v133)
+
+**Added**
+- **Bottle-cap badges:** every badge is now its own bottle cap. Earned caps are in full colour; badges you're working on fill with beer as you get closer (6 of 10 is 60% full); untouched ones are a grey cap with a padlock. They show in Badges & Quests, your profile, the flair picker, beside names in reviews and on the leaderboard, and in Help. Hall of Fame has a gold-on-black cap, shown only to whoever earns it.
+- **Reward moments:** earning a badge flips the cap, fills it with beer and lands it, with confetti. A new Helpful vote or Like fills the icon and pops; Check in fills the glass and stamps a tick; Save fills the bookmark; your first spot fills the pin; marking Hết bia drains the glass. Taking back a vote or a like stays quiet.
+- **Bia Crawl,** the first badge you can earn by checking in, also gets the Check in tick stamped onto its cap.
+- **Verified:** when someone verifies a spot you added, you see the seal fill once, as the message arrives or the next time you open the app.
+- **Your crown:** the Bia Hơi King or Queen can pick the Cap crown or the Crowned glass on their profile. It shows wherever their title does, and goes back to the Cap crown if the title moves on.
+- **Monthly awards** show their icon in a small cap: bronze after your first win, silver from 5 and gold (with the columns) at 10.
+
+**Changed**
+- Icons are always full now, except Nearby, Helpful, Like, Filters and the Verified seal, which are half full when off and full when on. Unverified spots show the half seal.
+- Moments only play when Animations allow it (Off, or Follow system on a phone set to reduce motion, means none); everything still saves.
+- Titles show their crown or tap icon instead of an emoji, and the "your spot was verified" message no longer ends in an emoji.
+
+**Fixed**
+- Saving a spot from its page no longer sends you back to the list.
+
+**Ops**
+- Needs the crown-pick database change, run before this release (done 18 Dec).
+
+---
+
 ## v0.33.1 (2026-12-18, cache v132)
 
 **Changed**
