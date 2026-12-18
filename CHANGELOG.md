@@ -8,6 +8,24 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.33.0 (2026-12-18, cache v131)
+
+**Added**
+- **New tab bar:** Latest, Saved, Add, Nearby and Search. Random is now the shuffle button at the top. A dot on Latest shows new activity since you last looked.
+- **Search tab:** opens with the keyboard up, quick chips (Open now, Top rated, Under 15k, Filters) and your recent searches. Typing shows spots first, then up to 3 places (streets and addresses); tap a place to move the map there and see the nearest spots.
+- **One menu**, from your picture (or ☰) at the top right: the map slides aside to reveal it, grouped as You, Explore, Bác Hơi and Settings. It replaces the logo menu and the account menu. "Install the app" shows when your browser can install it.
+- **Near me shows a circle** instead of hiding spots: every spot stays on the map (those further away fade), lists sort by distance, and a "Within 1 km" chip changes the distance (500 m to 5 km) or turns it off. A card shows the closest spot.
+- Saving a spot flies it along an arc to the Saved tab.
+
+**Changed**
+- Tab icons stay full; the open tab shows by its colour and label. Nearby fills when switched on and drains back to half when switched off.
+- The tab bar shrinks to a small pill while you drag the map or scroll a list, comes back a second later, ignores a tap that lands as a drag ends, sits a little higher above the phone's home bar, and stays up over lists.
+- Calmer, quicker motion: things arrive in about a quarter of a second and leave faster, menus grow from 95%, and list rows fade in one after another when a list first opens. Animations Off and reduced motion still switch it all off.
+- Dark mode is a warm charcoal grey instead of near-black.
+- Help and Privacy explain places in Search and the recent searches kept on your device.
+
+---
+
 ## v0.32.0 (2026-12-18, cache v130)
 
 **Added**
