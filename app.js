@@ -998,6 +998,10 @@ async function loadNotifs() {
 // Not for whoever tapped Verify.
 function celebrateVerified() {
   if (!cur) return;
+  // Not under the splash or the welcome card: wait until the map is showing.
+  const wel = document.getElementById('welcomeOverlay');
+  if (document.getElementById('splash') || (wel && !wel.classList.contains('hidden')))
+    return setTimeout(celebrateVerified, 800);
   const key = 'bhVerifiedSeen_' + cur.id;
   let seen = [];
   try {
@@ -1018,7 +1022,11 @@ function celebrateVerified() {
     'Verified!',
     fresh.length > 1
       ? fresh.length + ' of your spots were verified. Thanks for putting them on the map.'
-      : esc(notifText(fresh[0]) || 'Your spot was verified.'),
+      : esc(
+          (notifText(fresh[0]) || 'Your spot was verified.')
+            .replace(/\s*\p{Extended_Pictographic}️?/gu, '')
+            .trim(),
+        ),
   );
 }
 // A short card in the middle of the screen for a reward moment that has no
