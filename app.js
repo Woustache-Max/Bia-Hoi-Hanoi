@@ -1649,6 +1649,12 @@ function drawMarkers() {
         className: 'bh-popup',
       },
     );
+    // Beyond the Near me circle: still on the map, just quieter. (A class, because
+    // clustering resets a marker's own opacity.)
+    if (nearFar(s))
+      m.on('add', () => {
+        if (m._icon) m._icon.classList.add('pin-far');
+      });
     window._spotMarkers[s.id] = m;
     cluster.addLayer(m);
   });
@@ -1685,6 +1691,9 @@ function onSearch() {
   const q = document.getElementById('searchBox').value;
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.toggle('show', q.length > 0);
+  // A new search replaces "Nearest to" a place picked earlier.
+  if (q.trim()) placeClear(true);
+  placesSchedule(q.trim());
   clearTimeout(window._searchT);
   window._searchT = setTimeout(renderList, 120);
 }
@@ -1799,8 +1808,8 @@ function loadFilters() {
     setV('fPrice', f.p);
     setC('fOpen', f.o);
     setC('fVerified', f.vf);
-    // 2km and 10km were removed; move anyone who had them saved to the next size up.
-    if (f.rad) setV('fRadius', { 2: '5', 10: '0' }[f.rad] || f.rad);
+    // Near me distances: 500 m, 1, 2 or 5 km. Anything else saved goes to 1 km.
+    if (f.rad) setV('fRadius', ['0.5', '1', '2', '5'].includes(String(f.rad)) ? String(f.rad) : '1');
   } catch (e) {}
 }
 /* ── SEARCH: a forgiving matcher, built in (no library) ────────────────
@@ -1979,17 +1988,9 @@ function visibleSpots() {
     maxP = +document.getElementById('fPrice').value;
   const openOnly = document.getElementById('fOpen').checked;
   const verifiedOnly = document.getElementById('fVerified').checked;
-  const radiusSel = document.getElementById('fRadius');
-  const maxKm =
-    radiusSel && radiusSel.style.display !== 'none' ? +radiusSel.value : 0;
+  // Near me doesn't hide anything: its distance is a circle on the map.
   const filtered = spots.filter((s) => {
     if (s.status === 'perm_closed') return false;
-    if (
-      maxKm &&
-      window._me &&
-      dist(window._me[0], window._me[1], s.lat, s.lng) > maxKm
-    )
-      return false;
     if (d && s.district !== d) return false;
     if (vibeSel.length && !vibeSel.some((vv) => (s.vibes || []).includes(vv)))
       return false;
@@ -2151,6 +2152,7 @@ async function loadWeekPopular() {
 }
 function renderList(sortByDist) {
   markFiltersBtn();
+  updateLatestDot();
   {
     var _tb = document.querySelector('.toolbar');
     if (_tb) _tb.style.display = '';
@@ -2169,26 +2171,31 @@ function renderList(sortByDist) {
 map.on('moveend', () => {
   if (document.getElementById('areaLine')) renderListBody();
 });
-function renderListBody(sortByDist) {
+function renderListBody() {
   let list = visibleSpots();
-  // A search or Near me looks everywhere; otherwise show what the map shows.
-  const searching = !!(document.getElementById('searchBox').value || '').trim();
-  const byArea = !searching && !(sortByDist && window._me);
+  const q = (document.getElementById('searchBox').value || '').trim();
+  const searching = !!q;
+  // Distances count from a place picked in Search, else from you (Near me).
+  const place = window._placeOrigin;
+  const origin = place ? [place.lat, place.lng] : window._me || null;
+  const distTo = (s) => dist(origin[0], origin[1], s.lat, s.lng);
+  // A search, Near me or a picked place looks everywhere; otherwise show what the map shows.
+  const byArea = !searching && !origin;
   const beforeArea = list.length;
   if (byArea) {
     const bounds = map.getBounds();
     list = list.filter((s) => bounds.contains([s.lat, s.lng]));
   }
   let dividerAt = -1;
-  if (sortByDist && window._me)
-    list = list
-      .slice()
-      .sort(
-        (a, b) =>
-          dist(window._me[0], window._me[1], a.lat, a.lng) -
-          dist(window._me[0], window._me[1], b.lat, b.lng),
-      );
-  else {
+  let farDividerAt = -1;
+  if (origin) {
+    list = list.slice().sort((a, b) => distTo(a) - distTo(b));
+    // Near me hides nothing; spots beyond its circle follow a label.
+    if (!place) {
+      const far = list.findIndex((s) => distTo(s) > nearRadius());
+      if (far >= 0) farDividerAt = far;
+    }
+  } else {
     const rated = spots
       .filter((x) => x.status !== 'perm_closed' && isRanked(x))
       .map(rankingAvg);
@@ -2223,12 +2230,12 @@ function renderListBody(sortByDist) {
   if (srch && srch.mode === 'closest') {
     const inList = new Set(list);
     list = srch.list.filter((s) => inList.has(s));
-    dividerAt = -1;
+    dividerAt = farDividerAt = -1;
   } else if (srch && srch.mode === 'all') {
     const pos = new Map(list.map((s, i) => [s, i]));
     const t = (s) => (srch.tier.has(s) ? srch.tier.get(s) : 9);
     list = list.slice().sort((a, b) => t(a) - t(b) || pos.get(a) - pos.get(b));
-    dividerAt = -1;
+    dividerAt = farDividerAt = -1;
   }
   // Open now: spots with confirmed hours first, then those without, labelled.
   let hoursDividerAt = -1;
@@ -2238,7 +2245,7 @@ function renderListBody(sortByDist) {
     if (unknown.length) {
       list = known.concat(unknown);
       hoursDividerAt = known.length;
-      dividerAt = -1;
+      dividerAt = farDividerAt = -1;
     }
   }
   if (!window._weekLoaded) loadWeekPopular();
@@ -2257,8 +2264,12 @@ function renderListBody(sortByDist) {
   const showAllBtn = hanoiHidden
     ? ' · <button class="vote" style="text-decoration:underline" onclick="fitMapToSpots()">Show all of Hanoi</button>'
     : '';
+  // Search tab: chips and recent searches on top, Places after the spots.
+  const sxMode = searchModeOn();
+  const pre = sxMode ? searchExtrasHTML(q) : '';
+  const post = sxMode && searching ? '<div id="placesSec">' + placesHTML() + '</div>' : '';
   if (!list.length && byArea && beforeArea) {
-    body.innerHTML = `<div id="areaLine" class="empty-note">No spots in this area.${showAllBtn}<br>Move the map to see more.</div>`;
+    body.innerHTML = pre + `<div id="areaLine" class="empty-note">No spots in this area.${showAllBtn}<br>Move the map to see more.</div>`;
     return;
   }
   if (!list.length) {
@@ -2266,7 +2277,7 @@ function renderListBody(sortByDist) {
     const onTxt = filterNames.length
       ? esc(joinAnd(filterNames)) + (filterNames.length === 1 ? ' is on.' : ' are on.')
       : '';
-    body.innerHTML = searching
+    body.innerHTML = pre + (searching
       ? emptyStateHTML({
           icon: ic('search'),
           title: 'No spots found',
@@ -2282,14 +2293,23 @@ function renderListBody(sortByDist) {
           text: onTxt || 'Nothing matches right now.',
           cta: 'Clear filters',
           onclick: 'clearFilters()',
-        });
+        })) + post;
     return;
   }
   const _wk = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const _new = spots.filter((s) => s.createdAt && s.createdAt > _wk);
   const _newSec = '';
+  // What heads the list: where distances count from, the search count, or the sort chips.
+  const listHead = place
+    ? `<div class="place-head">${ic('pin-full')}<span>Nearest to <b>${esc(place.title)}</b></span><button type="button" class="place-head-x" onclick="placeClear()" aria-label="Back to all spots">${ic('close')}</button></div>`
+    : origin
+      ? `<div class="dist-note">${ic('nearme-full')} Sorted by distance from you</div>`
+      : sxMode && searching
+        ? `<div class="sx-sec"><span>${list.length} spot${list.length === 1 ? '' : 's'}</span></div>`
+        : sortBarHTML(false);
   body.innerHTML =
-    sortBarHTML(sortByDist && window._me) +
+    pre +
+    listHead +
     (byArea
       ? `<div id="areaLine" style="font-size:12px;font-weight:600;color:var(--muted);padding:0 12px 8px">${list.length} spot${list.length === 1 ? '' : 's'} in this area${showAllBtn}</div>`
       : '') +
@@ -2306,12 +2326,12 @@ function renderListBody(sortByDist) {
             ? '<div style="' + _dividerStyle + '">Not enough reviews yet</div>'
             : _i === hoursDividerAt
               ? '<div style="' + _dividerStyle + '">Hours not confirmed: may be open</div>'
-              : '';
+              : _i === farDividerAt
+                ? '<div style="' + _dividerStyle + '">Further than ' + radiusLabel(nearRadius()) + '</div>'
+                : '';
         const open = isOpen(s),
           closed = s.status !== 'active';
-        const d = window._me
-          ? dist(window._me[0], window._me[1], s.lat, s.lng)
-          : null;
+        const d = origin ? distTo(s) : null;
         const dtxt =
           d !== null
             ? `<span style="background:#e8f0fe;color:#185fa5;border-radius:20px;padding:1px 7px;font-size:11px;font-weight:700">${d < 1 ? (d * 1000).toFixed(0) + 'm' : d.toFixed(1) + 'km'}</span>`
@@ -2352,7 +2372,9 @@ function renderListBody(sortByDist) {
         <span>${[s.district ? esc(s.district) : '', s.pricePerGlass ? esc(s.pricePerGlass) : '', s.openH != null && s.closeH != null && !closed ? fmtHr(s.openH) + '–' + fmtHr(s.closeH) : openNowOn() && hoursUnconfirmed(s) ? HOURS_UNCONFIRMED_TAG : ''].filter(Boolean).join(' · ')}</span></div>
       </div></div>`;
       })
-      .join('');
+      .join('') +
+    post;
+  staggerRows(body);
   // "Showing 24 of 51 spots · Clear filters" whenever a filter or the search is
   // narrowing the list. 24 counts every row drawn above (ranked, "Not enough
   // reviews yet" and "Hours not confirmed" alike); 51 is what the same area
@@ -3696,6 +3718,7 @@ async function toggleBookmark(id) {
   if (btn) {
     btn.className = 'btn-line btn-sm btn-bk' + (added ? ' on' : '');
     btn.innerHTML = added ? ic('save-full') + ' Saved' : ic('save') + ' Save';
+    if (added) saveFly(btn);
   }
   renderList();
   if (added) {
@@ -5131,45 +5154,50 @@ function whereLabel(p) {
     .join(', ');
   return { title, sub };
 }
+// Places in Vietnam from Photon, near `c` (the map, or Hanoi). Results are cached,
+// so the Search tab and "Where is it?" share one lookup for the same words.
+async function photonPlaces(q, c, signal) {
+  const key = q.toLowerCase() + '|' + c.lat.toFixed(1) + ',' + c.lng.toFixed(1);
+  const hit = _whereCache.get(key);
+  if (hit) return hit;
+  const url =
+    'https://photon.komoot.io/api/?q=' +
+    encodeURIComponent(q) +
+    '&limit=8&lat=' +
+    c.lat.toFixed(4) +
+    '&lon=' +
+    c.lng.toFixed(4) +
+    '&bbox=' +
+    VN_BBOX;
+  const r = await fetch(url, { signal });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  const items = (j.features || [])
+    .filter((f) => (f.properties || {}).countrycode === 'VN')
+    .slice(0, 6)
+    .map((f) => {
+      const p = f.properties;
+      const [lng, lat] = f.geometry.coordinates;
+      return { lat, lng, ...whereLabel(p), street: !p.housenumber && (p.type === 'street' || p.osm_key === 'highway') };
+    });
+  _whereCache.set(key, items);
+  return items;
+}
 async function wherePhoton(q) {
   if (!navigator.onLine) {
     whereClose();
     whereNote('Search needs an internet connection.');
     return;
   }
-  const c = map.getCenter();
-  const key = q.toLowerCase() + '|' + c.lat.toFixed(1) + ',' + c.lng.toFixed(1);
-  let items = _whereCache.get(key);
-  if (!items) {
-    _whereCtl = new AbortController();
-    try {
-      const url =
-        'https://photon.komoot.io/api/?q=' +
-        encodeURIComponent(q) +
-        '&limit=8&lat=' +
-        c.lat.toFixed(4) +
-        '&lon=' +
-        c.lng.toFixed(4) +
-        '&bbox=' +
-        VN_BBOX;
-      const r = await fetch(url, { signal: _whereCtl.signal });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
-      items = (j.features || [])
-        .filter((f) => (f.properties || {}).countrycode === 'VN')
-        .slice(0, 6)
-        .map((f) => {
-          const p = f.properties;
-          const [lng, lat] = f.geometry.coordinates;
-          return { lat, lng, ...whereLabel(p), street: !p.housenumber && (p.type === 'street' || p.osm_key === 'highway') };
-        });
-      _whereCache.set(key, items);
-    } catch (e) {
-      if (e.name === 'AbortError') return;
-      whereClose();
-      whereNote(navigator.onLine ? "Search isn't working right now. Try again, or drag the pin." : 'Search needs an internet connection.');
-      return;
-    }
+  let items;
+  _whereCtl = new AbortController();
+  try {
+    items = await photonPlaces(q, map.getCenter(), _whereCtl.signal);
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    whereClose();
+    whereNote(navigator.onLine ? "Search isn't working right now. Try again, or drag the pin." : 'Search needs an internet connection.');
+    return;
   }
   if ((document.getElementById('f_where') || {}).value?.trim() !== q) return;
   _whereQuery = q;
@@ -5220,6 +5248,28 @@ function whereKey(e) {
     }
   }
 }
+// Nominatim, for one wider search on Enter (never as you type: its rules).
+async function nominatimPlaces(q, c) {
+  const r = await fetch(
+    'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=vn&accept-language=vi&q=' +
+      encodeURIComponent(q) +
+      '&viewbox=' +
+      (c.lng - 0.3).toFixed(3) + ',' + (c.lat + 0.3).toFixed(3) + ',' + (c.lng + 0.3).toFixed(3) + ',' + (c.lat - 0.3).toFixed(3),
+  );
+  const j = await r.json();
+  return (j || []).map((x) => {
+    const a = x.address || {};
+    const street = [a.house_number, a.road].filter(Boolean).join(' ');
+    const title = x.name || street || x.display_name.split(',')[0];
+    return {
+      lat: +x.lat,
+      lng: +x.lon,
+      title,
+      sub: [street !== title ? street : '', a.suburb || a.city_district, a.city || a.state].filter(Boolean).join(', '),
+      street: !a.house_number && x.class === 'highway',
+    };
+  });
+}
 // One search on Enter, only after Photon found nothing.
 async function whereNominatim(q) {
   if (!q) return;
@@ -5227,26 +5277,7 @@ async function whereNominatim(q) {
   _whereEmpty = false;
   whereNote('Searching…');
   try {
-    const c = map.getCenter();
-    const r = await fetch(
-      'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=vn&accept-language=vi&q=' +
-        encodeURIComponent(q) +
-        '&viewbox=' +
-        (c.lng - 0.3).toFixed(3) + ',' + (c.lat + 0.3).toFixed(3) + ',' + (c.lng + 0.3).toFixed(3) + ',' + (c.lat - 0.3).toFixed(3),
-    );
-    const j = await r.json();
-    const items = (j || []).map((x) => {
-      const a = x.address || {};
-      const street = [a.house_number, a.road].filter(Boolean).join(' ');
-      const title = x.name || street || x.display_name.split(',')[0];
-      return {
-        lat: +x.lat,
-        lng: +x.lon,
-        title,
-        sub: [street !== title ? street : '', a.suburb || a.city_district, a.city || a.state].filter(Boolean).join(', '),
-        street: !a.house_number && x.class === 'highway',
-      };
-    });
+    const items = await nominatimPlaces(q, map.getCenter());
     if (!items.length) {
       whereNote('No places found. Try a street name, or drag the pin to the spot.');
       return;
@@ -5864,6 +5895,7 @@ function showSaved() {
   }
   html += '</div>';
   document.getElementById('sidebarBody').innerHTML = html;
+  staggerRows(document.getElementById('sidebarBody'));
   document.getElementById('sidebar').scrollTop = 0;
 }
 async function ensureFollowing() {
@@ -6919,93 +6951,201 @@ async function logout() {
   renderList();
 }
 
-/* ── User account menu (header dropdown) ── */
+/* ── MENU: the push-over drawer ──
+   The avatar (top right) opens one menu for everything, grouped as You, Explore,
+   Bác Hơi and Settings. The app slides left, shrinks and tilts to reveal it on
+   the right. Back, Escape, ✕ or a tap on the app closes it. */
+function avatarHTML(u, cls) {
+  if (u && u.avatar_url)
+    return '<img class="' + cls + '" src="' + esc(u.avatar_url) + '" alt="">';
+  const n = ((u && u.name) || '').trim();
+  return '<span class="' + cls + ' av-initial" aria-hidden="true">' + (n ? esc(Array.from(n)[0].toUpperCase()) : ic('profile')) + '</span>';
+}
 function setUserLabel() {
   checkBackupReminder();
   loadMyCheckins();
   const el = document.getElementById('userLabel');
   if (!cur) {
     el.innerHTML =
-      '<button class="btn-ghost btn-sm" onclick="authModal(false)">Sign in</button>';
+      '<button class="btn-ghost btn-sm" onclick="authModal(false)">Sign in</button>' +
+      '<button type="button" class="hdr-round" id="userMenuBtn" onclick="openDrawer()" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="drawer">' +
+      ic('menu') +
+      '</button>';
+    renderDrawerIfOpen();
     return;
   }
-  const av = cur.avatar_url
-    ? '<img class="av-sm" src="' + esc(cur.avatar_url) + '" alt="">'
-    : ic('profile', 'ic-av');
-  const bkCount = (cur.bookmarks || []).length;
-  let html = '<div class="user-dropdown" id="userDropWrap">';
   const _flair = localStorage.getItem('bhFlair_' + cur.id);
   const _flairIcon = _flair
     ? (BADGES.find((b) => b.id === _flair) || {}).icon || ''
     : '';
-  html +=
-    '<button type="button" class="user-btn" id="userMenuBtn" onclick="toggleUserMenu()" aria-label="Account menu" aria-haspopup="true" aria-expanded="false" aria-controls="userMenu">' +
-    '<span class="user-btn-burger" aria-hidden="true">' +
-    ic('menu') +
-    '</span>' +
-    '<span class="user-btn-av">' +
-    av +
-    '<span id="avNotifDot" style="display:none;position:absolute;top:-2px;right:-2px;width:9px;height:9px;background:var(--red);border-radius:50%;border:2px solid var(--nav-bg);z-index:2"></span></span>' +
+  el.innerHTML =
+    '<button type="button" class="hdr-av-btn" id="userMenuBtn" onclick="openDrawer()" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="drawer">' +
     '<span class="user-meta"><span class="user-name">' +
     esc(cur.name) +
     '</span>' +
     (_flairIcon
       ? ' <span title="' + (_flair || '') + '">' + _flairIcon + '</span>'
       : ' ' + rolePill(cur.role)) +
-    '</span></button>';
-  html += '<div class="user-menu" id="userMenu" style="display:none">';
-  html +=
-    '<div class="menu-head">' +
-    av +
-    '<span>' +
-    esc(cur.name) +
     '</span>' +
-    rolePill(cur.role) +
-    '</div>';
-  html += '<div class="menu-sec">You</div>';
-  html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();openInbox()" style="display:flex;align-items:center;justify-content:space-between"><span>' + ic('bell') + ' Notifications</span><span id="menuNotifCount" style="display:none;background:var(--red);color:#fff;font-size:10px;font-weight:800;min-width:16px;height:16px;border-radius:8px;padding:0 4px;align-items:center;justify-content:center;line-height:1"></span></button>';
-  html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showProfile(cur.id)">' + ic('profile') + ' My profile</button>';
-  html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showLists(cur.id)">' + ic('lists') + ' My Lists</button>';
-  html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showQuests()">' + ic('cap') + ' Badges &amp; Quests</button>';
-  html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showWrapped()">' + ic('wrapped') + ' Bia Hơi Wrapped</button>';
-  html += '<div class="menu-sec">Community</div>';
-  html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showLeaderboard()">' + ic('leaderboard') + ' Leaderboard</button>';
-  html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();showInvite()">' + ic('invite') + ' Invite a friend</button>';
-  html +=
-    '<button class="user-menu-item" onclick="closeUserMenu();openShare()">' + ic('share') + ' Share Bác Hơi</button>';
-  if (cur.role === 'admin') {
-    html += '<div class="menu-sec">Admin</div>';
-    html +=
-      '<button class="user-menu-item" onclick="closeUserMenu();openAdmin()">' + ic('admin') + ' Admin panel</button>';
-  }
-  html += '<div class="menu-sec">Settings</div>';
-  html +=
-    '<button class="user-menu-item" onclick="toggleDark()" style="display:flex;align-items:center;justify-content:space-between"><span>' +
-    ic(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark-full' : 'dark') +
-    ' Dark mode</span><span class="dm-switch' +
-    (document.documentElement.getAttribute('data-theme') === 'dark'
-      ? ' on'
-      : '') +
-    '" id="dmSwitch" aria-hidden="true"></span></button>';
-  html += motionMenuHTML();
-  html +=
-    '<button class="user-menu-item danger menu-signout" onclick="closeUserMenu();logout()">' + ic('signout') + ' Sign out</button>';
-  html +=
-    '<div style="padding:5px 12px 3px;display:flex;gap:10px;justify-content:center;font-size:11px"><a onclick="closeUserMenu();showPrivacy()" style="color:var(--muted);cursor:pointer;text-decoration:underline">Privacy</a><a onclick="closeUserMenu();showTerms()" style="color:var(--muted);cursor:pointer;text-decoration:underline">Terms</a></div>';
-  html +=
-    '<div style="padding:2px 12px 8px;font-size:10px;color:var(--muted);text-align:center">Bác Hơi v' +
-    APP_VERSION +
-    '</div>';
-  html += '</div></div>';
-  el.innerHTML = html;
+    '<span class="hdr-av">' +
+    avatarHTML(cur, 'hdr-av-img') +
+    '<span id="avNotifDot" class="av-dot" style="display:none"></span></span>' +
+    '</button>';
+  renderDrawerIfOpen();
   updateBell();
+}
+function drawerItem(icon, label, action, extra) {
+  return (
+    '<button type="button" class="dr-item" onclick="drawerGo(function(){' +
+    action +
+    '})">' +
+    ic(icon) +
+    '<span class="dr-lbl">' +
+    label +
+    '</span>' +
+    (extra || '') +
+    '</button>'
+  );
+}
+function renderDrawer() {
+  const d = document.getElementById('drawer');
+  if (!d) return;
+  const admin = cur && cur.role === 'admin';
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const sec = (t) => '<div class="dr-sec">' + t + '</div>';
+  let h =
+    '<button type="button" class="dr-close" onclick="closeDrawer()" aria-label="Close menu">' +
+    ic('close') +
+    '</button><div class="dr-panel">';
+  if (cur)
+    h +=
+      '<div class="dr-head">' +
+      avatarHTML(cur, 'dr-av') +
+      '<div class="dr-who"><div class="dr-name">' +
+      esc(cur.name) +
+      '</div>' +
+      rolePill(cur.role) +
+      '</div></div>';
+  else
+    h +=
+      '<div class="dr-head dr-head-out"><div class="dr-who"><div class="dr-name">Bác Hơi</div><div class="dr-note">Sign in to add spots, write reviews and save your favourites.</div>' +
+      '<button type="button" class="btn-gold btn-sm dr-signin" onclick="drawerGo(function(){authModal(false)})">Sign in</button></div></div>';
+  if (cur) {
+    h += sec('You');
+    h += drawerItem(
+      'bell',
+      'Notifications',
+      'openInbox()',
+      '<span class="dr-count" id="menuNotifCount" style="display:none"></span>',
+    );
+    h += drawerItem('profile', 'Profile', 'showProfile(cur.id)');
+    h += drawerItem('cap', 'Badges &amp; quests', 'showQuests()');
+    h += drawerItem('lists', 'My lists', 'showLists(cur.id)');
+    h += drawerItem('wrapped', 'Bia Hơi Wrapped', 'showWrapped()');
+  }
+  h += sec('Explore');
+  h += drawerItem('home', 'Home', 'goHome()');
+  h += drawerItem('featured', 'Featured lists', 'showFeaturedLists()');
+  if (cur) h += drawerItem('leaderboard', 'Leaderboard', 'showLeaderboard()');
+  h += drawerItem('candle', 'Lost spots', 'showLostSpots()', '<span class="dr-meta" id="archiveStat"></span>');
+  h += drawerItem('games', 'Games', 'openGames()');
+  h += sec('Bác Hơi');
+  if (cur) {
+    h += drawerItem('invite', 'Invite a friend', 'showInvite()');
+    h += drawerItem('share', 'Share Bác Hơi', 'openShare()');
+  }
+  if (window.bhCanInstall && window.bhCanInstall())
+    h += drawerItem('install', 'Install the app', 'bhInstall()');
+  h += drawerItem('help', 'Help &amp; FAQ', 'showHelp()');
+  h += drawerItem('info', 'About', 'showAbout()');
+  if (cur) {
+    h += sec('Settings');
+    h +=
+      '<button type="button" class="dr-item" onclick="toggleDark();renderDrawer()" role="switch" aria-checked="' +
+      dark +
+      '">' +
+      ic(dark ? 'dark-full' : 'dark') +
+      '<span class="dr-lbl">Dark mode</span><span class="dm-switch' +
+      (dark ? ' on' : '') +
+      '" id="dmSwitch" aria-hidden="true"></span></button>';
+    h += motionMenuHTML().replace('class="user-menu-row"', 'class="user-menu-row dr-row"');
+    if (admin) h += drawerItem('admin', 'Admin panel', 'openAdmin()');
+    h += drawerItem('signout', 'Sign out', 'logout()');
+  }
+  h +=
+    '<div class="dr-foot"><a onclick="drawerGo(showPrivacy)">Privacy</a><a onclick="drawerGo(showTerms)">Terms</a><span>Bác Hơi v' +
+    APP_VERSION +
+    '</span></div></div>';
+  d.innerHTML = h;
+  // Rows trail the panel in, one after another (styles.css, --i).
+  d.querySelectorAll('.dr-head, .dr-sec, .dr-item, .dr-row, .dr-foot').forEach((el, i) =>
+    el.style.setProperty('--i', Math.min(i, 14)),
+  );
+  updateArchiveStat();
+  updateBell();
+}
+function drawerIsOpen() {
+  return document.documentElement.classList.contains('drawer-on');
+}
+function renderDrawerIfOpen() {
+  if (drawerIsOpen()) renderDrawer();
+}
+function openDrawer() {
+  if (drawerIsOpen()) return;
+  renderDrawer();
+  const d = document.getElementById('drawer');
+  clearTimeout(window._drawerT);
+  d.hidden = false;
+  void d.offsetWidth; // start the slide from the closed position
+  document.documentElement.classList.add('drawer-on');
+  const b = document.getElementById('userMenuBtn');
+  if (b) b.setAttribute('aria-expanded', 'true');
+  navPush('drawer');
+  const x = d.querySelector('.dr-close');
+  if (x) x.focus({ preventScroll: true });
+}
+// Closes it on screen only; drawerGo also tidies the history entry.
+function closeDrawerUI() {
+  const h = document.documentElement;
+  if (!h.classList.contains('drawer-on')) return;
+  h.classList.remove('drawer-on');
+  const b = document.getElementById('userMenuBtn');
+  if (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.focus({ preventScroll: true });
+  }
+  clearTimeout(window._drawerT);
+  window._drawerT = setTimeout(
+    () => {
+      if (!drawerIsOpen()) document.getElementById('drawer').hidden = true;
+    },
+    motionReduced() ? 0 : 260,
+  );
+}
+// Closes the drawer, drops its history entry, then runs fn (a menu item's action).
+// The action waits for the Back to finish, so a view it opens keeps its own entry.
+function drawerGo(fn) {
+  closeDrawerUI();
+  const run = () => {
+    if (typeof fn === 'function') fn();
+  };
+  if (_navSig !== 'drawer' || !_navStack.length) return run();
+  _navStack.pop();
+  _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+  window._navSkipPop = true;
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('popstate', go);
+    setTimeout(run, 0);
+  };
+  window.addEventListener('popstate', go);
+  setTimeout(go, 400);
+  history.back();
+}
+function closeDrawer() {
+  drawerGo(null);
 }
 /* Popovers grow out of their trigger (transform-origin in styles.css) and
    shrink back into it on close. Closing waits for the animation; with motion
@@ -7050,71 +7190,12 @@ function popHide(el, hide) {
   el.addEventListener('animationend', done);
   el._popT = setTimeout(done, cssMs('--t-state', 200) + 150);
 }
-function toggleUserMenu() {
-  const m = document.getElementById('userMenu');
-  if (!m) return;
-  const open = popIsOpen(m);
-  if (open) popHide(m);
-  else popShow(m);
-  setUserMenuExpanded(!open);
-  if (!open) {
-    setTimeout(() => {
-      function outsideClick(e) {
-        if (!document.getElementById('userDropWrap')?.contains(e.target)) {
-          popHide(m);
-          setUserMenuExpanded(false);
-          document.removeEventListener('click', outsideClick);
-        }
-      }
-      document.addEventListener('click', outsideClick);
-    }, 10);
-  }
-}
-function closeUserMenu() {
-  const m = document.getElementById('userMenu');
-  if (m) popHide(m);
-  setUserMenuExpanded(false);
-}
-function setUserMenuExpanded(open) {
-  const b = document.getElementById('userMenuBtn');
-  if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
-}
-/* ── ARCHIVE: logo menu, lost spots, ghost pins ── */
-function toggleLogoMenu() {
-  const m = document.getElementById('logoMenu');
-  if (!m) return;
-  const open = popIsOpen(m);
-  if (open) popHide(m);
-  else popShow(m);
-  setLogoMenuExpanded(!open);
-  if (!open) {
-    updateArchiveStat();
-    setTimeout(() => {
-      function outsideClick(e) {
-        if (!document.getElementById('logoWrap')?.contains(e.target)) {
-          popHide(m);
-          setLogoMenuExpanded(false);
-          document.removeEventListener('click', outsideClick);
-        }
-      }
-      document.addEventListener('click', outsideClick);
-    }, 10);
-  }
-}
-function closeLogoMenu() {
-  const m = document.getElementById('logoMenu');
-  if (m) popHide(m);
-  setLogoMenuExpanded(false);
-}
-function setLogoMenuExpanded(open) {
-  const b = document.getElementById('logoMenuBtn');
-  if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
-}
+/* ── ARCHIVE: lost spots, ghost pins ── */
 function updateArchiveStat() {
   const el = document.getElementById('archiveStat');
   if (!el) return;
   const lost = spots.filter((s) => s.status === 'perm_closed').length;
-  el.textContent = spots.length + ' documented · ' + lost + ' lost';
+  el.textContent = lost + ' lost';
 }
 function toggleGhosts() {
   window._showGhosts = !window._showGhosts;
@@ -7355,27 +7436,461 @@ function copyShareLink() {
     );
   else showToast(url);
 }
-/* ── Floating-island nav (mobile bottom bar) ── */
+/* ── TAB BAR (mobile): Latest · Saved · Add · Nearby · Search ──
+   Tab icons stay full; the open tab shows by colour and its label. Nearby is the
+   one toggle: its beer fills when Near me goes on and drains when it goes off. */
+function setTabActive(tab) {
+  document.querySelectorAll('.fi-btn').forEach((b) => {
+    if (b.id === 'fi-near') return; // Nearby shows its own on/off state
+    const on = !!tab && b.id === 'fi-' + tab;
+    b.classList.toggle('fi-active', on);
+    if (on) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  if (tab !== 'search') {
+    const sb = document.getElementById('sidebar');
+    if (sb) sb.classList.remove('search-mode');
+  }
+}
 function fiNav(tab) {
-  document
-    .querySelectorAll('.fi-btn')
-    .forEach((b) => b.classList.remove('fi-active'));
-  const btn = document.getElementById('fi-' + tab);
-  if (btn) btn.classList.add('fi-active');
+  if (tab === 'near') {
+    nearMe();
+    return;
+  }
+  if (tab === 'saved' && !cur) {
+    showSaved(); // asks them to sign in
+    return;
+  }
+  setTabActive(tab);
   if (tab === 'new') {
+    markLatestSeen();
     navPush('new');
     openSidebar();
     showWhatsNew();
-  } else if (tab === 'explore') {
-    navPush('list');
-    openSidebar();
-    renderList();
-  } else if (tab === 'near') {
-    closeSidebar();
-    nearMe();
+  } else if (tab === 'search') {
+    openSearchTab();
   } else if (tab === 'saved') {
     showSaved();
   }
+}
+// Drops the history entry a view pushed, when it closes some other way than Back.
+function navDrop(sig) {
+  if (_navSig !== sig || !_navStack.length) return;
+  _navStack.pop();
+  _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+  window._navSkipPop = true;
+  setTimeout(() => {
+    window._navSkipPop = false;
+  }, 1000);
+  history.back();
+}
+
+/* The bar shrinks to an icons-only pill while the map is dragged or a list
+   scrolls, and comes back about a second after. A tap that lands just as a drag
+   or scroll ends is ignored, so a tab doesn't open by accident. */
+const FI_REST_MS = 1000;
+const FI_TAP_GUARD_MS = 350;
+function fiBusy(e) {
+  // A scroll the app made itself (opening a sheet at the top) isn't someone scrolling.
+  if (e && e.type === 'scroll' && Date.now() < (window._fiQuietUntil || 0)) return;
+  window._fiMoveAt = Date.now();
+  const isl = document.getElementById('floatingIsland');
+  if (!isl) return;
+  isl.classList.add('fi-mini');
+  clearTimeout(window._fiRestT);
+  window._fiRestT = setTimeout(() => isl.classList.remove('fi-mini'), FI_REST_MS);
+}
+(function () {
+  map.on('dragstart drag dragend', fiBusy);
+  document.addEventListener(
+    'scroll',
+    (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest('#sidebar')) fiBusy(e);
+    },
+    true,
+  );
+  const isl = document.getElementById('floatingIsland');
+  if (isl)
+    isl.addEventListener(
+      'click',
+      (e) => {
+        if (Date.now() - (window._fiMoveAt || 0) < FI_TAP_GUARD_MS) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      },
+      true,
+    );
+})();
+
+/* A dot on Latest when someone else has added something since you last looked.
+   The time you last looked stays on this device. */
+function latestActivityTime() {
+  const me = cur && cur.id;
+  const t = (x) => (x ? new Date(x).getTime() || 0 : 0);
+  let max = 0;
+  spots.forEach((s) => {
+    if (s.createdBy !== me) max = Math.max(max, t(s.createdAt));
+    (s.reviews || []).forEach((r) => {
+      if (r.userId !== me) max = Math.max(max, t(r.createdAt || r.when));
+    });
+    (s.photos || []).forEach((p) => {
+      if (p && p.uploaded_by !== me) max = Math.max(max, t(p.created_at));
+    });
+  });
+  return Math.min(max, Date.now());
+}
+function updateLatestDot() {
+  const dot = document.getElementById('fiLatestDot');
+  if (!dot || !spots.length) return;
+  let seen = 0;
+  try {
+    seen = +localStorage.getItem('bhLatestSeen') || 0;
+  } catch (e) {}
+  const t = latestActivityTime();
+  if (!seen) {
+    // First visit: everything is new, so start counting from now.
+    try {
+      localStorage.setItem('bhLatestSeen', String(Date.now()));
+    } catch (e) {}
+    dot.hidden = true;
+    return;
+  }
+  dot.hidden = !(t > seen);
+}
+function markLatestSeen() {
+  try {
+    localStorage.setItem('bhLatestSeen', String(Date.now()));
+  } catch (e) {}
+  const dot = document.getElementById('fiLatestDot');
+  if (dot) dot.hidden = true;
+}
+
+/* ── SEARCH TAB ──
+   Opens the list with the keyboard up, quick chips and recent searches. Typing
+   shows spot results (the forgiving matcher), then up to 3 Places from Photon,
+   the same lookup as "Where is it?" in the add-a-spot form. Tapping a place moves
+   the map there and lists the nearest spots. */
+const RECENT_KEY = 'bhRecentSearches';
+const RECENT_MAX = 5;
+function openSearchTab() {
+  const sb = document.getElementById('sidebar');
+  sb.classList.add('search-mode');
+  setTabActive('search');
+  navPush('search');
+  openSidebar();
+  sb.scrollTop = 0;
+  renderList();
+  // Focus straight away (not after a delay) so phones raise the keyboard.
+  const box = document.getElementById('searchBox');
+  if (box) {
+    box.placeholder = 'Search spots or places…';
+    try {
+      box.focus({ preventScroll: true });
+    } catch (e) {
+      box.focus();
+    }
+  }
+}
+// Older code paths (and the desktop) still call this.
+function openExplore() {
+  if (innerWidth <= 600) return openSearchTab();
+  navPush('list');
+  openSidebar();
+  renderList();
+  const s = document.getElementById('searchBox');
+  if (s) s.focus();
+}
+function searchCancel() {
+  const box = document.getElementById('searchBox');
+  if (box) {
+    box.value = '';
+    box.blur();
+  }
+  const clr = document.getElementById('searchClear');
+  if (clr) clr.classList.remove('show');
+  placesReset();
+  closeSidebar();
+  navDrop('search');
+  renderList();
+}
+function searchQuery() {
+  return ((document.getElementById('searchBox') || {}).value || '').trim();
+}
+function searchModeOn() {
+  const sb = document.getElementById('sidebar');
+  return !!sb && sb.classList.contains('search-mode') && innerWidth <= 680;
+}
+function recentSearches() {
+  try {
+    const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, RECENT_MAX) : [];
+  } catch (e) {
+    return [];
+  }
+}
+function addRecentSearch(q) {
+  q = String(q || '').trim().slice(0, 60);
+  if (q.length < 2) return;
+  const k = searchFold(q);
+  const list = [q].concat(recentSearches().filter((x) => searchFold(x) !== k)).slice(0, RECENT_MAX);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch (e) {}
+}
+function clearRecentSearches() {
+  try {
+    localStorage.removeItem(RECENT_KEY);
+  } catch (e) {}
+  renderList();
+}
+function useRecent(i) {
+  const q = recentSearches()[i];
+  const box = document.getElementById('searchBox');
+  if (!q || !box) return;
+  box.value = q;
+  onSearch();
+}
+// Quick chips switch the matching filter on and off.
+function searchChip(kind) {
+  const el = (id) => document.getElementById(id);
+  if (kind === 'open') el('fOpen').checked = !el('fOpen').checked;
+  else if (kind === 'top') el('fRating').value = +el('fRating').value >= 4 ? '0' : '4';
+  else if (kind === 'cheap')
+    el('fPrice').value = +el('fPrice').value === 15000 ? '0' : '15000';
+  saveFilters();
+  renderList();
+}
+function searchExtrasHTML(q) {
+  const el = (id) => document.getElementById(id) || {};
+  const n = activeFilterNames().length;
+  const chip = (kind, label, on) =>
+    `<button type="button" class="sx-chip${on ? ' on' : ''}" aria-pressed="${on}" onclick="searchChip('${kind}')">${label}</button>`;
+  let h =
+    '<div class="sx-chips">' +
+    chip('open', ic('opennow') + ' Open now', !!el('fOpen').checked) +
+    chip('top', ic('glass') + ' Top rated', +el('fRating').value >= 4) +
+    chip('cheap', 'Under 15k', +el('fPrice').value === 15000) +
+    `<button type="button" class="sx-chip${n ? ' on' : ''}" onclick="toggleFilters()">${ic(n ? 'filters-full' : 'filters')} Filters${n ? ' · ' + n : ''}</button>` +
+    '</div>';
+  const rec = recentSearches();
+  if (!q && rec.length)
+    h +=
+      '<div class="sx-sec"><span>Recent</span><button type="button" class="sx-clear" onclick="clearRecentSearches()">Clear</button></div><div class="sx-recent">' +
+      rec
+        .map(
+          (r, i) =>
+            `<button type="button" class="sx-chip sx-rec" onclick="useRecent(${i})">${ic('hours')} ${esc(r)}</button>`,
+        )
+        .join('') +
+      '</div>';
+  return h;
+}
+function searchKey(e) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const q = searchQuery();
+  if (!q) return;
+  addRecentSearch(q);
+  // Photon found nothing: one wider search, only on Enter (Nominatim's rules).
+  if (_places.q === q && _places.state === 'none' && !_places.wide) placesWide(q);
+  e.target.blur(); // puts the keyboard away so the results show
+}
+// Remember a search when someone opens one of its results.
+document.getElementById('sidebarBody').addEventListener(
+  'click',
+  (e) => {
+    if (searchModeOn() && searchQuery() && e.target.closest && e.target.closest('.list-item'))
+      addRecentSearch(searchQuery());
+  },
+  true,
+);
+
+/* Places: Photon as you type (300 ms after typing stops, from 3 characters, older
+   requests cancelled, results cached), biased to the map, or Hanoi when the map
+   is elsewhere. Nominatim only on Enter when Photon finds nothing. */
+const PLACES_MAX = 3;
+const HANOI_CENTER = { lat: 21.0285, lng: 105.8542 };
+let _places = { q: '', items: [], state: '', wide: false },
+  _placesTimer = null,
+  _placesCtl = null;
+function placesBias() {
+  const c = map.getCenter();
+  return inVietnam(c.lat, c.lng) ? c : HANOI_CENTER;
+}
+function placesSchedule(q) {
+  clearTimeout(_placesTimer);
+  if (_placesCtl) _placesCtl.abort();
+  if (!searchModeOn() || q.length < 3 || /^https?:\/\//i.test(q)) {
+    _places = { q: '', items: [], state: '', wide: false };
+    placesPaint();
+    return;
+  }
+  if (_places.q !== q) placesPaint(); // clears the old query's places while typing
+  _placesTimer = setTimeout(() => placesLookup(q), 300);
+}
+async function placesLookup(q) {
+  if (!navigator.onLine) return placesSet(q, [], 'offline');
+  _placesCtl = new AbortController();
+  try {
+    const items = await photonPlaces(q, placesBias(), _placesCtl.signal);
+    if (searchQuery() !== q) return;
+    placesSet(q, items.slice(0, PLACES_MAX), items.length ? 'ok' : 'none');
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    placesSet(q, [], 'error');
+  }
+}
+async function placesWide(q) {
+  _places.wide = true;
+  placesSet(q, [], 'wide');
+  try {
+    const items = await nominatimPlaces(q, placesBias());
+    if (searchQuery() !== q) return;
+    placesSet(q, items.slice(0, PLACES_MAX), items.length ? 'ok' : 'none');
+  } catch (e) {
+    placesSet(q, [], 'error');
+  }
+}
+function placesSet(q, items, state) {
+  const wide = _places.q === q && _places.wide;
+  _places = { q, items, state, wide };
+  placesPaint();
+}
+function placesReset() {
+  clearTimeout(_placesTimer);
+  if (_placesCtl) _placesCtl.abort();
+  _places = { q: '', items: [], state: '', wide: false };
+}
+function placesPaint() {
+  const el = document.getElementById('placesSec');
+  if (el) el.innerHTML = placesHTML();
+}
+function placesHTML() {
+  const q = searchQuery();
+  if (!searchModeOn() || !q || _places.q !== q || !_places.state) return '';
+  const head = '<div class="sx-sec"><span>Places</span></div>';
+  const note = (t) => head + '<div class="places-note">' + t + '</div>';
+  if (_places.state === 'offline') return note('Place search needs an internet connection.');
+  if (_places.state === 'error') return note("Place search isn't working right now.");
+  if (_places.state === 'wide') return note('Searching more widely…');
+  if (_places.state === 'none')
+    return note(_places.wide ? 'No places found.' : 'No places found. Press Enter to search more widely.');
+  return (
+    head +
+    _places.items
+      .map(
+        (it, i) =>
+          `<button type="button" class="place-row" onclick="placePick(${i})"><span class="place-ic">${ic('pin')}</span><span class="place-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span></button>`,
+      )
+      .join('') +
+    '<div class="places-credit">© OpenStreetMap contributors</div>'
+  );
+}
+function placePick(i) {
+  const it = _places.items[i];
+  if (!it) return;
+  addRecentSearch(searchQuery());
+  const box = document.getElementById('searchBox');
+  if (box) {
+    box.value = '';
+    box.blur();
+  }
+  const clr = document.getElementById('searchClear');
+  if (clr) clr.classList.remove('show');
+  placesReset();
+  window._placeOrigin = { lat: it.lat, lng: it.lng, title: it.title };
+  if (window._placeMarker) window._placeMarker.remove();
+  window._placeMarker = L.marker([it.lat, it.lng], {
+    icon: L.divIcon({
+      className: 'place-pin',
+      html: '<span>' + ic('pin-full') + '</span>',
+      iconSize: [34, 34],
+      iconAnchor: [17, 32],
+    }),
+    keyboard: false,
+    interactive: false,
+  }).addTo(map);
+  // Move there, then keep the place in the strip of map above the list.
+  const z = Math.max(map.getZoom(), 16);
+  map.setView([it.lat, it.lng], z, { animate: !motionReduced() });
+  setTimeout(() => {
+    if (!window._placeOrigin) return;
+    const pt = map.latLngToContainerPoint([it.lat, it.lng]);
+    const ty = innerWidth <= 680 ? window.innerHeight * 0.14 : pt.y;
+    if (Math.abs(pt.y - ty) > 20) map.panBy([0, pt.y - ty], { animate: !motionReduced(), duration: 0.3 });
+  }, motionReduced() ? 0 : 300);
+  renderList();
+  const sc = document.getElementById('sidebar');
+  if (sc) sc.scrollTop = 0;
+}
+function placeClear(noRender) {
+  if (!window._placeOrigin && !window._placeMarker) return;
+  window._placeOrigin = null;
+  if (window._placeMarker) {
+    window._placeMarker.remove();
+    window._placeMarker = null;
+  }
+  if (!noRender) renderList();
+}
+
+/* ── SAVE: the spot flies along an arc to the Saved tab ──
+   Arcs are used only here. On the spot page the bar is hidden, so it rises
+   briefly to catch the spot. No motion with Animations off. */
+function saveFly(fromEl) {
+  if (!fromEl || motionReduced() || innerWidth > 600 || !Element.prototype.animate) return;
+  const isl = document.getElementById('floatingIsland');
+  const tab = document.getElementById('fi-saved');
+  if (!isl || !tab) return;
+  const wasHidden = getComputedStyle(isl).display === 'none';
+  if (wasHidden) {
+    isl.style.display = '';
+    isl.classList.remove('fi-mini');
+    isl.classList.add('fi-catch');
+  }
+  const a = fromEl.getBoundingClientRect(),
+    b = tab.getBoundingClientRect();
+  if (!a.width || !b.width) return;
+  const x0 = a.left + a.width / 2,
+    y0 = a.top + a.height / 2,
+    x1 = b.left + b.width / 2,
+    y1 = b.top + b.height / 2 - 6;
+  const cx = (x0 + x1) / 2,
+    cy = Math.min(y0, y1) - 110;
+  const frames = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16,
+      u = 1 - t;
+    const x = u * u * x0 + 2 * u * t * cx + t * t * x1;
+    const y = u * u * y0 + 2 * u * t * cy + t * t * y1;
+    frames.push({ transform: `translate(${x - 15}px,${y - 15}px) scale(${1 - 0.4 * t})` });
+  }
+  const fly = document.createElement('div');
+  fly.className = 'save-fly';
+  fly.innerHTML = ic('save-full');
+  document.body.appendChild(fly);
+  const anim = fly.animate(frames, { duration: 620, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' });
+  const land = () => {
+    fly.remove();
+    tab.classList.remove('fi-got');
+    void tab.offsetWidth;
+    tab.classList.add('fi-got');
+    setTimeout(() => {
+      tab.classList.remove('fi-got');
+      if (!wasHidden) return;
+      isl.classList.remove('fi-catch');
+      isl.classList.add('fi-catch-out');
+      setTimeout(() => {
+        isl.classList.remove('fi-catch-out');
+        // Still on a spot (or adding one): the bar hides again.
+        const sb = document.getElementById('sidebar');
+        if (adding || (sb.classList.contains('spot') && svShown(sb))) isl.style.display = 'none';
+      }, 170);
+    }, 650);
+  };
+  anim.onfinish = land;
+  anim.oncancel = land;
 }
 /* ── SOCIAL: Latest feed, follow suggestions ── */
 async function showWhatsNew() {
@@ -7517,6 +8032,7 @@ async function showWhatsNew() {
         );
       })
       .join('');
+  staggerRows(body);
 }
 function setFeedTab(t) {
   window._feedTab = t;
@@ -7571,37 +8087,47 @@ function followSuggestHTML() {
 }
 
 /* ============================================================
-   NEAR ME — geolocation and distance filtering
-   ============================================================ */
+   NEAR ME — your location, a distance circle, lists by distance
+   ============================================================
+   Near me never hides spots: a see-through circle shows the distance, spots
+   beyond it fade a little, and lists sort by distance while it's on. The chip
+   at the top ("Within 1 km ✕") shows it's on, changes the distance and turns
+   it off. */
+function nearRadius() {
+  const v = +((document.getElementById('fRadius') || {}).value || 0);
+  return v > 0 ? v : 1;
+}
+function radiusLabel(km) {
+  return km < 1 ? Math.round(km * 1000) + ' m' : km + ' km';
+}
+function fmtDist(km) {
+  return km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km';
+}
+function nearOnNow() {
+  return !!(window._meWatcher && window._me);
+}
+// Beyond the circle: still on the map, just quieter.
+function nearFar(s) {
+  return (
+    nearOnNow() && dist(window._me[0], window._me[1], s.lat, s.lng) > nearRadius()
+  );
+}
 function nearMe() {
-  const btn = document.getElementById('nearMeBtn');
-  // If already active, clear location
-  if (window._meWatcher) {
-    navigator.geolocation.clearWatch(window._meWatcher);
-    window._meWatcher = null;
-    if (window._meMarker) {
-      window._meMarker.remove();
-      window._meMarker = null;
-    }
-    window._me = null;
-    btn.innerHTML = ic('nearme') + ' Near me';
-    btn.classList.remove('btn-gold');
-    var _fn = document.getElementById('fi-near');
-    if (_fn) _fn.classList.remove('fi-near-on');
-    document.getElementById('fRadius').style.display = 'none';
-    renderList(false);
-    return;
-  }
+  if (window._meWatcher) nearOff();
+  else nearStart();
+}
+function nearStart() {
   if (!navigator.geolocation)
     return alert('Location not available on this device.');
-  btn.innerHTML = ic('wait', 'ic-spin') + ' Locating…';
+  nearUI('locating');
   window._meWatcher = navigator.geolocation.watchPosition(
     (p) => {
       const lat = p.coords.latitude,
         lng = p.coords.longitude;
+      const first = !window._me;
+      const moved = first || dist(window._me[0], window._me[1], lat, lng) > 0.03;
       window._me = [lat, lng];
       if (!window._meMarker) {
-        map.setView([lat, lng], 15);
         window._meMarker = L.circleMarker([lat, lng], {
           radius: 10,
           color: '#185fa5',
@@ -7611,31 +8137,157 @@ function nearMe() {
         })
           .addTo(map)
           .bindPopup('📍 You are here');
-        const sel = document.getElementById('fRadius');
-        sel.style.display = '';
-        sel.value = '1';
-      } else {
-        window._meMarker.setLatLng([lat, lng]);
+      } else window._meMarker.setLatLng([lat, lng]);
+      nearCircle();
+      if (first) nearFit();
+      nearUI('on');
+      if (moved) {
+        drawMarkers();
+        nearRefresh();
+        nearListRefresh();
       }
-      btn.innerHTML = ic('nearme-full') + ' Near me ' + ic('close');
-      btn.classList.add('btn-gold');
-      var _fn2 = document.getElementById('fi-near');
-      if (_fn2) _fn2.classList.add('fi-near-on');
-      var _bd = document.getElementById('sidebarBody'),
-        _sbEl = document.getElementById('sidebar');
-      if (
-        !(_bd && _bd.querySelector('.panel')) &&
-        !(_sbEl && _sbEl.classList.contains('peek'))
-      )
-        renderList(true);
     },
     () => {
-      btn.innerHTML = ic('nearme') + ' Near me';
-      btn.classList.remove('btn-gold');
+      nearOff();
       alert('Could not get your location. Please allow location access.');
     },
     { enableHighAccuracy: true, maximumAge: 10000 },
   );
+}
+function nearOff() {
+  if (window._meWatcher) navigator.geolocation.clearWatch(window._meWatcher);
+  window._meWatcher = null;
+  if (window._meMarker) {
+    window._meMarker.remove();
+    window._meMarker = null;
+  }
+  if (window._meCircle) {
+    window._meCircle.remove();
+    window._meCircle = null;
+  }
+  const had = !!window._me;
+  window._me = null;
+  nearUI('off');
+  if (had) {
+    drawMarkers();
+    nearListRefresh();
+  }
+}
+function nearCircle() {
+  if (!window._me) return;
+  const r = nearRadius() * 1000;
+  if (!window._meCircle)
+    window._meCircle = L.circle(window._me, {
+      radius: r,
+      color: '#d99400',
+      weight: 1.5,
+      dashArray: '5 6',
+      fillColor: '#f5b301',
+      fillOpacity: 0.16,
+      interactive: false,
+    }).addTo(map);
+  else {
+    window._meCircle.setLatLng(window._me);
+    window._meCircle.setRadius(r);
+  }
+}
+function nearFit() {
+  if (!window._meCircle) return;
+  const mob = innerWidth <= 600;
+  map.fitBounds(window._meCircle.getBounds(), {
+    paddingTopLeft: [16, mob ? 70 : 60],
+    paddingBottomRight: [16, mob ? 170 : 30],
+    animate: !motionReduced(),
+  });
+}
+function setNearRadius(v) {
+  const sel = document.getElementById('fRadius');
+  if (sel) sel.value = v;
+  saveFilters();
+  nearCircle();
+  nearFit();
+  nearUI('on');
+  drawMarkers();
+  nearRefresh();
+  nearListRefresh();
+}
+// The list follows Near me when it's on screen (not over a spot or a form).
+function nearListRefresh() {
+  const sb = document.getElementById('sidebar');
+  const body = document.getElementById('sidebarBody');
+  if (!sb || !body) return;
+  if (body.querySelector('.panel') || sb.classList.contains('spot') || adding) return;
+  if (innerWidth <= 680 && !sb.classList.contains('open')) return;
+  renderListBody();
+}
+function nearUI(state) {
+  const on = state !== 'off';
+  const fi = document.getElementById('fi-near');
+  if (fi) {
+    fi.classList.toggle('fi-near-on', on); // fills; removing it drains
+    fi.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  const lbl = document.getElementById('fiNearLbl');
+  if (lbl) lbl.textContent = state === 'on' ? radiusLabel(nearRadius()) : 'Nearby';
+  const btn = document.getElementById('nearMeBtn');
+  if (btn) {
+    btn.innerHTML =
+      state === 'locating'
+        ? ic('wait', 'ic-spin') + ' Locating…'
+        : on
+          ? ic('nearme-full') + ' Near me ' + ic('close')
+          : ic('nearme') + '<span class="near-lbl"> Near me</span>';
+    btn.classList.toggle('btn-gold', state === 'on');
+  }
+  const chip = document.getElementById('nearChip');
+  if (chip) chip.hidden = state !== 'on';
+  const csel = document.getElementById('nearChipSel');
+  if (csel) csel.value = String(nearRadius());
+  const clbl = document.getElementById('nearChipLbl');
+  if (clbl) clbl.textContent = 'Within ' + radiusLabel(nearRadius());
+  if (state !== 'on') {
+    const card = document.getElementById('nearCard');
+    if (card) card.hidden = true;
+  }
+}
+// "7 spots" on the chip, and the closest spot on the card above the tab bar.
+function nearRefresh() {
+  if (!window._me) return;
+  const [la, ln] = window._me;
+  const r = nearRadius();
+  let n = 0,
+    best = null,
+    bestD = Infinity;
+  visibleSpots().forEach((s) => {
+    const d = dist(la, ln, s.lat, s.lng);
+    if (d <= r) n++;
+    if (d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  });
+  const cn = document.getElementById('nearChipN');
+  if (cn) cn.textContent = n + ' spot' + (n === 1 ? '' : 's');
+  const card = document.getElementById('nearCard');
+  if (!card) return;
+  window._nearBest = best ? best.id : null;
+  card.hidden = !best;
+  if (best)
+    card.innerHTML =
+      '<span class="nc-ic">' +
+      ic('pin') +
+      '</span><span class="nc-txt"><b>Closest: ' +
+      esc(spotTitle(best)) +
+      '</b><span>' +
+      fmtDist(bestD) +
+      ' away · lists are sorted by distance</span></span>' +
+      ic('next');
+}
+function nearCardTap() {
+  const id = window._nearBest;
+  if (!id) return;
+  if (innerWidth <= 680) peekDetail(id);
+  else showDetail(id);
 }
 
 /* ============================================================
@@ -7769,9 +8421,13 @@ function goHome() {
   renderList();
   if (typeof map !== 'undefined' && map && map.setView) fitMapToSpots();
 }
+// Opens the list sheet on phones. The tab bar stays up over lists (it hides for a
+// spot or the add-a-spot form); rows fade in one after another on first open.
 function openSidebar() {
   if (innerWidth <= 680) {
     const _os = document.getElementById('sidebar');
+    if (!_os.classList.contains('open')) window._staggerNext = true;
+    window._fiQuietUntil = Date.now() + 400;
     clearTimeout(window._svMotionT);
     _os.style.height = '';
     _os.style.transition = '';
@@ -7779,17 +8435,20 @@ function openSidebar() {
     _os.classList.add('open');
     setSheetDim('list');
     const _oi = document.getElementById('floatingIsland');
-    if (_oi) _oi.style.display = 'none';
+    if (_oi && !adding) _oi.style.display = '';
   }
 }
-function openExplore() {
-  navPush('list');
-  openSidebar();
-  renderList();
-  setTimeout(function () {
-    var s = document.getElementById('searchBox');
-    if (s) s.focus();
-  }, 80);
+// List rows: 50 ms apart, the first 8 only, on the sheet's first open only.
+function staggerRows(body) {
+  if (!window._staggerNext) return;
+  window._staggerNext = false;
+  if (motionReduced() || !body) return;
+  body.querySelectorAll('.list-item, .place-row').forEach((el, i) => {
+    if (i >= 8) return;
+    el.classList.add('row-in');
+    el.style.animationDelay = i * 50 + 'ms';
+    el.addEventListener('animationend', () => el.classList.remove('row-in'), { once: true });
+  });
 }
 function toggleFilters() {
   const f = document.getElementById('filters');
@@ -7809,6 +8468,10 @@ function toggleFilters() {
 }
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (drawerIsOpen()) {
+    closeDrawer();
+    return;
+  }
   if (document.getElementById('photoLightbox')?.classList.contains('open'))
     return;
   if (document.getElementById('modal')) {
@@ -7830,7 +8493,7 @@ function closeSidebar() {
   if (innerWidth <= 680 && _cs.classList.contains('spot') && svShown(_cs)) {
     clearTimeout(window._svMotionT);
     _cs.style.height = _cs.getBoundingClientRect().height + 'px';
-    _cs.style.transition = 'transform var(--t-enter) var(--ease)';
+    _cs.style.transition = 'transform var(--t-exit) var(--ease-in)';
     window._svMotionT = setTimeout(() => {
       _cs.style.height = '';
       _cs.style.transition = '';
@@ -7838,6 +8501,8 @@ function closeSidebar() {
   }
   _cs.classList.remove('open');
   _cs.classList.remove('peek');
+  setTabActive(null);
+  placeClear(true);
   setSheetDim(null);
   const _ci = document.getElementById('floatingIsland');
   if (_ci) _ci.style.display = '';
@@ -10480,7 +11145,7 @@ function showHelp() {
       '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Everything you can do on Bác Hơi. Tap a topic to expand.</p>' +
       s('🚀 Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely; you only need a free account to add spots, write reviews, or upload photos.') +
       s('📲 Install it on your phone', 'Add Bác Hơi to your home screen so it opens full-screen like an app.<br><b>iPhone (Safari):</b> tap the Share button (□↑) at the bottom → “Add to Home Screen” → Add.<br><b>Android (Chrome):</b> tap the ⋮ menu → “Install app” → Install.') +
-      s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. <b>📍 Near me</b> sorts spots by distance using your location. <b>🔀 Random</b> picks a surprise spot from whatever’s on your screen.') +
+      s('🔎 Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>⚲ Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ✕ on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
       s('➕ Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a full Google Maps link, or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s('🏷️ Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
       s('🕓 Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
@@ -10495,9 +11160,9 @@ function showHelp() {
       s('🏆 Leaderboard', 'See the top contributors by spots added, reviews written, or helpful votes. Switch between <b>Everyone</b> and <b>Following</b> to compare with just the people you follow.') +
       s('🔖 Saved spots', 'Tap 🔖 Save on any spot to bookmark it, then find your saved spots from the <b>Saved</b> button or your profile. Saving is for spots you want to keep; ❤️ Like is only for photos, to tell the photographer you enjoyed it.') +
       s('🔔 Notifications', 'The 🔔 bell lights up when someone likes your photo, marks your review helpful, replies to you, verifies your spot, or follows you.') +
-      s('🕯️ Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the ☰ menu) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ⋯ More → Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
-      s('🎲 Games & sharing', 'The ☰ menu has drinking games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use 📲 Share, or a spot’s Share button, to send friends a link or QR code.') +
-      s('🌙 Dark mode', 'Switch between light and dark themes any time from the account menu (🌙 Dark mode).') +
+      s('🕯️ Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the menu: tap your picture or ☰ at the top right) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ⋯ More → Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
+      s('🎲 Games & sharing', 'The menu (top right) has drinking games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use 📲 Share, or a spot’s Share button, to send friends a link or QR code.') +
+      s('🌙 Dark mode', 'Switch between light and dark themes any time from the menu (tap your picture at the top right, then Settings → Dark mode).') +
       s('⚑ Reporting & safety', 'See something wrong, like a closed spot, wrong location, or bad content? Open the spot → ⋯ More → Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
       s('🔒 Privacy', 'We only collect what’s needed to run the app, and we never sell your data. Read the full <a onclick="showPrivacy()" style="color:var(--gold-dark);cursor:pointer">Privacy Policy</a> and <a onclick="showTerms()" style="color:var(--gold-dark);cursor:pointer">Terms of Use</a>.') +
       '<div style="margin-top:14px;text-align:right"><button class="btn-gold btn-sm" onclick="closeModal()">Close</button></div>' +
@@ -10529,7 +11194,7 @@ function _ph(t) {
 function showPrivacy() {
   policyModal(
     'Privacy Policy',
-    '16 December 2026',
+    '18 December 2026',
     _pp(
       'Bác Hơi ("we", "us") is a free, community-run, crowdsourced map of bia hơi and draft-beer spots. This policy explains what we collect and how we use it.',
     ) +
@@ -10553,10 +11218,13 @@ function showPrivacy() {
         '<b>Adding a spot.</b> When you place a pin, its position is sent to OpenStreetMap\'s address service (Nominatim) to look up the address. If you use "Use my location", that position is your own. What you type in "Where is it?" is sent to Photon, a search service run by komoot, to suggest places, along with the area your map is showing. If Photon finds nothing and you press Enter, it is sent once to OpenStreetMap\'s Nominatim instead. Neither service receives your account details.',
       ) +
       _pp(
+        '<b>Searching.</b> What you type in Search is matched against spots on your device. From 3 letters it is also sent to Photon, run by komoot, to suggest places, along with the area your map is showing (or Hanoi). If Photon finds nothing and you press Enter, it is sent once to OpenStreetMap\'s Nominatim instead. Neither service receives your account details.',
+      ) +
+      _pp(
         '<b>Nickname suggestions.</b> Other people see the nicknames suggested for a spot and how many +1s each has, but not who suggested them or who gave a +1. The people who run Bác Hơi can see both. If your suggestion is used, your display name shows on the spot as the person who named it.',
       ) +
       _pp(
-        "<b>Device storage.</b> We use your browser's local storage to remember preferences such as your theme, Animations and age confirmation. We do not use advertising cookies or trackers.",
+        "<b>Device storage.</b> We use your browser's local storage to remember preferences such as your theme, Animations and age confirmation, your last few searches, and when you last opened Latest. We do not use advertising cookies or trackers.",
       ) +
       _pp(
         '<b>Analytics.</b> We use Cloudflare Web Analytics to see how many people visit the app. It is cookieless and collects no personal data.',
@@ -10719,6 +11387,11 @@ window.addEventListener('popstate', function () {
     return;
   }
   var _popped = _navStack.pop();
+  if (_popped === 'drawer') {
+    closeDrawerUI();
+    _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+    return;
+  }
   var modalEl = document.getElementById('modal');
   if (modalEl) {
     // Only the modal goes away — whatever view was open underneath is untouched.
@@ -10851,7 +11524,30 @@ if ('serviceWorker' in navigator) {
   var _installed =
     window.matchMedia('(display-mode: standalone)').matches ||
     navigator.standalone;
-  if (_installed || _prompted) return;
+  // "Install the app" in the menu, shown when this browser can install it.
+  window.bhCanInstall = function () {
+    return !_installed && (!!_deferredPrompt || _isIOS);
+  };
+  window.bhInstall = function () {
+    if (_deferredPrompt) {
+      _deferredPrompt.prompt();
+      _deferredPrompt.userChoice.then(function () {
+        _deferredPrompt = null;
+      });
+      return;
+    }
+    modal(
+      '<h2 style="margin:0 0 8px">Install Bác Hơi</h2><p style="font-size:14px;line-height:1.5;margin:0 0 14px">In Safari, tap the Share icon, then “Add to Home Screen”.</p><button class="btn-gold" onclick="closeModal()">OK</button>',
+    );
+  };
+  if (_installed || _prompted) {
+    if (!_installed)
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        _deferredPrompt = e;
+      });
+    return;
+  }
   window.offerInstall = function () {
     _offered = true;
     setTimeout(_showIfOffered, 1500); // let the "saved" or "checked in" message land first

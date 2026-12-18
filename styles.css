@@ -57,29 +57,32 @@
      sheets entering. Switched off by the Animations setting (see the end of
      this file). */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
   --t-tap: 120ms;
   --t-state: 200ms;
-  --t-enter: 320ms;
+  --t-enter: 260ms;
+  --t-exit: 160ms;
 }
 [data-theme='dark'] {
   --ink: #ece5d8;
-  --paper: #14110c;
-  --card: #1e1811;
-  --muted: #9a8f7d;
-  --line: #2c2418;
-  --line-2: #3a3022;
-  --nav-bg: #0f0c08;
+  --paper: #23211e;
+  --card: #2c2a26;
+  --muted: #a39b8e;
+  --line: #3a3732;
+  --line-2: #4a463f;
+  --nav-bg: #1a1917;
   --gold: #f5b301;
   --gold-dark: #ffc41f;
   --green: #4caf50;
   --blue: #64b5f6;
   --accent: #2fa6a2;
   --accent-dark: #2fa6a2;
-  --accent-soft: #241d13;
+  --accent-soft: #33302b;
   --shadow: rgba(0, 0, 0, 0.5);
   --sk-hi: rgba(255, 255, 255, 0.07); /* a bright sweep would glare on dark grey */
-  --rate-bg: #2a2218;
-  --rate-line: #3a3022;
+  --rate-bg: #36322c;
+  --rate-line: #4a463f;
 }
 /* Alpha borders: a tint of --ink (the spec's 9% and 15%), so one definition
    works on both themes. Replaces the solid fallbacks above where supported. */
@@ -101,32 +104,32 @@
   background: var(--card);
 }
 [data-theme='dark'] .list-item:hover {
-  background: #241c12;
+  background: #34312c;
 }
 [data-theme='dark'] .factbox {
-  background: #241c12;
+  background: #34312c;
   border-color: var(--line);
 }
 [data-theme='dark'] .modal {
   background: var(--card);
 }
 [data-theme='dark'] .rate-row {
-  background: #241c12;
+  background: #34312c;
   border-color: var(--line);
 }
 [data-theme='dark'] .form-section {
-  background: #1a150d;
+  background: #272522;
   border-color: var(--line);
 }
 [data-theme='dark'] form input,
 [data-theme='dark'] form textarea,
 [data-theme='dark'] form select {
-  background: #2a2115;
+  background: #36332e;
   border-color: var(--line);
   color: var(--ink);
 }
 [data-theme='dark'] textarea {
-  background: #2a2115;
+  background: #36332e;
   border-color: var(--line);
   color: var(--ink);
 }
@@ -159,14 +162,14 @@
   border-color: #2a6a30;
 }
 [data-theme='dark'] .quest-box {
-  background: #1a150d;
+  background: #272522;
   border-color: var(--line);
 }
 [data-theme='dark'] .admin-table th {
-  background: #241c12;
+  background: #34312c;
 }
 [data-theme='dark'] .admin-table tr:hover td {
-  background: #1a150d;
+  background: #272522;
 }
 [data-theme='dark'] .seg button {
   background: var(--card);
@@ -177,7 +180,7 @@
 }
 [data-theme='dark'] .filters select,
 .filters input {
-  background: #2a2115;
+  background: #36332e;
   color: var(--ink);
   border-color: var(--line);
 }
@@ -539,6 +542,9 @@ button {
   justify-content: center;
   font-size: 26px;
   color: var(--gold-dark);
+}
+[data-theme='dark'] .list-item .list-thumb-ph {
+  background: linear-gradient(135deg, #3b3833, #32302b);
 }
 .list-item .list-text {
   flex: 1;
@@ -1396,7 +1402,7 @@ form textarea {
   box-shadow: var(--sh-sm);
 }
 [data-theme='dark'] .wf {
-  background: #241c12;
+  background: #34312c;
 }
 .wf-icon {
   font-size: 22px;
@@ -1899,10 +1905,14 @@ input.field-bad {
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: var(--sh-sheet);
     transform: translateY(100%);
-    transition: transform var(--t-enter) var(--ease), height var(--t-enter) var(--ease);
+    transition: transform var(--t-exit) var(--ease-in), height var(--t-enter) var(--ease-in-out);
     z-index: 1500;
     overflow-y: auto;
     overflow-x: hidden;
+  }
+  #sidebar.open,
+  #sidebar.peek {
+    transition: transform var(--t-enter) var(--ease), height var(--t-enter) var(--ease-in-out);
   }
   #sidebar.open {
     transform: translateY(0);
@@ -2072,7 +2082,7 @@ input.field-bad {
   cursor: pointer;
 }
 [data-theme='dark'] .lb-table tr:hover td {
-  background: #241c12;
+  background: #34312c;
 }
 .lb-rank {
   font-weight: 800;
@@ -2980,15 +2990,6 @@ header,
   width: 25px;
   height: 25px;
 }
-.fi-btn .ic-on,
-.fi-btn.fi-active .ic-off,
-.fi-btn.fi-near-on .ic-off {
-  display: none;
-}
-.fi-btn.fi-active .ic-on,
-.fi-btn.fi-near-on .ic-on {
-  display: inline-block;
-}
 .logo-menu-btn .ic,
 .mobile-toggle .ic,
 .user-btn-burger .ic {
@@ -3012,7 +3013,7 @@ header,
 .floating-island {
   display: none;
   position: fixed;
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(26px + env(safe-area-inset-bottom, 0px));
   left: 8px;
   right: 8px;
   margin-inline: auto;
@@ -3091,7 +3092,8 @@ header,
 }
 @media (max-width: 680px) {
   #sidebarBody {
-    padding-bottom: 80px;
+    /* the tab bar floats over list sheets */
+    padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
   }
 }
 #fi-add {
@@ -4287,25 +4289,25 @@ html.motion-off img:not(.ph-loaded) {
 @keyframes popIn {
   from {
     opacity: 0;
-    transform: scale(0.8);
+    transform: scale(0.95);
   }
 }
 @keyframes popOut {
   to {
     opacity: 0;
-    transform: scale(0.8);
+    transform: scale(0.95);
   }
 }
 @keyframes panelIn {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.94);
+    transform: translateY(-6px) scale(0.95);
   }
 }
 @keyframes panelOut {
   to {
     opacity: 0;
-    transform: translateY(-6px) scale(0.94);
+    transform: translateY(-6px) scale(0.95);
   }
 }
 /* Account menu: out of the avatar (top right). Logo menu: out of the
@@ -4318,7 +4320,7 @@ html.motion-off img:not(.ph-loaded) {
   transform-origin: top left;
 }
 .user-menu.pop-out {
-  animation: popOut var(--t-state) var(--ease) forwards;
+  animation: popOut var(--t-exit) var(--ease-in) forwards;
   pointer-events: none;
 }
 /* Filter panel: out of the Filters button (app.js sets --pop-x). */
@@ -4327,6 +4329,726 @@ html.motion-off img:not(.ph-loaded) {
   animation: panelIn var(--t-enter) var(--ease);
 }
 .filters.open.pop-out {
-  animation: panelOut var(--t-state) var(--ease) forwards;
+  animation: panelOut var(--t-exit) var(--ease-in) forwards;
   pointer-events: none;
+}
+
+/* ============================================================
+   NAVIGATION STAGE: header, tab bar, Search tab, Near me, the
+   push-over menu, the Save arc. Motion follows the tokens at the
+   top (--t-enter in, --t-exit out; ease-out in, ease-in out);
+   the global guard above turns it all off with Animations off.
+   ============================================================ */
+
+/* Header: shuffle (Random) and the avatar, both round. */
+header .user {
+  gap: 8px;
+}
+.hdr-round {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  padding: 0;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1.5px solid rgba(245, 179, 1, 0.45);
+  color: var(--gold);
+}
+.hdr-round .ic {
+  width: 19px;
+  height: 19px;
+}
+.hdr-round:hover {
+  background: rgba(245, 179, 1, 0.1);
+}
+.hdr-round:active,
+.hdr-av-btn:active {
+  transform: scale(0.94);
+}
+.hdr-av-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #fff;
+  border-radius: var(--r-pill);
+}
+.hdr-av {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+}
+.hdr-av-img,
+.dr-av {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  box-sizing: border-box;
+  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--gold);
+  background: rgba(245, 179, 1, 0.1);
+}
+.av-initial .ic {
+  width: 60%;
+  height: 60%;
+}
+.av-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  background: var(--red);
+  border-radius: 50%;
+  border: 2px solid var(--nav-bg);
+}
+
+/* Tab bar. Icons stay full; the open tab shows by colour, a soft pill and a
+   bar under its label. Nearby (a toggle) shows the same while it's on. */
+.fi-btn {
+  position: relative;
+}
+.fi-btn.fi-active,
+.fi-btn.fi-near-on {
+  background: rgba(245, 179, 1, 0.13);
+  color: var(--gold);
+}
+.fi-btn.fi-active::after,
+.fi-btn.fi-near-on::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 16px;
+  height: 3px;
+  margin-left: -8px;
+  border-radius: 2px;
+  background: var(--gold);
+}
+.fi-dot {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 6px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f0652a;
+  border: 2px solid var(--nav-bg);
+}
+/* Nearby: half full when off; fills when switched on (ease-out), drains back to
+   half when switched off (ease-in, like the Hết bia drain). */
+.nb-lvl {
+  transform: translateY(122.9px);
+  transition: transform 0.9s cubic-bezier(0.5, 0, 0.8, 0.4);
+}
+.fi-near-on .nb-lvl {
+  transform: translateY(63.4px);
+  transition: transform 0.7s var(--ease);
+}
+/* Shrinks to an icons-only pill while the map is dragged or a list scrolls. */
+.floating-island {
+  transition: max-width var(--t-enter) var(--ease-in-out), padding var(--t-enter) var(--ease-in-out),
+    box-shadow var(--t-state) var(--ease);
+}
+.fi-lbl {
+  max-height: 14px;
+  overflow: hidden;
+  transition: opacity var(--t-exit) var(--ease), max-height var(--t-enter) var(--ease-in-out);
+}
+.floating-island.fi-mini {
+  max-width: 232px;
+  padding: 5px;
+}
+.fi-mini .fi-lbl {
+  opacity: 0;
+  max-height: 0;
+}
+.fi-mini .fi-btn {
+  min-height: 40px;
+  padding: 6px 2px;
+  gap: 0;
+}
+.fi-mini .fi-btn::after,
+.fi-mini .fi-dot {
+  display: none;
+}
+.fi-mini #fi-add {
+  justify-self: center;
+  width: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+/* Save: the bar rises to catch a spot saved from the spot page, then goes. */
+.floating-island.fi-catch {
+  animation: fiCatch var(--t-enter) var(--ease);
+}
+.floating-island.fi-catch-out {
+  animation: fiCatchOut var(--t-exit) var(--ease-in) forwards;
+}
+@keyframes fiCatch {
+  from {
+    transform: translateY(150%);
+  }
+}
+@keyframes fiCatchOut {
+  to {
+    transform: translateY(150%);
+  }
+}
+#fi-saved.fi-got .ic {
+  animation: fiGot 0.6s var(--ease);
+}
+@keyframes fiGot {
+  35% {
+    transform: scale(1.3);
+  }
+}
+.save-fly {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3000;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gold);
+  color: var(--nav-bg);
+  box-shadow: var(--sh-gold);
+  pointer-events: none;
+  --bh-beer: #fff4d6;
+  --bh-beer-edge: #c98a00;
+  --bh-bubble: #f2c94c;
+}
+.save-fly .ic {
+  width: 17px;
+  height: 17px;
+}
+
+/* List rows fade up one after another on the sheet's first open (app.js). */
+.row-in {
+  animation: rowIn var(--t-enter) var(--ease) both;
+}
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Near me: pins beyond the circle fade; the chip at the top of the map; the
+   closest-spot card. */
+.pin-far .bia-pin {
+  opacity: 0.5;
+  filter: saturate(0.5);
+  transform: scale(0.86);
+}
+.near-chip {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1450;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 5px 5px 14px;
+  background: var(--nav-bg);
+  color: #fff;
+  border-radius: var(--r-pill);
+  box-shadow: var(--sh-md);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  --bh-surface: var(--nav-bg);
+}
+.near-chip[hidden] {
+  display: none;
+}
+.near-chip > .ic {
+  color: var(--gold);
+}
+.near-chip-sel {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.near-chip-sel .ic {
+  width: 15px;
+  height: 15px;
+}
+.near-chip-sel select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+.near-chip-n {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.62);
+}
+.near-chip-x {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+@media (min-width: 681px) {
+  .main {
+    position: relative;
+  }
+  .near-chip {
+    left: calc((100% - min(390px, 44vw)) / 2);
+  }
+}
+.near-card {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  margin-inline: auto;
+  max-width: 420px;
+  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 400;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-md);
+}
+.near-card[hidden] {
+  display: none;
+}
+.near-card > .ic {
+  color: var(--muted);
+}
+.nc-ic,
+.place-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tint-gold);
+  color: var(--tone-gold);
+}
+.nc-txt,
+.place-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.nc-txt b,
+.place-txt b {
+  font-size: 14px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 601px) {
+  .near-card {
+    display: none !important;
+  }
+}
+
+/* Search tab (phones): Cancel instead of Filters, quick chips, recent searches,
+   then spots, then Places. */
+.search-cancel {
+  display: none;
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 8px 4px;
+  color: var(--tone-gold);
+  font-size: 15px;
+  font-weight: 700;
+}
+@media (max-width: 680px) {
+  #sidebar.search-mode .search-cancel {
+    display: inline-flex;
+  }
+  #sidebar.search-mode #filtersBtn {
+    display: none;
+  }
+}
+.sx-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 12px 8px;
+  scrollbar-width: none;
+}
+.sx-chips::-webkit-scrollbar {
+  display: none;
+}
+.sx-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border: 1.5px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sx-chip .ic {
+  width: 16px;
+  height: 16px;
+}
+.sx-chip.on {
+  background: var(--tint-gold);
+  border-color: var(--gold);
+  color: var(--tone-gold);
+}
+.sx-chip:active {
+  transform: scale(0.96);
+}
+.sx-sec {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sx-clear {
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--tone-gold);
+}
+.sx-recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 12px 6px;
+}
+.sx-chip.sx-rec {
+  border-color: transparent;
+  background: var(--line);
+  font-weight: 600;
+}
+.sx-rec .ic {
+  color: var(--muted);
+}
+.place-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 400;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--ink);
+}
+.place-row:hover {
+  background: var(--tint-gold);
+}
+.places-note {
+  padding: 2px 14px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.places-credit {
+  padding: 6px 14px 10px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.place-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 12px 8px;
+  padding: 6px 4px 6px 12px;
+  border-radius: var(--r-sm);
+  background: var(--tint-gold);
+  font-size: 13px;
+  color: var(--ink);
+}
+.place-head > span {
+  flex: 1;
+  min-width: 0;
+}
+.place-head > .ic {
+  color: var(--tone-gold);
+}
+.place-head-x {
+  display: flex;
+  padding: 8px;
+  background: none;
+  border: none;
+  color: var(--muted);
+}
+.dist-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.place-pin span {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  color: #b3261e;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+.place-pin .ic {
+  width: 34px;
+  height: 34px;
+}
+
+/* Menu: the app slides left, shrinks and tilts to reveal the drawer on the
+   right. Drawer and app share z-index 0, so the app (later in the page) covers
+   the drawer, and everything appended to <body> still draws over both. */
+:root {
+  --dr-w: min(240px, 64vw);
+}
+#app {
+  position: relative;
+  z-index: 0;
+  background: var(--paper);
+  transform-origin: 100% 50%;
+  transition: transform var(--t-exit) var(--ease-in), border-radius var(--t-exit) var(--ease-in);
+}
+html.drawer-on body {
+  overflow: hidden;
+}
+html.drawer-on #app {
+  transform: translateX(calc(-1 * var(--dr-w) - 22px)) scale(0.84) perspective(1400px) rotateY(10deg);
+  border-radius: 26px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), -12px 0 44px rgba(0, 0, 0, 0.5);
+  transition: transform 320ms var(--ease), border-radius 320ms var(--ease);
+}
+.drawer-scrim {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5000;
+  cursor: pointer;
+}
+html.drawer-on .drawer-scrim {
+  display: block;
+}
+.drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow-y: auto;
+  background: var(--nav-bg);
+  color: #f3ece0;
+  --bh-surface: var(--nav-bg);
+}
+.drawer[hidden] {
+  display: none;
+}
+.dr-close {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  z-index: 1;
+}
+.dr-panel {
+  margin-left: auto;
+  width: var(--dr-w);
+  box-sizing: border-box;
+  padding: 66px 16px 28px 4px;
+}
+.dr-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.dr-av {
+  width: 52px;
+  height: 52px;
+  font-size: 21px;
+  flex-shrink: 0;
+}
+.dr-who {
+  min-width: 0;
+}
+.dr-name {
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dr-note {
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.66);
+}
+.dr-sec {
+  margin: 14px 0 2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+.dr-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 6px;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: var(--r-sm);
+  color: #f3ece0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.dr-item > .ic {
+  width: 20px;
+  height: 20px;
+  color: var(--gold);
+}
+.dr-item:hover,
+.dr-item:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+}
+.dr-lbl {
+  flex: 1;
+  min-width: 0;
+}
+.dr-meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+}
+.dr-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+  background: var(--gold);
+  color: #1a1917;
+  font-size: 11px;
+  font-weight: 800;
+}
+.user-menu-row.dr-row {
+  flex-wrap: wrap;
+  padding: 9px 6px;
+  border-bottom: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: #f3ece0;
+}
+.dr-row #motionLbl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dr-row #motionLbl .ic {
+  width: 20px;
+  height: 20px;
+  color: var(--gold);
+}
+.dr-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 20px;
+  padding-left: 6px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.dr-foot a {
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Follow-through: the rows trail the app's slide, one after another. */
+.drawer .dr-head,
+.drawer .dr-sec,
+.drawer .dr-item,
+.drawer .dr-row,
+.drawer .dr-foot {
+  opacity: 0;
+  transform: translateX(22px);
+  transition: opacity var(--t-exit) var(--ease-in), transform var(--t-exit) var(--ease-in);
+}
+html.drawer-on .drawer .dr-head,
+html.drawer-on .drawer .dr-sec,
+html.drawer-on .drawer .dr-item,
+html.drawer-on .drawer .dr-row,
+html.drawer-on .drawer .dr-foot {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--t-enter) var(--ease) calc(70ms + var(--i, 0) * 18ms),
+    transform 300ms var(--ease) calc(70ms + var(--i, 0) * 18ms);
 }

@@ -32,11 +32,14 @@ Data mapping: DB rows are converted to client shape by `dbToSpot()` and `dbToRev
 - **Badges / quests:** `badgesFor`, `badgeProgressList`, `showQuests`, `checkBadges`, `showBadgeToast`, monthly awards.
 - **Auth:** `authModal`, `doSignup`, `doLogin`, `logout`, `nameIssue` (unique display names).
 - **Admin:** the admin panel, `setStatus`, moderation, backups.
-- **Menus / chrome:** header, `toggleUserMenu`, `toggleLogoMenu` (burger menu: About, Games, Lost spots with its ghost-pin toggle, archive stats), `showAbout`, `showPrivacy`, `showTerms`, `showWelcomeGate`.
+- **Menus / chrome:** header (shuffle = `surpriseSpot`, avatar opens the menu), the push-over menu (`openDrawer`, `renderDrawer`, `drawerGo`: You / Explore / Bác Hơi / Settings), `showAbout`, `showPrivacy`, `showTerms`, `showWelcomeGate`.
+- **Tab bar (phones):** `fiNav`, `setTabActive`, `fiBusy` (shrinks while the map or a list moves), `updateLatestDot`, `saveFly` (the Save arc).
+- **Search tab:** `openSearchTab`, `searchExtrasHTML` (chips, recent searches), Places (`placesSchedule`, `photonPlaces` shared with the add form's "Where is it?", `nominatimPlaces` on Enter only), `placePick` (nearest spots to a place).
+- **Near me:** `nearMe`, `nearStart`, `nearOff`, `nearCircle`, `nearRefresh` (chip count, closest-spot card). Nothing is hidden: spots beyond the circle fade and lists sort by distance.
 - **Helpers:** `esc`, `byId`, `spotAvg`, `revAvg`, `dist`, `timeAgo`, `isOpen`, `showToast`, `modal`/`closeModal`.
 
 ## 4. Navigation / back-button model
-Mobile back-button support is handled manually with the History API. Each time the user opens a level (peek, detail, panel, modal) the code calls `navPush('<signature>')`, which pushes one history entry keyed by a signature string. A single `popstate` handler closes the current level. `bhBack()` is the in-app back link. If you add a new full-screen view, give it a `navPush('...')` on open so Back works.
+Mobile back-button support is handled manually with the History API. Each time the user opens a level (peek, detail, panel, modal) the code calls `navPush('<signature>')`, which pushes one history entry keyed by a signature string. A single `popstate` handler closes the current level. `bhBack()` is the in-app back link. If you add a new full-screen view, give it a `navPush('...')` on open so Back works. The menu pushes `drawer`; its items run through `drawerGo(fn)`, which drops that entry first so the view they open keeps its own.
 
 ## 5. Roles and progression
 Roles: `newcomer` → `active` → `admin`.

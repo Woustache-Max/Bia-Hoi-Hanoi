@@ -87,55 +87,48 @@ window._splashStart=Date.now();
 (function(){var w=document.getElementById('splashBubbles');if(w){for(var i=0;i<28;i++){var b=document.createElement('span');b.className='sbub';var sz=4+Math.random()*7;b.style.width=b.style.height=sz+'px';b.style.left=(Math.random()*100)+'%';b.style.background=Math.random()<0.4?'rgba(255,255,255,.55)':'rgba(255,240,205,.6)';var d=2.8+Math.random()*2.8;b.style.animationDuration=d+'s';b.style.animationDelay=(-Math.random()*d)+'s';w.appendChild(b);}}
 setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
 </script>
+<aside class="drawer" id="drawer" aria-label="Menu" hidden></aside>
 <div id="app">
+  <div class="drawer-scrim" id="drawerScrim" onclick="closeDrawer()"></div>
   <header>
     <div id="logoWrap" style="position:relative;display:flex;align-items:center">
-      <img class="logo" src="icon-192.png" alt="Bác Hơi" onclick="toggleLogoMenu()" style="cursor:pointer"><h1 onclick="toggleLogoMenu()" style="cursor:pointer;margin:0 0 0 10px">Bác Hơi</h1>
-      <button type="button" class="logo-menu-btn" id="logoMenuBtn" onclick="toggleLogoMenu()" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="logoMenu"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-menu"/></svg></button>
-      <div class="user-menu" id="logoMenu" style="display:none;left:0;right:auto;top:calc(100% + 6px)">
-        <div class="menu-head">Bác Hơi</div>
-        <button class="user-menu-item" onclick="closeLogoMenu();goHome()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-home"/></svg> Home</button>
-        <button class="user-menu-item" onclick="closeLogoMenu();showAbout()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-info"/></svg> About Bác Hơi</button>
-        <button class="user-menu-item" onclick="closeLogoMenu();showHelp()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-help"/></svg> Help &amp; FAQ</button>
-        <button class="user-menu-item" onclick="closeLogoMenu();showFeaturedLists()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-featured"/></svg> Featured Lists</button>
-        <button class="user-menu-item" onclick="closeLogoMenu();openGames()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-games"/></svg> Games</button>
-        <button class="user-menu-item" onclick="closeLogoMenu();showLostSpots()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-candle"/></svg> Lost spots</button>
-        <div id="archiveStat" style="padding:6px 12px 8px;font-size:10px;color:rgba(255,255,255,.55);text-align:center"></div>
-      </div>
+      <img class="logo" src="icon-192.png" alt="Bác Hơi, home" onclick="goHome()" style="cursor:pointer"><h1 onclick="goHome()" style="cursor:pointer;margin:0 0 0 10px">Bác Hơi</h1>
     </div>
     <span class="spacer"></span>
-    <button class="btn-ghost btn-sm mobile-toggle" onclick="openExplore()" aria-label="Search spots" title="Search spots"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-search"/></svg></button>
+    <button type="button" class="hdr-round" id="hdrRandom" onclick="surpriseSpot()" aria-label="Random spot" title="Random spot: picks one on your screen"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-random"/></svg></button>
     <button id="headerAddBtn" class="btn-gold btn-sm" onclick="startAdd()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-addspot"/></svg> Add spot</button>
     <div class="user" id="userLabel"></div>
   </header>
   <div class="floating-island" id="floatingIsland">
-    <button class="fi-btn" id="fi-new" onclick="fiNav('new')" aria-label="What's New"><svg class="ic ic-off" aria-hidden="true" focusable="false"><use href="#bh-latest"/></svg><svg class="ic ic-on" aria-hidden="true" focusable="false"><use href="#bh-latest-full"/></svg><span class="fi-lbl">Latest</span></button>
-    <button class="fi-btn" id="fi-saved" onclick="fiNav('saved')" aria-label="Saved spots"><svg class="ic ic-off" aria-hidden="true" focusable="false"><use href="#bh-save"/></svg><svg class="ic ic-on" aria-hidden="true" focusable="false"><use href="#bh-save-full"/></svg><span class="fi-lbl">Saved</span></button>
+    <button class="fi-btn" id="fi-new" onclick="fiNav('new')" aria-label="Latest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-latest-full"/></svg><span class="fi-dot" id="fiLatestDot" hidden></span><span class="fi-lbl">Latest</span></button>
+    <button class="fi-btn" id="fi-saved" onclick="fiNav('saved')" aria-label="Saved spots"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-save-full"/></svg><span class="fi-lbl">Saved</span></button>
     <button class="fi-btn fi-add-btn" id="fi-add" onclick="startAdd()" aria-label="Add a spot"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-addspot"/></svg><span class="fi-lbl">Add</span></button>
-    <button class="fi-btn" id="fi-near" onclick="fiNav('near')" aria-label="Near me" title="Near me"><svg class="ic ic-off" aria-hidden="true" focusable="false"><use href="#bh-nearme"/></svg><svg class="ic ic-on" aria-hidden="true" focusable="false"><use href="#bh-nearme-full"/></svg><span class="fi-lbl">Nearby</span></button>
-    <button class="fi-btn" id="fi-random" onclick="surpriseSpot()" aria-label="Random spot"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-random"/></svg><span class="fi-lbl">Random</span></button>
+    <button class="fi-btn" id="fi-near" onclick="fiNav('near')" aria-label="Nearby" aria-pressed="false"><svg class="ic nb-ic" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><clipPath id="nbClip"><path d="M234.35,129,152,152,129,234.35a8,8,0,0,1-15.21.27l-65.28-176A8,8,0,0,1,58.63,48.46l176,65.28A8,8,0,0,1,234.35,129Z"/></clipPath><g clip-path="url(#nbClip)"><g class="nb-lvl"><path d="M-32.0001 0q12.00 -10.00 24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0V320.00100000000003H-32.0001Z" style="fill:var(--bh-beer,#f5b301);stroke:var(--bh-beer-edge,#d99400)" stroke-width="3"/><circle cx="120.6" cy="27.7" r="7" style="fill:var(--bh-bubble,#fff3c4)"/><circle cx="161.2" cy="46.9" r="5" style="fill:var(--bh-bubble,#fff3c4)"/></g></g><path d="M237.33,106.21,61.41,41l-.16-.05A16,16,0,0,0,40.9,61.25a1,1,0,0,0,.05.16l65.26,175.92A15.77,15.77,0,0,0,121.28,248h.3a15.77,15.77,0,0,0,15-11.29l.06-.2,21.84-78,78-21.84.2-.06a16,16,0,0,0,.62-30.38ZM149.84,144.3a8,8,0,0,0-5.54,5.54L121.3,232l-.06-.17L56,56l175.82,65.22.16.06Z" fill="currentColor"/></svg><span class="fi-lbl" id="fiNearLbl">Nearby</span></button>
+    <button class="fi-btn" id="fi-search" onclick="fiNav('search')" aria-label="Search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-search-full"/></svg><span class="fi-lbl">Search</span></button>
   </div>
   <div class="sheet-overlay" id="sheetOverlay" onclick="sheetOverlayTap()"></div>
   <div class="main">
     <div id="map"></div>
+    <div class="near-chip" id="nearChip" hidden>
+      <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-nearme-full"/></svg>
+      <label class="near-chip-sel"><span id="nearChipLbl">Within 1 km</span><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-down"/></svg><select id="nearChipSel" aria-label="Distance" onchange="setNearRadius(this.value)"><option value="0.5">Within 500 m</option><option value="1" selected>Within 1 km</option><option value="2">Within 2 km</option><option value="5">Within 5 km</option></select></label>
+      <span class="near-chip-n" id="nearChipN"></span>
+      <button type="button" class="near-chip-x" onclick="nearOff()" aria-label="Turn off Near me"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
+    </div>
+    <button type="button" class="near-card" id="nearCard" hidden onclick="nearCardTap()"></button>
     <div id="sidebar">
       <div class="sheet-handle" onclick="closeSidebar()" title="Close" role="button" aria-label="Close panel"></div>
       <button class="sidebar-close" onclick="closeSidebar()" title="Close sidebar" aria-label="Close panel"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
       <div class="toolbar">
         <div class="search-wrap">
-          <input class="search" id="searchBox" placeholder="Search spots…" oninput="onSearch()">
+          <input class="search" id="searchBox" enterkeyhint="search" autocomplete="off" placeholder="Search spots…" oninput="onSearch()" onkeydown="searchKey(event)">
           <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
         </div>
+        <button type="button" class="search-cancel" id="searchCancel" onclick="searchCancel()">Cancel</button>
         <button class="btn-line btn-sm" id="filtersBtn" onclick="toggleFilters()" aria-expanded="false" aria-controls="filters"><svg class="ic ic-off" aria-hidden="true" focusable="false"><use href="#bh-filters"/></svg><svg class="ic ic-on" aria-hidden="true" focusable="false"><use href="#bh-filters-full"/></svg><span id="filtersLbl"> Filters</span></button>
         <button class="btn-line btn-sm tool-desktop" onclick="fiNav('new')" aria-label="What's New" title="What's New"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-latest"/></svg><span class="near-lbl"> Latest</span></button>
-        <button class="btn-line btn-sm tool-desktop" onclick="surpriseSpot()" aria-label="Random spot" title="Random spot: picks one on your screen"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-random"/></svg><span class="near-lbl"> Random</span></button>
         <button class="btn-line btn-sm tool-desktop" id="nearMeBtn" onclick="nearMe()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-nearme"/></svg><span class="near-lbl"> Near me</span></button>
-        <select id="fRadius" onchange="renderList(true);saveFilters()" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px;display:none">
-          <option value="0.5">Within 500m</option>
-          <option value="1">Within 1km</option>
-          <option value="5">Within 5km</option>
-          <option value="0">Any distance</option>
-        </select>
+        <select id="fRadius" onchange="renderList(true);saveFilters()" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px;display:none"><option value="0.5">Within 500 m</option><option value="1" selected>Within 1 km</option><option value="2">Within 2 km</option><option value="5">Within 5 km</option></select>
       </div>
       <div class="filters" id="filters">
         <select id="fDistrict" onchange="onAreaFilter()"><option value="">All areas</option></select>

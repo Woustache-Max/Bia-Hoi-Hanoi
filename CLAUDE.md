@@ -39,7 +39,7 @@ Commit messages: an imperative, plain-English subject that says what changes for
 
 Every release that changes the app needs **both** of these, together:
 
-- `APP_VERSION` near the top of `app.js` (shown in the account menu footer). SemVer while pre-launch: patch (`0.27.0 -> 0.27.1`) for fixes and tweaks, minor (`0.27.x -> 0.28.0`) for new features. `1.0.0` is reserved for the public launch.
+- `APP_VERSION` near the top of `app.js` (shown at the foot of the menu). SemVer while pre-launch: patch (`0.27.0 -> 0.27.1`) for fixes and tweaks, minor (`0.27.x -> 0.28.0`) for new features. `1.0.0` is reserved for the public launch.
 - `SHELL_CACHE` in `sw.js` (`biahoi-shell-vNNN`), bumped by one.
 
 **Bump once per batch.** When a piece of work spans several commits, leave both values alone in the earlier commits and bump them only in the batch's last commit.
