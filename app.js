@@ -101,62 +101,61 @@ const RCATS = [
 // the database, or nobody can earn a new badge.
 const BADGES = [
   /* Spots */
-  { id: 'first_spot', icon: '📍', name: 'First Pour', desc: 'Added your first bia hơi spot', goal: 1, sec: 'spots' },
-  { id: 'scout', icon: '🔭', name: 'Scout', desc: 'Added 10 spots to the map', goal: 10, sec: 'spots' },
-  { id: 'cartographer', icon: '🏙️', name: 'Cartographer', desc: 'Added 25 spots to the map', goal: 25, sec: 'spots' },
-  { id: 'completionist', icon: '🧭', name: 'Completionist', desc: 'Added 5 spots with every detail filled in (+ a photo)', goal: 5, sec: 'spots' },
-  { id: 'trendsetter', icon: '🌱', name: 'Trendsetter', desc: 'A spot you added drew 10 different reviewers', goal: 10, sec: 'spots' },
+  { id: 'first_spot', name: 'First Pour', desc: 'Added your first bia hơi spot', goal: 1, sec: 'spots' },
+  { id: 'scout', name: 'Scout', desc: 'Added 10 spots to the map', goal: 10, sec: 'spots' },
+  { id: 'cartographer', name: 'Cartographer', desc: 'Added 25 spots to the map', goal: 25, sec: 'spots' },
+  { id: 'completionist', name: 'Completionist', desc: 'Added 5 spots with every detail filled in (+ a photo)', goal: 5, sec: 'spots' },
+  { id: 'trendsetter', name: 'Trendsetter', desc: 'A spot you added drew 10 different reviewers', goal: 10, sec: 'spots' },
   /* Reviews */
-  { id: 'first_review', icon: '✍️', name: 'First Words', desc: 'Wrote your first review', goal: 1, sec: 'reviews' },
-  { id: 'regular', icon: '📝', name: 'Opinionated', desc: 'Wrote 10 reviews', goal: 10, sec: 'reviews' },
-  { id: 'critic', icon: '🎙️', name: 'Bia Hơi Critic', desc: 'Wrote 30 reviews', goal: 30, sec: 'reviews' },
-  { id: 'century_club', icon: '🏅', name: 'Century Club', desc: 'Wrote 100 reviews', goal: 100, sec: 'reviews' },
-  { id: 'pioneer', icon: '🆕', name: 'Pioneer', desc: 'First to review 5 new spots', goal: 5, sec: 'reviews' },
-  { id: 'wordsmith', icon: '💬', name: 'Wordsmith', desc: 'Wrote 1,500+ words across your reviews', goal: 1500, sec: 'reviews' },
-  { id: 'all_rounder', icon: '🎖️', name: 'All-Rounder', desc: 'Rated all 5 categories in 20 reviews', goal: 20, sec: 'reviews' },
-  { id: 'beer_sommelier', icon: '🍺', name: 'Beer Sommelier', desc: 'Rated beer quality at 10 different spots', goal: 10, sec: 'reviews' },
-  { id: 'foodie', icon: '🍜', name: 'Foodie', desc: 'Rated Food & snacks at 10 different spots', goal: 10, sec: 'reviews' },
+  { id: 'first_review', name: 'First Words', desc: 'Wrote your first review', goal: 1, sec: 'reviews' },
+  { id: 'regular', name: 'Opinionated', desc: 'Wrote 10 reviews', goal: 10, sec: 'reviews' },
+  { id: 'critic', name: 'Bia Hơi Critic', desc: 'Wrote 30 reviews', goal: 30, sec: 'reviews' },
+  { id: 'century_club', name: 'Century Club', desc: 'Wrote 100 reviews', goal: 100, sec: 'reviews' },
+  { id: 'pioneer', name: 'Pioneer', desc: 'First to review 5 new spots', goal: 5, sec: 'reviews' },
+  { id: 'wordsmith', name: 'Wordsmith', desc: 'Wrote 1,500+ words across your reviews', goal: 1500, sec: 'reviews' },
+  { id: 'all_rounder', name: 'All-Rounder', desc: 'Rated all 5 categories in 20 reviews', goal: 20, sec: 'reviews' },
+  { id: 'beer_sommelier', name: 'Beer Sommelier', desc: 'Rated beer quality at 10 different spots', goal: 10, sec: 'reviews' },
+  { id: 'foodie', name: 'Foodie', desc: 'Rated Food & snacks at 10 different spots', goal: 10, sec: 'reviews' },
   /* Check-ins */
-  { id: 'the_usual', icon: '🔁', name: 'The Usual', desc: 'Checked in at the same spot 5 times', goal: 5, sec: 'checkins' },
-  { id: 'hoi_hopper', icon: '🛵', name: 'Hơi Hopper', desc: 'Checked in at 10 different spots', goal: 10, sec: 'checkins' },
-  { id: 'bia_crawl', icon: '🌙', name: 'Bia Crawl', desc: 'Checked in at 3 different spots in one night', goal: 3, sec: 'checkins' },
+  { id: 'the_usual', name: 'The Usual', desc: 'Checked in at the same spot 5 times', goal: 5, sec: 'checkins' },
+  { id: 'hoi_hopper', name: 'Hơi Hopper', desc: 'Checked in at 10 different spots', goal: 10, sec: 'checkins' },
+  { id: 'bia_crawl', name: 'Bia Crawl', desc: 'Checked in at 3 different spots in one night', goal: 3, sec: 'checkins' },
   /* Photos */
-  { id: 'photographer', icon: '📷', name: 'Photographer', desc: 'Uploaded your first photo', goal: 1, sec: 'photos' },
-  { id: 'gallery_owner', icon: '📸', name: 'Gallery Owner', desc: 'Uploaded 25 photos total', goal: 25, sec: 'photos' },
-  { id: 'snapshot_star', icon: '🖼️', name: 'Snapshot Star', desc: 'A photo you uploaded got 15 likes', goal: 15, sec: 'photos' },
+  { id: 'photographer', name: 'Photographer', desc: 'Uploaded your first photo', goal: 1, sec: 'photos' },
+  { id: 'gallery_owner', name: 'Gallery Owner', desc: 'Uploaded 25 photos total', goal: 25, sec: 'photos' },
+  { id: 'snapshot_star', name: 'Snapshot Star', desc: 'A photo you uploaded got 15 likes', goal: 15, sec: 'photos' },
   /* Community */
-  { id: 'helpful', icon: '👍', name: 'Uncle Approved', desc: 'Got 20 helpful votes on your reviews', goal: 20, sec: 'community' },
-  { id: 'community_pillar', icon: '🤝', name: 'Full Uncle', desc: 'Got 50 helpful votes on your reviews', goal: 50, sec: 'community' },
-  { id: 'keeper_candle', icon: '🕯️', name: 'Keeper of the Candle', desc: 'Reported a spot as closed, and an admin confirmed it', goal: 1, sec: 'community' },
+  { id: 'helpful', name: 'Uncle Approved', desc: 'Got 20 helpful votes on your reviews', goal: 20, sec: 'community' },
+  { id: 'community_pillar', name: 'Full Uncle', desc: 'Got 50 helpful votes on your reviews', goal: 50, sec: 'community' },
+  { id: 'keeper_candle', name: 'Keeper of the Candle', desc: 'Reported a spot as closed, and an admin confirmed it', goal: 1, sec: 'community' },
   /* Lists & saves */
-  { id: 'curator', icon: '📋', name: 'Curator', desc: 'Made a list with 5 or more spots', goal: 5, sec: 'lists' },
-  { id: 'hoarder', icon: '🔖', name: 'Hoarder', desc: 'Saved 10 spots', goal: 10, sec: 'lists' },
+  { id: 'curator', name: 'Curator', desc: 'Made a list with 5 or more spots', goal: 5, sec: 'lists' },
+  { id: 'hoarder', name: 'Hoarder', desc: 'Saved 10 spots', goal: 10, sec: 'lists' },
   /* Verified */
-  { id: 'verified_spot', icon: '✅', name: 'Legit', desc: 'Had one of your spots verified by someone else', goal: 1, sec: 'verified' },
-  { id: 'trusted', icon: '🌟', name: 'Trusted Local', desc: 'Had 10 of your spots verified by others', goal: 10, sec: 'verified' },
+  { id: 'verified_spot', name: 'Legit', desc: 'Had one of your spots verified by someone else', goal: 1, sec: 'verified' },
+  { id: 'trusted', name: 'Trusted Local', desc: 'Had 10 of your spots verified by others', goal: 10, sec: 'verified' },
   /* Explorer: only Hanoi's 12 urban areas count toward the two area badges */
-  { id: 'district_explorer', icon: '🗺️', name: 'City-Wide', desc: 'Reviewed spots in 6 of Hanoi’s 12 urban areas', goal: 6, sec: 'explorer' },
-  { id: 'all_districts', icon: '👑', name: 'Deep in the Districts', desc: 'Reviewed a spot in all 12 Hanoi urban areas', goal: 12, sec: 'explorer' },
-  { id: 'old_quarter', icon: '🏘️', name: 'Old Quarter Crawler', desc: 'Reviewed 15 spots in Hoàn Kiếm', goal: 15, sec: 'explorer' },
-  { id: 'tay_ho', icon: '🌊', name: 'Tây Hồ Regular', desc: 'Reviewed 10 spots in Tây Hồ', goal: 10, sec: 'explorer' },
+  { id: 'district_explorer', name: 'City-Wide', desc: 'Reviewed spots in 6 of Hanoi’s 12 urban areas', goal: 6, sec: 'explorer' },
+  { id: 'all_districts', name: 'Deep in the Districts', desc: 'Reviewed a spot in all 12 Hanoi urban areas', goal: 12, sec: 'explorer' },
+  { id: 'old_quarter', name: 'Old Quarter Crawler', desc: 'Reviewed 15 spots in Hoàn Kiếm', goal: 15, sec: 'explorer' },
+  { id: 'tay_ho', name: 'Tây Hồ Regular', desc: 'Reviewed 10 spots in Tây Hồ', goal: 10, sec: 'explorer' },
   /* Time & Vibe */
-  { id: 'early_bird', icon: '⏰', name: 'Early Bird', desc: 'Reviewed 3 places between 9am and noon', goal: 3, sec: 'time' },
-  { id: 'golden_hour', icon: '🌇', name: 'Golden Hours', desc: 'Reviewed 3 places between 5 and 7pm (golden hour)', goal: 3, sec: 'time' },
-  { id: 'night_owl', icon: '🌃', name: 'Night Owl', desc: 'Reviewed 3 places between 10pm and 3am', goal: 3, sec: 'time' },
-  { id: 'plastic_stool', icon: '🪑', name: 'Plastic Stool Regular', desc: 'Reviewed 12 street-side spots', goal: 12, sec: 'time' },
+  { id: 'early_bird', name: 'Early Bird', desc: 'Reviewed 3 places between 9am and noon', goal: 3, sec: 'time' },
+  { id: 'golden_hour', name: 'Golden Hours', desc: 'Reviewed 3 places between 5 and 7pm (golden hour)', goal: 3, sec: 'time' },
+  { id: 'night_owl', name: 'Night Owl', desc: 'Reviewed 3 places between 10pm and 3am', goal: 3, sec: 'time' },
+  { id: 'plastic_stool', name: 'Plastic Stool Regular', desc: 'Reviewed 12 street-side spots', goal: 12, sec: 'time' },
   /* Referrals (worked out by referralBadgesFor) */
-  { id: 'first_invite', icon: '🤝', name: 'Bring a Friend', desc: 'Invited 1 friend who joined Bác Hơi' },
-  { id: 'crew', icon: '🍻', name: 'The Crew', desc: 'Invited 3 friends who joined Bác Hơi' },
-  { id: 'hype_uncle', icon: '📣', name: 'Hype Uncle', desc: 'Invited 5 friends who joined Bác Hơi' },
+  { id: 'first_invite', name: 'Bring a Friend', desc: 'Invited 1 friend who joined Bác Hơi' },
+  { id: 'crew', name: 'The Crew', desc: 'Invited 3 friends who joined Bác Hơi' },
+  { id: 'hype_uncle', name: 'Hype Uncle', desc: 'Invited 5 friends who joined Bác Hơi' },
   /* Onboarding (worked out by familyBadgeFor) */
   {
     id: 'family',
-    icon: '🏡',
     name: 'Part of the Family',
     desc: 'Completed the new-member checklist: introduced yourself, found your local, wrote a review, saved a spot, made a list, checked in, and invited a friend',
   },
   /* Legend */
-  { id: 'legend', icon: '🏆', name: 'Bác Hơi Legend', desc: 'Earned 25 other badges. A true bia hơi legend.', goal: 25, sec: 'legend' },
+  { id: 'legend', name: 'Bác Hơi Legend', desc: 'Earned 25 other badges. A true bia hơi legend.', goal: 25, sec: 'legend' },
 ];
 // Quests screen sections, in order.
 // [section, title HTML]: an icon from the set, then the name.
@@ -202,29 +201,41 @@ const APP_VERSION = '0.33.1';
   } catch (e) {}
 })();
 const MONTHLY_AWARDS = [
-  {
-    type: 'photo',
-    icon: '🖼️',
-    name: 'Photo of the Month',
-    prestige: '🏛️',
-    prestigeName: 'Gallery Legend',
-  },
-  {
-    type: 'reviewer',
-    icon: '✍️',
-    name: 'Reviewer of the Month',
-    prestige: '🏛️',
-    prestigeName: 'Review Legend',
-  },
-  {
-    type: 'explorer',
-    icon: '📍',
-    name: 'Explorer of the Month',
-    prestige: '🏛️',
-    prestigeName: 'Explorer Legend',
-  },
+  { type: 'photo', icon: 'cover', name: 'Photo of the Month', prestigeName: 'Gallery Legend' },
+  { type: 'reviewer', icon: 'review', name: 'Reviewer of the Month', prestigeName: 'Review Legend' },
+  { type: 'explorer', icon: 'pin', name: 'Explorer of the Month', prestigeName: 'Explorer Legend' },
 ];
 const AWARD_PRESTIGE = 10; // wins needed for a prestige badge
+// A monthly award in a small metal cap, like the leaderboard's 1-2-3 caps.
+// Not won yet: a faded silver cap. Won: bronze, then silver from 5 wins, then
+// gold with the columns (prestige) at AWARD_PRESTIGE.
+const AWARD_METALS = {
+  gold: ['#ffd86b', '#b98a00'],
+  silver: ['#e4e4e0', '#8d8d88'],
+  bronze: ['#e0a46c', '#8a5225'],
+};
+const CAP_CRIMP =
+  'M11.33 2.45Q12.00 1.80 12.67 2.45Q13.34 3.10 14.17 2.68Q15.01 2.25 15.46 3.07Q15.90 3.89 16.83 3.73Q17.75 3.57 17.93 4.49Q18.12 5.40 19.05 5.52Q19.97 5.64 19.88 6.57Q19.79 7.50 20.64 7.89Q21.49 8.27 21.13 9.14Q20.77 10.00 21.47 10.62Q22.17 11.24 21.57 11.96Q20.97 12.67 21.46 13.47Q21.94 14.27 21.16 14.78Q20.38 15.29 20.61 16.19Q20.83 17.10 19.93 17.36Q19.04 17.61 18.99 18.54Q18.94 19.48 18.00 19.46Q17.07 19.44 16.75 20.31Q16.43 21.19 15.54 20.90Q14.65 20.60 14.09 21.34Q13.52 22.09 12.76 21.54Q12.00 21.00 11.24 21.54Q10.48 22.09 9.91 21.34Q9.35 20.60 8.46 20.90Q7.57 21.19 7.25 20.31Q6.93 19.44 6.00 19.46Q5.06 19.48 5.01 18.54Q4.96 17.61 4.07 17.36Q3.17 17.10 3.39 16.19Q3.62 15.29 2.84 14.78Q2.06 14.27 2.54 13.47Q3.03 12.67 2.43 11.96Q1.83 11.24 2.53 10.62Q3.23 10.00 2.87 9.14Q2.51 8.27 3.36 7.89Q4.21 7.50 4.12 6.57Q4.03 5.64 4.95 5.52Q5.88 5.40 6.07 4.49Q6.25 3.57 7.17 3.73Q8.10 3.89 8.54 3.07Q8.99 2.25 9.83 2.68Q10.66 3.10 11.33 2.45Z';
+function awardCapHTML(a, wins) {
+  const pr = wins >= AWARD_PRESTIGE;
+  const metal = pr ? 'gold' : wins >= 5 ? 'silver' : wins > 0 ? 'bronze' : 'silver';
+  const [fill, edge] = AWARD_METALS[metal];
+  return (
+    '<svg class="award-cap' +
+    (wins > 0 ? '' : ' unwon') +
+    '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' +
+    CAP_CRIMP +
+    '" fill="' +
+    fill +
+    '" stroke="' +
+    edge +
+    '" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="' +
+    edge +
+    '" stroke-width="1"/><svg x="7.2" y="7.2" width="9.6" height="9.6"><use href="#bh-' +
+    icName(pr ? 'prestige' : a.icon) +
+    '"/></svg></svg>'
+  );
+}
 
 /* ============================================================
    DB CONVERTERS — Supabase row → app object
@@ -266,7 +277,20 @@ function dbToSpot(s) {
 // An icon from the design kit's sprite (pasted once into index.html). Lines use
 // currentColor; size with CSS. Decorative: the button or text beside it carries
 // the meaning, so icon-only buttons need their own aria-label.
+// Fill rule (18 Dec): icons are always full, except these, which are half when
+// off and full when on (callers pass 'NAME' or 'NAME-full'). Verified: half seal
+// on unverified spots, full seal on verified ones.
+// (Kept inside the function: ic() runs at the top of this file, before constants
+// further down exist.)
+function icName(name) {
+  if (/-full$/.test(name) || ['nearme', 'helpful', 'like', 'filters', 'verified'].includes(name))
+    return name;
+  const memo = (icName.full = icName.full || {});
+  if (!(name in memo)) memo[name] = !!document.getElementById('bh-' + name + '-full');
+  return memo[name] ? name + '-full' : name;
+}
 function ic(name, cls) {
+  name = icName(name);
   return (
     '<svg class="ic' +
     (cls ? ' ' + cls : '') +
@@ -275,6 +299,163 @@ function ic(name, cls) {
     '"/></svg>'
   );
 }
+// A badge's bottle cap from the design kit. state: 'earned', 'locked' or
+// 'progress' (p from 0 to 1: the locked cap with beer filled to that level).
+// Size with a class: .cap (grids), .cap-lg (popup), .cap-sm / .cap-xs (flair).
+const CAP_DIR = 'assets/design-kit/badges/';
+function capHTML(id, state, p, cls) {
+  const filling = state === 'progress' && p > 0 && p < 1;
+  return (
+    '<img class="cap' +
+    (cls ? ' ' + cls : '') +
+    '" src="' +
+    CAP_DIR +
+    id +
+    (state === 'earned' ? '' : '-locked') +
+    '.svg" alt="" aria-hidden="true" decoding="async" loading="lazy"' +
+    (filling ? ' data-cap="' + id + '" data-p="' + p.toFixed(3) + '"' : '') +
+    '>'
+  );
+}
+// The cap for a row of badgeProgressList: earned, filling up, or locked and empty.
+function badgeCapFor(x, cls) {
+  return capHTML(
+    x.badge.id,
+    x.isEarned ? 'earned' : x.progress > 0 ? 'progress' : 'locked',
+    x.progress,
+    cls,
+  );
+}
+// A filling-up cap is drawn from the kit's two files, as the kit README says:
+// the locked cap without its padlock, beer up to the level (y = 100.5 - 81 x
+// progress) and the picture at 95%. Each image starts as the locked cap and
+// swaps in once both files have loaded.
+const _capText = {}; // id → Promise<{ locked, earned } | null>
+function capFiles(id) {
+  if (!_capText[id]) {
+    const get = (f) =>
+      fetch(CAP_DIR + f + '.svg').then((r) => (r.ok ? r.text() : null));
+    _capText[id] = Promise.all([get(id + '-locked'), get(id)])
+      .then(([locked, earned]) => (locked && earned ? { locked, earned } : null))
+      .catch(() => null);
+  }
+  return _capText[id];
+}
+function capProgressSVG(t, p) {
+  const glyph = (t.earned.match(
+    /<circle cx="60" cy="60" r="40\.5" fill="#[0-9a-fA-F]{6}"\/>([\s\S]*?)<circle cx="60" cy="60" r="40\.5" fill="url\(#\w+e\)"\/>/,
+  ) || [])[1];
+  if (!glyph || t.locked.indexOf('translate(0 100.5)') < 0) return null;
+  return t.locked
+    .replace('translate(0 100.5)', 'translate(0 ' + (100.5 - 81 * p).toFixed(1) + ')')
+    .replace(
+      /<g opacity="0\.35">[\s\S]*?<\/g>(<circle cx="60" cy="60" r="40\.5" fill="url)/,
+      (m, gloss) =>
+        '<g opacity="0.95">' +
+        glyph.split('#f5b301').join('rgba(36,29,20,0.55)') +
+        '</g>' +
+        gloss,
+    )
+    .replace(/<g transform="translate\(84 78\)">[\s\S]*<\/g>(\s*<\/svg>\s*)$/, '$1');
+}
+function fillCaps() {
+  document.querySelectorAll('img[data-cap]').forEach((img) => {
+    const id = img.dataset.cap,
+      p = +img.dataset.p;
+    img.removeAttribute('data-cap');
+    capFiles(id).then((t) => {
+      const svg = t && capProgressSVG(t, p);
+      if (svg) img.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+    });
+  });
+}
+/* ── REWARD MOMENTS (design kit css/reward-moments.css) ──
+   The beer fills when something good happens. Each moment swaps an icon already
+   on screen for an inline copy (CSS can't reach inside <use>) and plays once.
+   Off when motionReduced(): Animations Off, or Follow system on a phone that
+   reduces motion. [icon, classes] */
+const REWARDS = {
+  helpful: ['helpful-full', 'is-fill is-pop is-confetti'],
+  like: ['like-full', 'is-fill is-pop is-confetti'],
+  checkin: ['checkin-full', 'is-fill is-stamp'],
+  save: ['save-full', 'is-fill is-pop'],
+  firstSpot: ['pin-full', 'is-fill is-pop is-confetti'],
+  hetbia: ['hetbia-report', 'is-drain'],
+  verified: ['verified-full', 'is-fill is-pop is-confetti is-light'],
+};
+// Eight bits: gold, teal, red, cream, blue.
+const CONFETTI = [
+  [-34, -40, 120, '#f5b301'],
+  [32, -42, -100, '#17a398'],
+  [-44, -4, 210, '#d9443a'],
+  [42, -8, -150, '#fff4d6'],
+  [-24, 32, 80, '#3b82c4'],
+  [26, 30, -60, '#f5b301'],
+  [-6, -52, 160, '#17a398'],
+  [8, 44, -120, '#d9443a'],
+];
+function confettiHTML() {
+  return (
+    '<span class="bh-confetti" aria-hidden="true">' +
+    CONFETTI.map(
+      ([x, y, r, c]) =>
+        '<i style="--dx:' + x + 'px;--dy:' + y + 'px;--r:' + r + 'deg;background:' + c + '"></i>',
+    ).join('') +
+    '</span>'
+  );
+}
+// An icon from the sprite as inline SVG, so its beer (.lvl) can move.
+function icInline(name, cls) {
+  const sym = document.getElementById('bh-' + name);
+  if (!sym) return ic(name, cls);
+  return (
+    '<svg class="ic' +
+    (cls ? ' ' + cls : '') +
+    '" viewBox="' +
+    sym.getAttribute('viewBox') +
+    '" aria-hidden="true" focusable="false">' +
+    sym.innerHTML +
+    '</svg>'
+  );
+}
+function playOn(el, classes) {
+  el.classList.remove('is-fill', 'is-pop', 'is-flip', 'is-stamp', 'is-confetti', 'is-drain', 'is-light');
+  void el.offsetWidth; // restart the animation
+  el.classList.add(...classes.split(' '));
+}
+// Plays moment m on an icon (<svg class="ic">) on screen. Returns the wrapper.
+function playReward(svgEl, m) {
+  const r = REWARDS[m];
+  if (!svgEl || !r || motionReduced()) return null;
+  const cls = (svgEl.getAttribute('class') || 'ic').replace(/^ic\s*/, '');
+  const vb = (document.getElementById('bh-' + r[0]) || svgEl).getAttribute('viewBox') || '';
+  const wrap = document.createElement('span');
+  wrap.className = 'bh-reward';
+  // Travel: 200 for the 256-unit Phosphor icons, 16 for the 24-unit custom ones.
+  wrap.style.setProperty('--bh-travel', +vb.split(' ')[3] > 100 ? '200px' : '16px');
+  wrap.innerHTML =
+    icInline(r[0], cls) +
+    (m === 'hetbia' ? '<span class="bh-drained">' + icInline('hetbia', cls) + '</span>' : '') +
+    (/confetti/.test(r[1]) ? confettiHTML() : '');
+  svgEl.replaceWith(wrap);
+  playOn(wrap, r[1]);
+  return wrap;
+}
+// Waits briefly for a re-rendered icon to appear, then plays on it.
+function rewardWhen(find, m) {
+  if (motionReduced()) return;
+  let tries = 0;
+  (function look() {
+    const el = find();
+    if (el) playReward(el, m);
+    else if (++tries < 20) setTimeout(look, 50);
+  })();
+}
+
+// Screens are built as HTML strings in many places, so watch for new caps.
+new MutationObserver(() => {
+  if (document.querySelector('img[data-cap]')) fillCaps();
+}).observe(document.documentElement, { childList: true, subtree: true });
 // A rating: the score, then the glass ("4.5" then the glass icon).
 function scoreGlass(avg) {
   return avg.toFixed(1) + ic('glass', 'ic-rate');
@@ -403,7 +584,12 @@ function setHetBia(spotId, on) {
           .maybeSingle();
         if (row) s.hetBiaAt = row.het_bia_at || null;
         drawMarkers();
-        showDetail(spotId);
+        const shown = showDetail(spotId);
+        // Marking only: the glass drains, then the slash fades in.
+        if (on && hetBiaActive(s))
+          Promise.resolve(shown).then(() =>
+            rewardWhen(() => document.querySelector('.het-bia-box.on b svg.ic'), 'hetbia'),
+          );
         showToast(on ? ic('hetbia') + ' Marked Hết bia. Thanks for the tip!' : ic('glass-full') + " Beer's back. Thanks!");
       } finally {
         window._hetBiaBusy = false;
@@ -533,9 +719,15 @@ async function checkIn(spotId) {
       checkBadges();
       showToast(ic('success-full') + ' Checked in. Thanks for keeping the record fresh!');
       // Checking in from the peek leaves it a peek.
-      if (document.getElementById('sidebar').classList.contains('peek'))
-        peekDetail(spotId, true);
-      else showDetail(spotId);
+      const shown = document.getElementById('sidebar').classList.contains('peek')
+        ? peekDetail(spotId, true)
+        : showDetail(spotId);
+      Promise.resolve(shown).then(() =>
+        rewardWhen(
+          () => document.querySelector('button[onclick="checkIn(\'' + spotId + '\')"] svg.ic'),
+          'checkin',
+        ),
+      );
       window.offerInstall();
       introduceQuests();
     },
@@ -582,10 +774,22 @@ function storageUrl(u) {
     : '';
 }
 // A title's first word is its icon, like the crown in "👑 Bia Hơi King".
-const titleIcon = (t) => {
+// King and Queen pick their crown (profiles.crown_style): the Cap crown (default)
+// or the Crowned glass. The database keeps everyone else on 'cap', so the pick
+// goes when the title does.
+const titleIcon = (t, crown) => {
   const k = String(t || '').split(' ')[0];
-  return k === '👑' ? ic('crown', 'ic-title') : k === '🏮' ? ic('tap', 'ic-title') : esc(k);
+  return k === '👑'
+    ? ic(crown === 'glass' ? 'crown-glass' : 'crown', 'ic-title')
+    : k === '🏮'
+      ? ic('tap', 'ic-title')
+      : esc(k);
 };
+// The title's words without its leading emoji: "Bia Hơi Queen".
+const titleText = (t) => String(t || '').split(' ').slice(1).join(' ');
+const hasCrownTitle = (u) => !!u && /^👑 /.test(u.title || '');
+// The title icon for a profile row, with its crown pick.
+const titleIconFor = (u) => (u && u.title ? titleIcon(u.title, u.crown_style) : '');
 // IDs go straight into onclick handlers across the app, so a row with an unsafe ID
 // isn't loaded at all. The database refuses new ones; this covers any older ones.
 function safeIdRows(rows) {
@@ -785,6 +989,62 @@ async function loadNotifs() {
     .limit(50);
   notifs = data || [];
   updateBell();
+  celebrateVerified();
+}
+// The Verified moment is for the spot's creator only: once per "your spot was
+// verified" notification on this phone, when it arrives or at their next visit.
+// Not for whoever tapped Verify.
+function celebrateVerified() {
+  if (!cur) return;
+  const key = 'bhVerifiedSeen_' + cur.id;
+  let seen = [];
+  try {
+    seen = JSON.parse(localStorage.getItem(key) || '[]');
+  } catch (e) {}
+  const fresh = notifs.filter(
+    (n) => n.type === 'verified' && !n.read && !seen.includes(String(n.id)),
+  );
+  if (!fresh.length) return;
+  try {
+    localStorage.setItem(
+      key,
+      JSON.stringify([...seen, ...fresh.map((n) => String(n.id))].slice(-200)),
+    );
+  } catch (e) {}
+  momentCard(
+    'verified',
+    'Verified!',
+    fresh.length > 1
+      ? fresh.length + ' of your spots were verified. Thanks for putting them on the map.'
+      : esc(notifText(fresh[0]) || 'Your spot was verified.'),
+  );
+}
+// A short card in the middle of the screen for a reward moment that has no
+// icon on screen to play on. Taps go through it; it leaves after a few seconds.
+function momentCard(m, title, sub) {
+  // Wait for a badge-earned popup to finish first.
+  if (document.getElementById('badgeCard'))
+    return setTimeout(() => momentCard(m, title, sub), 800);
+  const old = document.getElementById('momentCard');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.id = 'momentCard';
+  el.className = 'moment-card';
+  el.setAttribute('role', 'status');
+  el.innerHTML =
+    '<div class="moment-ico">' +
+    ic(REWARDS[m][0]) +
+    '</div><div class="moment-title">' +
+    title +
+    '</div>' +
+    (sub ? '<div class="moment-sub">' + sub + '</div>' : '');
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  playReward(el.querySelector('.moment-ico svg.ic'), m);
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 350);
+  }, 3200);
 }
 function unreadCount() {
   return notifs.filter((n) => !n.read).length;
@@ -3231,7 +3491,15 @@ async function voteHelpful(sid, rid) {
   r.helpful = r.helpful || [];
   const i = r.helpful.indexOf(cur.id);
   i >= 0 ? r.helpful.splice(i, 1) : r.helpful.push(cur.id);
-  showDetail(sid);
+  const shown = showDetail(sid);
+  // A new vote only; taking a vote back is quiet.
+  if (i < 0)
+    Promise.resolve(shown).then(() =>
+      rewardWhen(
+        () => document.querySelector('button.vote[onclick="voteHelpful(\'' + sid + "','" + rid + '\')"] svg.ic'),
+        'helpful',
+      ),
+    );
   const { error } = await db.rpc('toggle_helpful', { p_review_id: rid });
   if (error) {
     if (i >= 0) r.helpful.push(cur.id);
@@ -3424,7 +3692,14 @@ async function likePhoto(photoId, spotId) {
     p.likes.push(cur.id);
     await db.from('photo_likes').insert({ photo_id: photoId, user_id: cur.id });
   }
-  showDetail(spotId);
+  const shown = showDetail(spotId);
+  if (i < 0)
+    Promise.resolve(shown).then(() =>
+      rewardWhen(
+        () => document.querySelector('button[onclick="likePhoto(\'' + photoId + "','" + spotId + '\')"] svg.ic'),
+        'like',
+      ),
+    );
 }
 function viewPhoto(spotId, i, origin) {
   const s = byId(spotId);
@@ -3680,6 +3955,7 @@ async function lbLike() {
     await db.from('photo_likes').insert({ photo_id: p.id, user_id: cur.id });
   }
   renderLightbox();
+  if (i < 0) playReward(document.querySelector('#lbLike svg.ic'), 'like');
 }
 function lbReport() {
   const p = _lbPhotos[_lbIdx];
@@ -3721,7 +3997,10 @@ async function toggleBookmark(id) {
   if (btn) {
     btn.className = 'btn-line btn-sm btn-bk' + (added ? ' on' : '');
     btn.innerHTML = added ? ic('save-full') + ' Saved' : ic('save') + ' Save';
-    if (added) saveFly(btn);
+    if (added) {
+      saveFly(btn);
+      playReward(btn.querySelector('svg.ic'), 'save');
+    }
   }
   renderList();
   if (added) {
@@ -5702,6 +5981,7 @@ async function saveSpot(editId) {
   window._pinChecked = false;
   if (cur) draftClear(addDraftKey());
   clearResume();
+  const firstSpot = !!cur && !spots.some((x) => x.createdBy === cur.id);
   spots.push({
     id,
     name,
@@ -5740,12 +6020,13 @@ async function saveSpot(editId) {
   renderList();
   showDetail(id);
   modal(
-    '<div style="text-align:center"><div style="font-size:42px;margin-bottom:6px">' + ic('glass-full') + '</div>' +
-      '<h2 style="margin:0 0 8px">Spot added! Rate it now?</h2>' +
+    '<div style="text-align:center"><div class="es-ico" id="spotAddedIco" style="margin-bottom:6px">' + ic(firstSpot ? 'pin-full' : 'glass-full') + '</div>' +
+      '<h2 style="margin:0 0 8px">' + (firstSpot ? 'Your first spot is on the map! Rate it now?' : 'Spot added! Rate it now?') + '</h2>' +
       '<p style="font-size:14px;color:var(--muted);margin:0 0 14px">You know this place, so your review helps the next person decide.</p>' +
       '<button class="btn-gold" style="width:100%" onclick="closeModal();goToReviewForm()">Rate it now</button>' +
       '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal()">Not now</button></div>',
   );
+  if (firstSpot) playReward(document.querySelector('#spotAddedIco svg.ic'), 'firstSpot');
 }
 function goToReviewForm() {
   const el = document.getElementById('reviewFormHead');
@@ -5802,7 +6083,7 @@ function incompleteQuestsHTML(uid) {
       bar && x.isCount && x.total > 1
         ? `<div class="qprog"><div class="qprog-fill" style="width:${pct}%"></div></div><div class="qi-num">${x.current} / ${x.total}</div>`
         : '';
-    return `<div class="qitem"><div class="qi-icon">${x.badge.icon}</div><div class="qi-body"><div class="qi-name">${x.badge.name}</div><div class="qi-desc">${x.badge.desc}</div>${barHtml}</div></div>`;
+    return `<div class="qitem"><div class="qi-icon">${badgeCapFor(x, 'cap-row')}</div><div class="qi-body"><div class="qi-name">${x.badge.name}</div><div class="qi-desc">${x.badge.desc}</div>${barHtml}</div></div>`;
   };
   let html = '';
   if (top5.length) {
@@ -5950,6 +6231,46 @@ async function toggleFollow(uid, ctx) {
   } else {
     showProfile(uid);
   }
+}
+// King / Queen only: which crown sits beside their name everywhere their title shows.
+function crownPickerHTML(u) {
+  const pick = u.crown_style === 'glass' ? 'glass' : 'cap';
+  const opt = (v, icon, label) =>
+    '<button type="button" class="crown-opt' +
+    (pick === v ? ' on' : '') +
+    '" aria-pressed="' +
+    (pick === v) +
+    '" onclick="setCrown(\'' +
+    v +
+    '\')">' +
+    ic(icon) +
+    '<span>' +
+    label +
+    '</span></button>';
+  return (
+    '<div class="crown-picker"><div class="sec" style="margin-top:0">Your crown</div>' +
+    '<p class="crown-help">Only you can see this. Your pick shows beside your name everywhere your title does.</p>' +
+    '<div class="crown-opts">' +
+    opt('cap', 'crown', 'Cap crown') +
+    opt('glass', 'crown-glass', 'Crowned glass') +
+    '</div></div>'
+  );
+}
+async function setCrown(v) {
+  if (!cur || !hasCrownTitle(cur) || (v !== 'cap' && v !== 'glass')) return;
+  if ((cur.crown_style || 'cap') === v) return;
+  const { data, error } = await db
+    .from('profiles')
+    .update({ crown_style: v })
+    .eq('id', cur.id)
+    .select('crown_style')
+    .maybeSingle();
+  if (error || !data) return showToast("Couldn't save your crown. Please try again.", 3500);
+  // The database has the final say (it keeps non-crown titles on the cap).
+  cur.crown_style = data.crown_style;
+  if (profilesCache[cur.id]) profilesCache[cur.id].crown_style = data.crown_style;
+  showProfile(cur.id);
+  showToast(ic('success-full') + ' Crown saved.');
 }
 function editBio() {
   if (!cur) return;
@@ -6146,13 +6467,14 @@ async function showProfile(uid) {
         ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:2px" onclick="changeAvatar()">' + ic('photos') + ' Change</button>' : ''}
       </div>
       <div style="min-width:0">
-        <h2 style="margin:0 0 2px">${u.title ? '<span style="color:var(--gold-dark)">' + titleIcon(u.title) + '</span> ' : ''}${esc(u.name)} ${rolePill(u.role)}</h2>
-        ${u.title ? '<div style="font-size:12px;color:var(--gold-dark);font-weight:700;margin-bottom:2px">' + esc(u.title) + '</div>' : ''}<div style="font-size:12px;color:var(--muted)">Member since ${u.since || '–'}</div>
+        <h2 style="margin:0 0 2px">${u.title ? '<span style="color:var(--gold-dark)">' + titleIconFor(u) + '</span> ' : ''}${esc(u.name)} ${rolePill(u.role)}</h2>
+        ${u.title ? '<div style="font-size:12px;color:var(--gold-dark);font-weight:700;margin-bottom:2px">' + esc(titleText(u.title)) + '</div>' : ''}<div style="font-size:12px;color:var(--muted)">Member since ${u.since || '–'}</div>
         <div style="font-size:12px;color:var(--muted);margin-top:2px"><b style="color:var(--ink)">${_followers}</b> followers · <b style="color:var(--ink)">${_flwing}</b> following</div>
         ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:4px" onclick="editUsername()">' + ic('edit') + ' Edit name</button>' : '<button class="' + (_isF ? 'btn-line' : 'btn-gold') + ' btn-sm" style="margin-top:6px" onclick="toggleFollow(\'' + uid + '\')">' + (_isF ? ic('confirm') + ' Following' : ic('invite') + ' Follow') + '</button>'}
       </div>
     </div>
     ${u.bio || isOwn ? `<div style="margin:0 0 8px;font-size:13px;line-height:1.5">${u.bio ? esc(u.bio) : '<span style="color:var(--muted)">No bio yet.</span>'}${isOwn ? ' <button class="vote" style="font-size:11px" onclick="editBio()" aria-label="Edit bio">' + ic('edit') + '</button>' : ''}</div>` : ''}
+    ${isOwn && hasCrownTitle(u) ? crownPickerHTML(u) : ''}
     <div class="factbox">
       <div class="factrow"><b>Spots added</b><span>${added.length}</span></div>
       <div class="factrow"><b>Reviews written</b><span>${userReviews.length}</span></div>
@@ -6231,10 +6553,26 @@ async function showProfile(uid) {
       const ub = u.badges || [];
       const allEarned = validBadgeIds([...earned, ...ub]);
       const earnedCount = allEarned.length;
-      return `<div class="sec">Badges (${earnedCount}/${BADGES.length})</div><div class="badge-grid">${BADGES.map(
+      // Progress fill only where the counts can be read (badgeProgressList).
+      const prog = {};
+      badgeProgressList(uid).forEach((x) => (prog[x.badge.id] = x));
+      const item = (id, name, desc, capH, ok) =>
+        `<div class="badge-item" title="${esc(desc)}">${capH}<span class="badge-name${ok ? '' : ' locked'}">${name}</span></div>`;
+      // Hall of Fame: a special unlock, shown only to whoever has it.
+      const fame =
+        u.title || hallOfFameEarned(allEarned)
+          ? item('hall_of_fame', 'Hall of Fame', 'Every badge except Keeper of the Candle', capHTML('hall_of_fame', 'earned'), true)
+          : '';
+      return `<div class="sec">Badges (${earnedCount}/${BADGES.length})</div><div class="badge-grid">${fame}${BADGES.map(
         (b) => {
           const ok = allEarned.includes(b.id);
-          return `<div class="badge-item" title="${b.desc}"><span class="badge-icon${ok ? '' : ' locked'}">${b.icon}</span><span class="badge-name${ok ? '' : ' locked'}">${b.name}</span></div>`;
+          const x = prog[b.id];
+          const capH = ok
+            ? capHTML(b.id, 'earned')
+            : x
+              ? badgeCapFor(Object.assign({}, x, { isEarned: false }))
+              : capHTML(b.id, 'locked');
+          return item(b.id, b.name, b.desc, capH, ok);
         },
       ).join('')}</div>`;
     })()}
@@ -6257,7 +6595,7 @@ async function showProfile(uid) {
       const items = badges
         .map(
           (b) =>
-            `<div title="${b.name}" onclick="setFlair('${b.id}')" style="cursor:pointer;padding:6px;border-radius:8px;text-align:center;border:2px solid ${curFlair === b.id ? 'var(--gold)' : 'transparent'};background:${curFlair === b.id ? '#fff8e1' : 'transparent'};transition:.15s"><span style="font-size:22px">${b.icon}</span></div>`,
+            `<button type="button" class="flair-pick${curFlair === b.id ? ' on' : ''}" title="${b.name}" aria-label="${b.name}" aria-pressed="${curFlair === b.id}" onclick="setFlair('${b.id}')">${capHTML(b.id, 'earned', 1, 'cap-md')}</button>`,
         )
         .join('');
       return (
@@ -6989,16 +7327,15 @@ function setUserLabel() {
     return;
   }
   const _flair = localStorage.getItem('bhFlair_' + cur.id);
-  const _flairIcon = _flair
-    ? (BADGES.find((b) => b.id === _flair) || {}).icon || ''
-    : '';
+  const _flairB = _flair ? BADGES.find((b) => b.id === _flair) : null;
+  const _flairIcon = _flairB ? capHTML(_flairB.id, 'earned', 1, 'cap-sm') : '';
   el.innerHTML =
     '<button type="button" class="hdr-av-btn" id="userMenuBtn" onclick="openDrawer()" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="drawer">' +
     '<span class="user-meta"><span class="user-name">' +
     esc(cur.name) +
     '</span>' +
     (_flairIcon
-      ? ' <span title="' + (_flair || '') + '">' + _flairIcon + '</span>'
+      ? ' <span class="flair" title="' + esc(_flairB.name) + '">' + _flairIcon + '</span>'
       : ' ' + rolePill(cur.role)) +
     '</span>' +
     '<span class="hdr-av">' +
@@ -9410,7 +9747,7 @@ async function adminBadgeCheck() {
       (f) =>
         '<tr><td>' +
         esc(f.u.name) +
-        (f.u.title ? ' <b>' + esc(f.u.title) + '</b>' : '') +
+        (f.u.title ? ' <b>' + titleIconFor(f.u) + ' ' + esc(titleText(f.u.title)) + '</b>' : '') +
         '</td><td>' +
         f.extra.map((b) => esc(name(b))).join(', ') +
         '</td></tr>',
@@ -10386,7 +10723,7 @@ async function checkBadges() {
 
 function crownFor(uid) {
   const u = uid === cur?.id ? cur : profilesCache[uid] || null;
-  return u && u.title ? titleIcon(u.title) + ' ' : '';
+  return u && u.title ? titleIconFor(u) + ' ' : '';
 }
 
 function showTitlePicker() {
@@ -10418,7 +10755,7 @@ function showTitlePicker() {
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
       btns +
       '</div>' +
-      '<p style="font-size:11px;color:var(--muted)">This choice is permanent 🍺</p>' +
+      '<p style="font-size:11px;color:var(--muted)">This choice is permanent.</p>' +
       '</div>',
   );
 }
@@ -10443,7 +10780,7 @@ async function setTitle(t) {
   cur.title = t;
   if (profilesCache[cur.id]) profilesCache[cur.id].title = t;
   closeModal();
-  showToast(ic('legend-full') + ' ' + t + '! You are now in the Bác Hơi Hall of Fame!', 4000);
+  showToast(titleIcon(t) + ' ' + esc(titleText(t)) + '! You are now in the Bác Hơi Hall of Fame!', 4000);
 }
 
 /* ============================================================
@@ -10690,7 +11027,7 @@ async function showQuests() {
 
   const { data: legendData } = await db
     .from('profiles')
-    .select('id,name,title')
+    .select('id,name,title,crown_style')
     .not('title', 'is', null);
   const legends = legendData || [];
 
@@ -10703,7 +11040,7 @@ async function showQuests() {
             u.id +
             '\')">' +
             '<div class="legend-av gold-anim"><span style="font-size:24px">' +
-            titleIcon(u.title) +
+            titleIconFor(u) +
             '</span></div>' +
             '<div class="legend-lbl">' +
             esc(u.title.split(' ').slice(1).join(' ')) +
@@ -10739,7 +11076,7 @@ async function showQuests() {
         (x.isEarned ? ' done' : '') +
         '">' +
         '<div class="qi-icon">' +
-        b.icon +
+        badgeCapFor(x, 'cap-row') +
         '</div>' +
         '<div class="qi-body">' +
         '<div class="qi-name">' +
@@ -10779,6 +11116,14 @@ async function showQuests() {
           ? '<div class="qsec">' + label + '</div>' + items.map(qi).join('')
           : '';
       }).join('');
+    // Hall of Fame: a special unlock, shown only to whoever has it.
+    if (cur.title || hallOfFameEarned(list.filter((x) => x.isEarned).map((x) => x.badge.id)))
+      progressHTML +=
+        '<div class="qitem done"><div class="qi-icon">' +
+        capHTML('hall_of_fame', 'earned', 1, 'cap-row') +
+        '</div><div class="qi-body"><div class="qi-name">Hall of Fame</div><div class="qi-desc">Earned every badge except Keeper of the Candle</div></div><div class="qi-chk">' +
+        ic('success-full') +
+        '</div></div>';
     const ac = awardCounts(uid);
     progressHTML +=
       '<div class="sec" style="margin-top:14px">' + ic('awards') + ' Monthly Awards</div>' +
@@ -10793,7 +11138,7 @@ async function showQuests() {
           (n > 0 ? ' done' : '') +
           '">' +
           '<div class="qi-icon">' +
-          (pr ? a.prestige : a.icon) +
+          awardCapHTML(a, n) +
           '</div>' +
           '<div class="qi-body">' +
           '<div class="qi-name">' +
@@ -10911,34 +11256,49 @@ function showToast(msg, duration) {
   clearTimeout(window._toastT);
   window._toastT = setTimeout(() => el.classList.remove('show'), dur);
 }
-function showBadgeToast(b) {
+// Badge unlocked: the cap flips one turn while beer fills it, the earned cap
+// fades in over it as it lands (kit README), and confetti. Still: the earned cap.
+async function badgeRewardHTML(id) {
+  const t = motionReduced() ? null : await capFiles(id);
+  const svg = t && capProgressSVG(t, 1);
+  if (!svg) return capHTML(id, 'earned', 1, 'cap-lg');
+  return (
+    '<span class="bh-reward cap-reward"><span class="cap-stack">' +
+    svg.replace('<g transform="translate(0 19.5)">', '<g class="cap-beer" transform="translate(0 19.5)">') +
+    '<img class="cap cap-lg cap-earned" src="' +
+    CAP_DIR +
+    id +
+    '.svg" alt="" aria-hidden="true"></span>' +
+    confettiHTML() +
+    '</span>'
+  );
+}
+async function showBadgeToast(b) {
+  const capH = await badgeRewardHTML(b.id);
   return new Promise((res) => {
     const old = document.getElementById('badgeCard');
     if (old) old.remove();
     const el = document.createElement('div');
     el.id = 'badgeCard';
-    el.style.cssText =
-      'position:fixed;top:44%;left:50%;transform:translate(-50%,-50%) scale(.7);z-index:9600;pointer-events:none;background:var(--card);border:2px solid var(--gold);border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.4);padding:22px 26px;width:min(84vw,318px);text-align:center;opacity:0;transition:opacity .3s ease,transform .35s cubic-bezier(.2,.9,.3,1.5)';
+    el.className = 'moment-card badge-card';
+    el.setAttribute('role', 'status');
     el.innerHTML =
-      '<div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--gold-dark);text-transform:uppercase;margin-bottom:10px">' + ic('celebrate-full') + ' Badge unlocked</div>' +
-      '<div style="font-size:54px;line-height:1;margin-bottom:12px">' +
-      b.icon +
+      '<div class="badge-card-kicker">' + ic('celebrate-full') + ' Badge unlocked</div>' +
+      '<div class="badge-card-cap">' +
+      capH +
       '</div>' +
-      '<div style="font-size:19px;font-weight:800;margin-bottom:5px">' +
+      '<div class="moment-title">' +
       esc(b.name) +
       '</div>' +
-      '<div style="font-size:13px;color:var(--muted);line-height:1.45">' +
+      '<div class="moment-sub">' +
       esc(b.desc || '') +
       '</div>';
     document.body.appendChild(el);
-    fireConfetti();
-    requestAnimationFrame(() => {
-      el.style.opacity = '1';
-      el.style.transform = 'translate(-50%,-50%) scale(1)';
-    });
+    const rw = el.querySelector('.cap-reward');
+    if (rw) playOn(rw, 'is-fill is-flip is-confetti');
+    requestAnimationFrame(() => el.classList.add('show'));
     setTimeout(() => {
-      el.style.opacity = '0';
-      el.style.transform = 'translate(-50%,-50%) scale(.92)';
+      el.classList.remove('show');
       setTimeout(() => {
         if (el.parentNode) el.remove();
         res();
@@ -10954,7 +11314,9 @@ function inlineBadges(uid) {
     .slice(0, 3)
     .map((bid) => {
       const b = BADGES.find((x) => x.id === bid);
-      return b ? b.icon : '';
+      return b
+        ? '<span title="' + esc(b.name) + '">' + capHTML(b.id, 'earned', 1, 'cap-xs') + '</span>'
+        : '';
     })
     .join('')}</span>`;
 }
@@ -11010,7 +11372,7 @@ async function showLeaderboard(tab = 'spots') {
     .map((u, i) => {
       const profile = profilesCache[u.id];
       const crown =
-        profile && profile.title ? titleIcon(profile.title) + ' ' : '';
+        profile && profile.title ? titleIconFor(profile) + ' ' : '';
       const name = profile
         ? crown + esc(profile.name)
         : `<span style="color:var(--muted)">User</span>`;
@@ -11126,7 +11488,7 @@ function showAbout() {
 // Every badge, grouped as on the Quests screen, for Help.
 function badgeListHTML() {
   const line = (b) =>
-    '<div style="padding:2px 0">' + b.icon + ' <b>' + b.name + '</b>: ' + b.desc + '</div>';
+    '<div class="help-badge">' + capHTML(b.id, 'earned', 1, 'cap-sm') + '<span><b>' + b.name + '</b>: ' + b.desc + '</span></div>';
   const groups = BADGE_SECTIONS.map(([sec, label]) => [
     label,
     BADGES.filter((b) => b.sec === sec),

@@ -96,13 +96,13 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
     </div>
     <span class="spacer"></span>
     <button type="button" class="hdr-round" id="hdrRandom" onclick="surpriseSpot()" aria-label="Random spot" title="Random spot: picks one on your screen"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-random"/></svg></button>
-    <button id="headerAddBtn" class="btn-gold btn-sm" onclick="startAdd()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-addspot"/></svg> Add spot</button>
+    <button id="headerAddBtn" class="btn-gold btn-sm" onclick="startAdd()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-addspot-full"/></svg> Add spot</button>
     <div class="user" id="userLabel"></div>
   </header>
   <div class="floating-island" id="floatingIsland">
     <button class="fi-btn" id="fi-new" onclick="fiNav('new')" aria-label="Latest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-latest-full"/></svg><span class="fi-dot" id="fiLatestDot" hidden></span><span class="fi-lbl">Latest</span></button>
     <button class="fi-btn" id="fi-saved" onclick="fiNav('saved')" aria-label="Saved spots"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-save-full"/></svg><span class="fi-lbl">Saved</span></button>
-    <button class="fi-btn fi-add-btn" id="fi-add" onclick="startAdd()" aria-label="Add a spot"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-addspot"/></svg><span class="fi-lbl">Add</span></button>
+    <button class="fi-btn fi-add-btn" id="fi-add" onclick="startAdd()" aria-label="Add a spot"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-addspot-full"/></svg><span class="fi-lbl">Add</span></button>
     <button class="fi-btn" id="fi-near" onclick="fiNav('near')" aria-label="Nearby" aria-pressed="false"><svg class="ic nb-ic" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><clipPath id="nbClip"><path d="M234.35,129,152,152,129,234.35a8,8,0,0,1-15.21.27l-65.28-176A8,8,0,0,1,58.63,48.46l176,65.28A8,8,0,0,1,234.35,129Z"/></clipPath><g clip-path="url(#nbClip)"><g class="nb-lvl"><path d="M-32.0001 0q12.00 -10.00 24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0t24.00 0V320.00100000000003H-32.0001Z" style="fill:var(--bh-beer,#f5b301);stroke:var(--bh-beer-edge,#d99400)" stroke-width="3"/><circle cx="120.6" cy="27.7" r="7" style="fill:var(--bh-bubble,#fff3c4)"/><circle cx="161.2" cy="46.9" r="5" style="fill:var(--bh-bubble,#fff3c4)"/></g></g><path d="M237.33,106.21,61.41,41l-.16-.05A16,16,0,0,0,40.9,61.25a1,1,0,0,0,.05.16l65.26,175.92A15.77,15.77,0,0,0,121.28,248h.3a15.77,15.77,0,0,0,15-11.29l.06-.2,21.84-78,78-21.84.2-.06a16,16,0,0,0,.62-30.38ZM149.84,144.3a8,8,0,0,0-5.54,5.54L121.3,232l-.06-.17L56,56l175.82,65.22.16.06Z" fill="currentColor"/></svg><span class="fi-lbl" id="fiNearLbl">Nearby</span></button>
     <button class="fi-btn" id="fi-search" onclick="fiNav('search')" aria-label="Search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-search-full"/></svg><span class="fi-lbl">Search</span></button>
   </div>
@@ -126,7 +126,7 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
         </div>
         <button type="button" class="search-cancel" id="searchCancel" onclick="searchCancel()">Cancel</button>
         <button class="btn-line btn-sm" id="filtersBtn" onclick="toggleFilters()" aria-expanded="false" aria-controls="filters"><svg class="ic ic-off" aria-hidden="true" focusable="false"><use href="#bh-filters"/></svg><svg class="ic ic-on" aria-hidden="true" focusable="false"><use href="#bh-filters-full"/></svg><span id="filtersLbl"> Filters</span></button>
-        <button class="btn-line btn-sm tool-desktop" onclick="fiNav('new')" aria-label="What's New" title="What's New"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-latest"/></svg><span class="near-lbl"> Latest</span></button>
+        <button class="btn-line btn-sm tool-desktop" onclick="fiNav('new')" aria-label="What's New" title="What's New"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-latest-full"/></svg><span class="near-lbl"> Latest</span></button>
         <button class="btn-line btn-sm tool-desktop" id="nearMeBtn" onclick="nearMe()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-nearme"/></svg><span class="near-lbl"> Near me</span></button>
         <select id="fRadius" onchange="renderList(true);saveFilters()" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px;display:none"><option value="0.5">Within 500 m</option><option value="1" selected>Within 1 km</option><option value="2">Within 2 km</option><option value="5">Within 5 km</option></select>
       </div>
@@ -143,10 +143,10 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
           <option value="0">Any price</option><option value="15000">Up to 15,000₫</option>
           <option value="20000">Up to 20,000₫</option><option value="30000">Up to 30,000₫</option></select>
         <label style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--muted)">
-          <input type="checkbox" id="fOpen" style="width:auto" onchange="renderList();saveFilters()"> <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-opennow"/></svg> Open now</label>
+          <input type="checkbox" id="fOpen" style="width:auto" onchange="renderList();saveFilters()"> <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-opennow-full"/></svg> Open now</label>
         <div class="f-hinted">
           <label style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--muted)">
-            <input type="checkbox" id="fVerified" style="width:auto" onchange="renderList();saveFilters()"> <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-verified"/></svg> Verified only</label>
+            <input type="checkbox" id="fVerified" style="width:auto" onchange="renderList();saveFilters()"> <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-verified-full"/></svg> Verified only</label>
           <span class="f-hint">Details checked by an Active member or admin</span>
         </div>
         <button class="btn-line btn-sm" onclick="clearFilters()" style="font-size:12px;align-self:center"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg> Clear</button>

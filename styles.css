@@ -1217,14 +1217,63 @@ form textarea {
   width: 72px;
   text-align: center;
 }
-.badge-icon {
-  font-size: 28px;
-  line-height: 1;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.15));
+/* Badge bottle caps (assets/design-kit/badges). The art carries its own colours
+   and a soft shadow, so it reads the same in light and dark mode. */
+.cap {
+  display: block;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
 }
-.badge-icon.locked {
-  filter: grayscale(1);
-  opacity: 0.25;
+.cap-lg {
+  width: 72px;
+  height: 72px;
+}
+.cap-md {
+  width: 36px;
+  height: 36px;
+}
+.cap-row {
+  width: 40px;
+  height: 40px;
+}
+.cap-sm,
+.cap-xs {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: -5px;
+}
+.cap-xs {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+}
+.flair-pick {
+  padding: 4px;
+  border-radius: var(--r-sm);
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color var(--t-state) var(--ease), background-color var(--t-state) var(--ease);
+}
+.flair-pick.on {
+  border-color: var(--gold);
+  background: var(--tint-gold);
+}
+.help-badge {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+}
+.help-badge .cap-sm {
+  margin-top: 1px;
+}
+.badge-card-cap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
 }
 .badge-name {
   font-size: 10px;
@@ -1289,9 +1338,11 @@ form textarea {
 .inline-badges {
   display: inline-flex;
   gap: 2px;
-  font-size: 13px;
   vertical-align: middle;
-  margin-left: 3px;
+  margin-left: 4px;
+}
+.inline-badges .cap-xs {
+  vertical-align: 0;
 }
 /* ── Utility helpers ──────────────────────────────────── */
 .txt-muted {
@@ -2220,6 +2271,9 @@ input.field-bad {
   min-width: 24px;
   text-align: center;
 }
+.qi-icon .cap {
+  margin: -2px 0;
+}
 .qi-body {
   flex: 1;
   min-width: 0;
@@ -2844,6 +2898,7 @@ header,
 .chip.unverified,
 .chip-risk,
 .het-bia-box.on,
+.lb-tab.on,
 #lbLike {
   --bh-beer: #fff4d6;
   --bh-beer-edge: #c98a00;
@@ -5072,4 +5127,272 @@ html.drawer-on .drawer .dr-foot {
   color: var(--tone-gold);
   font-size: 12px;
   font-weight: 700;
+}
+
+/* ── Reward moments (design kit css/reward-moments.css, approved 17 Dec 2026) ──
+   The beer is the reward: it fills when something good happens and drains when
+   a bar runs dry. Fill 0.7 s ease-out, pop 0.6 s after it, confetti 8 bits 0.8 s.
+   Pop and flip are the only bounces in the app. app.js only starts a moment when
+   motion is allowed; the guards below stop any that are already running. */
+.bh-reward {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  --bh-travel: 16px;
+}
+.bh-reward .bh-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bh-reward .bh-confetti i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 2px;
+  opacity: 0;
+}
+.bh-reward.is-fill .lvl {
+  animation: bhFill 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.bh-reward.is-pop > svg {
+  animation: bhPop 0.6s ease-out 0.45s both;
+}
+.bh-reward.is-flip > svg,
+.bh-reward.is-flip > .cap-stack {
+  animation: bhFlip 0.75s ease-out both;
+}
+.bh-reward.is-stamp .tick {
+  animation: bhStamp 0.35s ease-out 0.6s both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.bh-reward.is-confetti .bh-confetti i {
+  animation: bhConfetti 0.8s ease-out 0.5s both;
+}
+.bh-reward.is-light .bh-confetti i:nth-child(n + 5) {
+  display: none;
+}
+.bh-reward.is-light.is-confetti .bh-confetti i {
+  animation-name: bhConfettiLight;
+}
+.bh-reward.is-drain .lvl {
+  animation: bhDrain 0.9s cubic-bezier(0.5, 0, 0.8, 0.4) both;
+}
+.bh-reward .bh-drained {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.bh-reward .bh-drained .ic {
+  display: block;
+}
+.bh-reward.is-drain .bh-drained {
+  animation: bhSlash 0.35s ease-out 0.9s both;
+}
+/* The drained glass replaces the full one once it lands. */
+.bh-reward.is-drain > svg {
+  animation: bhHide 0s linear 0.9s both;
+}
+/* Badge unlocked: beer fills the cap's face while it flips, then the earned
+   cap fades in over it (0.42 s) as it lands. */
+.cap-stack {
+  position: relative;
+  display: block;
+  width: 72px;
+  height: 72px;
+}
+.cap-stack > svg {
+  display: block;
+  width: 72px;
+  height: 72px;
+}
+.cap-stack .cap-earned {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.cap-reward.is-fill .cap-beer {
+  animation: bhCapFill 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.cap-reward.is-flip .cap-earned {
+  animation: bhShow 0.42s var(--ease-in-out) 0.7s both;
+}
+
+@keyframes bhFill {
+  from { transform: translateY(var(--bh-travel)); }
+  to { transform: translateY(0); }
+}
+@keyframes bhCapFill {
+  from { transform: translateY(100.5px); }
+  to { transform: translateY(19.5px); }
+}
+@keyframes bhDrain {
+  from { transform: translateY(0); }
+  to { transform: translateY(12px); }
+}
+@keyframes bhSlash {
+  from { opacity: 0; transform: scale(1.15); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes bhHide {
+  to { opacity: 0; }
+}
+@keyframes bhShow {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes bhStamp {
+  0% { transform: scale(1.9); opacity: 0; }
+  60% { transform: scale(0.9); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes bhPop {
+  0% { transform: scale(1) rotate(0); }
+  22% { transform: scale(1.22) rotate(-6deg); }
+  40% { transform: scale(0.9) rotate(4deg); }
+  58% { transform: scale(1.06) rotate(-3deg); }
+  74% { transform: scale(0.98) rotate(2deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes bhFlip {
+  0% { transform: perspective(300px) rotateY(0) scale(0.7); }
+  55% { transform: perspective(300px) rotateY(360deg) scale(1.18); }
+  75% { transform: perspective(300px) rotateY(360deg) scale(0.94); }
+  100% { transform: perspective(300px) rotateY(360deg) scale(1); }
+}
+@keyframes bhConfettiLight {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0.9; }
+  100% { transform: translate(calc(var(--dx) * 0.6), calc(var(--dy) * 0.6)) rotate(var(--r)) scale(0.8); opacity: 0; }
+}
+@keyframes bhConfetti {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(1); opacity: 0; }
+}
+/* Animations Off, or Follow system on a phone that reduces motion: still frames. */
+.motion-off .bh-reward *,
+.motion-off .bh-reward > svg {
+  animation: none !important;
+}
+.motion-off .bh-reward.is-drain .bh-drained,
+.motion-off .cap-stack .cap-earned {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-on) .bh-reward * {
+    animation: none !important;
+  }
+  html:not(.motion-on) .bh-reward.is-drain .bh-drained,
+  html:not(.motion-on) .cap-stack .cap-earned {
+    opacity: 1;
+  }
+}
+
+/* Moment cards: the badge-earned popup, and Verified for the spot's creator. */
+.moment-card {
+  position: fixed;
+  top: 44%;
+  left: 50%;
+  z-index: 9600;
+  width: min(84vw, 318px);
+  padding: 22px 26px;
+  background: var(--card);
+  border: 2px solid var(--gold);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-lg);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.94);
+  transition: opacity var(--t-enter) var(--ease), transform var(--t-enter) var(--ease);
+}
+.moment-card.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.moment-ico {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.moment-ico .ic {
+  width: 56px;
+  height: 56px;
+}
+.badge-card-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: var(--gold-dark);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.moment-title {
+  font-size: 19px;
+  font-weight: 800;
+  margin-bottom: 5px;
+  color: var(--ink);
+}
+.moment-sub {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* King / Queen crown picker (own profile, title holders only). */
+.crown-picker {
+  margin: 4px 0 12px;
+}
+.crown-help {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.crown-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.crown-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1.5px solid var(--line-2);
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--t-state) var(--ease), background-color var(--t-state) var(--ease);
+}
+.crown-opt .ic {
+  width: 34px;
+  height: 34px;
+}
+.crown-opt.on {
+  border-color: var(--gold);
+  background: var(--tint-gold);
+}
+
+/* Monthly awards: the award's icon in a small metal cap (ink on metal in both
+   themes, with cream beer so the fill shows on gold). */
+.award-cap {
+  display: block;
+  width: 40px;
+  height: 40px;
+  color: #241d14;
+  --bh-beer: #fff4d6;
+  --bh-beer-edge: #8a5f00;
+  --bh-bubble: #f2c94c;
+  --bh-surface: transparent;
+}
+.award-cap.unwon {
+  opacity: 0.45;
 }
