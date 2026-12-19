@@ -6498,7 +6498,7 @@ async function showProfile(uid) {
       <div class="factrow"><b>Spots added</b><span>${added.length}</span></div>
       <div class="factrow"><b>Reviews written</b><span>${userReviews.length}</span></div>
       <div class="factrow"><b>Spots verified</b><span>${verified}</span></div>
-      ${isOwn ? `<div class="factrow"><b>Friends invited</b><span>${profileInvites}</span></div>` : `<div class="factrow"><b>Areas explored</b><span>${urbanVisited(uid).length} of ${URBAN_DISTRICTS.length}</span></div>`}
+      ${isOwn ? `<div class="factrow"><b>Friends invited</b><span>${profileInvites}</span></div>` : ''}
     </div>
     ${isOwn ? passportHTML(uid) : ''}
     ${(() => {
@@ -9612,7 +9612,8 @@ function distSuggestHTML(x) {
     esc(x.pick) +
     ' has ' +
     nSpots(x.n) +
-    (x.km != null ? ', the nearest ' + fmtDist(x.km) + ' away.' : '.') +
+    // No distance when it's unknown or right on top of you ("0 m away" reads oddly).
+    (x.km != null && x.km >= 0.05 ? ', the nearest ' + fmtDist(x.km) + ' away.' : '.') +
     '</p><div class="dsug-btns">' +
     '<button type="button" class="btn-dark btn-sm" onclick="openDistrictOn(\'' +
     esc(x.pick) +
