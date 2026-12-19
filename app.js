@@ -2438,6 +2438,10 @@ async function loadWeekPopular() {
     });
     window._weekCounts = map;
   } catch (e) {}
+  // Only redraw the list if it's what's showing. The counts can arrive after
+  // someone has opened a panel (Games, Lost spots) or a spot, which stays put.
+  const body = document.getElementById('sidebarBody');
+  if (adding || (body && body.querySelector('.panel, :scope > .sv'))) return;
   renderList();
 }
 function renderList(sortByDist) {
