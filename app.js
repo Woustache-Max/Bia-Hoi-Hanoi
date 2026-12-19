@@ -7502,10 +7502,20 @@ function closeDrawerUI() {
 // The action waits for the Back to finish, so a view it opens keeps its own entry.
 function drawerGo(fn) {
   closeDrawerUI();
+  navLeave('drawer', fn);
+}
+// Closes the modal and drops its history entry, then runs fn (a modal button
+// that opens another view, so Back doesn't land on the closed modal).
+function modalGo(fn) {
+  closeModal();
+  navLeave('modal', fn);
+}
+// Drops the history entry for sig (if it's on top), then runs fn once it's gone.
+function navLeave(sig, fn) {
   const run = () => {
     if (typeof fn === 'function') fn();
   };
-  if (_navSig !== 'drawer' || !_navStack.length) return run();
+  if (_navSig !== sig || !_navStack.length) return run();
   _navStack.pop();
   _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
   window._navSkipPop = true;
@@ -7669,72 +7679,516 @@ function showLostSpots() {
   body.innerHTML = html;
   document.getElementById('sidebar').scrollTop = 0;
 }
-/* ── Games (drinking-game modal) ── */
+/* ── Games (table games) ──
+   The ☰ menu's Games: the shared scoring box and a card per game, a page per
+   game with its diagrams drawn as inline SVG, and the forfeit sheet. Players
+   win and lose toothpicks and the loser does a forfeit. Nobody is told to
+   drink anything. */
+const FORFEITS = [
+  { t: 'Rate this hơi in Bác Hơi, right now, out loud.', i: 'review', act: 'rate' },
+  {
+    t: 'Pick the next spot from the app, and everyone goes there next time.',
+    i: 'random',
+    act: 'random',
+  },
+  { t: 'Pour trà đá for the whole table.', i: 'glass' },
+  { t: 'Order the next plate of snacks for the table.', i: 'stool' },
+  { t: 'Learn one Vietnamese phrase from the next table and use it.', i: 'community' },
+  { t: 'Lead the next toast, loudly: “Một, hai, ba, dô!”', i: 'announce' },
+  { t: 'Tell the table your worst travel story.', i: 'directions' },
+  { t: 'Wave at the next passer-by until one waves back.', i: 'invite' },
+];
+// ── Drawing helpers. Colours that follow the theme come from .gd-* classes in
+// styles.css; playing cards and the game art keep their own colours.
+function gmSvg(vb, body, cls, slice) {
+  return (
+    '<svg class="' +
+    (cls || '') +
+    '" viewBox="' +
+    vb +
+    '"' +
+    (slice ? ' preserveAspectRatio="xMidYMid slice"' : '') +
+    ' aria-hidden="true" focusable="false">' +
+    body +
+    '</svg>'
+  );
+}
+const GM_SUITS = {
+  s: { c: '#241d14', d: 'M0 -10C-10 -2 -11 5 -5 6C-3 6.3-1.5 5.3-1 4L-3 10H3L1 4C1.5 5.3 3 6.3 5 6C11 5 10-2 0-10Z' },
+  h: { c: '#c0392b', d: 'M0 9C-12 0-10-10-4.5-9C-2-8.6 0-6.5 0-5C0-6.5 2-8.6 4.5-9C10-10 12 0 0 9Z' },
+  d: { c: '#c0392b', d: 'M0-10L8 0L0 10L-8 0Z' },
+  c: {
+    c: '#241d14',
+    d: 'M0-9.5A4.5 4.5 0 1 1 0-0.5A4.5 4.5 0 1 1 0-9.5ZM-5-2.5A4.5 4.5 0 1 1-5 6.5A4.5 4.5 0 1 1-5-2.5ZM5-2.5A4.5 4.5 0 1 1 5 6.5A4.5 4.5 0 1 1 5-2.5ZM-1.5 3L-3 10H3L1.5 3Z',
+  },
+};
+function gmSuit(s, x, y, k) {
+  return (
+    '<path transform="translate(' + x + ' ' + y + ') scale(' + k + ')" fill="' +
+    GM_SUITS[s].c + '" d="' + GM_SUITS[s].d + '"/>'
+  );
+}
+// A face-up playing card centred on (x, y).
+function gmCard(x, y, w, h, rank, s) {
+  const l = x - w / 2;
+  const t = y - h / 2;
+  return (
+    '<rect x="' + l + '" y="' + t + '" width="' + w + '" height="' + h + '" rx="' + w / 8 +
+    '" fill="#fff" stroke="#2b2420" stroke-width="1.2"/>' +
+    '<text x="' + (l + w * 0.12) + '" y="' + (t + h * 0.26) + '" font-size="' + h * 0.22 +
+    '" font-weight="800" fill="' + GM_SUITS[s].c + '">' + rank + '</text>' +
+    gmSuit(s, x, y + h * 0.1, h / 52)
+  );
+}
+// A face-down card: the fences in Horse Racing.
+function gmBack(x, y, w, h) {
+  return (
+    '<rect x="' + (x - w / 2) + '" y="' + (y - h / 2) + '" width="' + w + '" height="' + h +
+    '" rx="3" fill="#1f4d36" stroke="#16382a"/>' +
+    '<rect x="' + (x - w / 2 + 3.5) + '" y="' + (y - h / 2 + 3.5) + '" width="' + (w - 7) +
+    '" height="' + (h - 7) + '" rx="1.5" fill="none" stroke="#f5b301" stroke-width="1" stroke-dasharray="1.5 2"/>'
+  );
+}
+// A face round the table. hot: rings it in red (the two who met eyes).
+function gmFace(cx, cy, r, ring, open, hot) {
+  const e = r * 0.36;
+  const ey = cy - r * 0.05;
+  const eyes = open
+    ? '<circle cx="' + (cx - e) + '" cy="' + ey + '" r="' + r * 0.13 + '" fill="#241d14"/>' +
+      '<circle cx="' + (cx + e) + '" cy="' + ey + '" r="' + r * 0.13 + '" fill="#241d14"/>'
+    : '<path d="M' + (cx - e - r * 0.16) + ' ' + ey + 'h' + r * 0.32 + 'M' + (cx + e - r * 0.16) + ' ' +
+      ey + 'h' + r * 0.32 + '" stroke="#241d14" stroke-width="' + r * 0.11 + '" stroke-linecap="round"/>';
+  return (
+    (hot ? '<circle cx="' + cx + '" cy="' + cy + '" r="' + r * 1.3 + '" fill="none" stroke="#c0392b" stroke-width="2.2"/>' : '') +
+    '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + ring + '"/>' +
+    '<circle cx="' + cx + '" cy="' + (cy + r * 0.08) + '" r="' + r * 0.74 + '" fill="#f6d2ad"/>' +
+    eyes
+  );
+}
+const GM_RINGS = ['#e07a5f', '#f5b301', '#8a6fd1', '#7fae8f', '#e89a9a'];
+function gmTablePoints(cx, cy, rad) {
+  return [-90, -18, 54, 126, 198].map((a) => [
+    Math.round(cx + rad * Math.cos((a * Math.PI) / 180)),
+    Math.round(cy + rad * Math.sin((a * Math.PI) / 180)),
+  ]);
+}
+// n toothpicks, drawn small enough to sit in a line of text.
+function gmPicks(n) {
+  let b = '';
+  for (let k = 0; k < n; k++)
+    b += '<path d="M' + (3 + k * 6) + ' 2.5V13.5" stroke="#d29a4a" stroke-width="2.4" stroke-linecap="round"/>';
+  return gmSvg('0 0 ' + (n * 6) + ' 16', b, 'gm-picks');
+}
+// ── The art at the top of each game, also cropped square on the cards.
+const GM_ART = {
+  spot: () =>
+    '<rect width="320" height="160" fill="#3f5a48"/>' +
+    '<rect x="14" y="44" width="52" height="70" fill="#6f8455"/><rect x="92" y="26" width="56" height="88" fill="#869a62"/>' +
+    '<rect x="156" y="46" width="42" height="68" fill="#6f8455"/><rect x="246" y="34" width="50" height="80" fill="#869a62"/>' +
+    '<circle cx="222" cy="30" r="12" fill="#e8a800"/>' +
+    '<rect y="112" width="320" height="48" fill="#2b2420"/>' +
+    '<path d="M0 134H320" stroke="#f3e3bf" stroke-width="3" stroke-dasharray="14 9"/>' +
+    '<path d="M140 134L152 117H172L182 134" stroke="#c0392b" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<circle cx="140" cy="134" r="9" fill="none" stroke="#f3e3bf" stroke-width="3.5"/>' +
+    '<circle cx="182" cy="134" r="9" fill="none" stroke="#f3e3bf" stroke-width="3.5"/>' +
+    [142, 152, 162, 172]
+      .map(
+        (x, k) =>
+          '<rect x="' + (x - 5) + '" y="97" width="10" height="21" rx="4" fill="' +
+          ['#7fae8f', '#8a6fd1', '#f5b301', '#e07a5f'][k] + '"/><circle cx="' + x + '" cy="90" r="6" fill="#f6d2ad"/>',
+      )
+      .join(''),
+  horse: () =>
+    '<rect width="320" height="160" fill="#e8b84a"/>' +
+    ['s', 'h', 'd', 'c']
+      .map(
+        (s, k) =>
+          '<g transform="rotate(' + [-21, -7, 7, 21][k] + ' 160 190)">' +
+          '<rect x="133" y="36" width="56" height="78" rx="7" fill="#1f4d36" transform="translate(-2 -3)"/>' +
+          gmCard(160, 78, 54, 76, 'A', s) +
+          '</g>',
+      )
+      .join(''),
+  lookup: () =>
+    '<rect width="320" height="160" fill="#3b8dbd"/>' +
+    '<circle cx="160" cy="80" r="30" fill="#8a5a2e" stroke="#5e3c1e" stroke-width="3"/>' +
+    '<path d="M180 125H140" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 4"/>' +
+    gmTablePoints(160, 80, 52)
+      .map((p, k) => gmFace(p[0], p[1], 15, GM_RINGS[k], true, false))
+      .join(''),
+  sevens: () =>
+    '<rect width="320" height="160" fill="#9b72d0"/>' +
+    '<text x="148" y="56" font-size="26" font-weight="800" fill="#d6c4f0" text-anchor="middle" letter-spacing="6">5 6</text>' +
+    '<text x="182" y="132" font-size="26" font-weight="800" fill="#d6c4f0" text-anchor="middle" letter-spacing="6">8 9</text>' +
+    '<rect x="106" y="62" width="108" height="42" rx="10" fill="#f5b301"/>' +
+    '<path d="M128 102L122 118L144 102Z" fill="#f5b301"/>' +
+    '<text x="160" y="92" font-size="27" font-weight="800" fill="#241d14" text-anchor="middle">Dô!</text>',
+};
+function gmArt(id, cls) {
+  return gmSvg('0 0 320 160', GM_ART[id](), cls, true);
+}
+// ── Diagrams inside the game pages.
+function gmScoreFig() {
+  let b = '';
+  for (let k = 0; k < 10; k++)
+    b +=
+      '<rect x="' + k * 30 + '" y="0" width="28" height="12" rx="' +
+      (k === 0 || k === 9 ? 6 : 2) + '" class="' + (k < 7 ? 'gd-goldfill' : 'gd-tile') + '"/>';
+  return (
+    '<div class="gm-fig gm-score">' +
+    '<div class="gm-score-top"><span>Linh: 7</span><span>10 wins</span></div>' +
+    gmSvg('0 0 298 12', b, 'gm-bar') +
+    '<p class="gm-cap">First to 10 toothpicks wins and leads the toast. Fewest does a forfeit.</p>' +
+    '</div>'
+  );
+}
+function gmHorseFig() {
+  const ys = [52, 92, 132, 172, 212, 252];
+  let b =
+    '<text x="34" y="18" class="gd-muted" font-size="10" font-weight="700" text-anchor="middle">fences</text>' +
+    '<rect x="74" y="8" width="218" height="280" rx="12" class="gd-track"/>' +
+    '<text x="183" y="26" class="gd-green" font-size="10" font-weight="800" text-anchor="middle" letter-spacing="1">FINISH</text>' +
+    ys.map((y) => '<path d="M84 ' + y + 'H282" class="gd-dash"/>').join('') +
+    ys.slice(0, 5).map((y) => gmBack(34, y, 24, 32)).join('') +
+    gmCard(34, 252, 24, 32, '7', 'd') +
+    '<text x="52" y="256" class="gd-red" font-size="10" font-weight="800">flipped</text>' +
+    '<text x="34" y="306" class="gd-muted" font-size="10" font-weight="700" text-anchor="middle">START</text>' +
+    '<text x="112" y="146" class="gd-ink" font-size="10" font-weight="800" text-anchor="middle">leading</text>' +
+    gmCard(112, 172, 26, 36, 'A', 's') +
+    gmCard(160, 212, 26, 36, 'A', 'h') +
+    gmCard(262, 212, 26, 36, 'A', 'c') +
+    '<rect x="199" y="194" width="26" height="36" rx="3" fill="none" class="gd-ghost"/>' +
+    '<path d="M228 204C246 214 244 234 232 244" fill="none" class="gd-arrow"/>' +
+    '<path d="M229 236L231 246L240 241" fill="none" class="gd-arrow"/>' +
+    gmCard(212, 252, 26, 36, 'A', 'd') +
+    '<text x="232" y="283" class="gd-red" font-size="10" font-weight="800">back one</text>';
+  return (
+    '<figure class="gm-fig">' +
+    gmSvg('0 0 300 316', b, 'gm-diag') +
+    '<figcaption class="gm-cap">Flip the deck one card at a time: that suit’s ace steps forward. Once all four have passed a fence, flip it. Here it’s a diamond, so the diamond ace steps back one.</figcaption>' +
+    '</figure>'
+  );
+}
+function gmLookFig() {
+  const L = gmTablePoints(70, 62, 44);
+  const R = gmTablePoints(230, 62, 44);
+  const line = (a, b, cls) =>
+    '<path d="M' + a[0] + ' ' + a[1] + 'L' + b[0] + ' ' + b[1] + '" class="' + cls + '"/>';
+  const b =
+    '<circle cx="70" cy="62" r="25" fill="#c8996a"/>' +
+    L.map((p, k) => gmFace(p[0], p[1], 11, GM_RINGS[k], false, false)).join('') +
+    '<path d="M138 62H160M153 55L160 62L153 69" fill="none" class="gd-arrowgold"/>' +
+    '<circle cx="230" cy="62" r="25" fill="#c8996a"/>' +
+    line(R[4], R[1], 'gd-gaze') +
+    line(R[3], R[4], 'gd-gaze') +
+    line(R[0], R[2], 'gd-meet') +
+    R.map((p, k) => gmFace(p[0], p[1], 11, GM_RINGS[k], true, k === 0 || k === 2)).join('') +
+    '<text x="70" y="140" class="gd-muted" font-size="11" text-anchor="middle">Heads down</text>' +
+    '<text x="230" y="140" class="gd-muted" font-size="11" text-anchor="middle">“Ba!” Heads up</text>';
+  return (
+    '<figure class="gm-fig">' +
+    gmSvg('0 0 300 148', b, 'gm-diag') +
+    '<figcaption class="gm-cap">The two in red looked straight at each other: both put a toothpick ' +
+    gmPicks(1) +
+    ' in the middle. Everyone else got away with it.</figcaption>' +
+    '</figure>'
+  );
+}
+function gmSevensFig() {
+  let b = '';
+  for (let n = 1; n <= 22; n++) {
+    const x = ((n - 1) % 8) * 37;
+    const y = Math.floor((n - 1) / 8) * 37;
+    const hit = n % 7 === 0 || String(n).includes('7');
+    b +=
+      '<rect x="' + x + '" y="' + y + '" width="32" height="32" rx="7" class="' +
+      (hit ? 'gd-goldfill' : 'gd-tile') + '"/>' +
+      (hit
+        ? '<text x="' + (x + 16) + '" y="' + (y + 17) + '" font-size="11" font-weight="800" fill="#241d14" text-anchor="middle">Dô!</text>' +
+          '<text x="' + (x + 16) + '" y="' + (y + 27) + '" font-size="7.5" font-weight="700" fill="#6b4a00" text-anchor="middle">' + n + '</text>'
+        : '<text x="' + (x + 16) + '" y="' + (y + 21) + '" font-size="13" font-weight="700" class="gd-ink" text-anchor="middle">' + n + '</text>');
+  }
+  return (
+    '<figure class="gm-fig">' +
+    gmSvg('0 0 291 106', b, 'gm-diag') +
+    '<figcaption class="gm-cap">7, 14, 17 and 21 are all “Dô!”. Next up: 27 and 28.</figcaption>' +
+    '</figure>'
+  );
+}
+// ── The four games. Words follow the games spec.
+function gmSteps(items, from) {
+  return (
+    '<ol class="gm-steps">' +
+    items.map((s, k) => '<li><span class="gm-n" aria-hidden="true">' + (from + k) + '</span><div>' + s + '</div></li>').join('') +
+    '</ol>'
+  );
+}
+function gmTier(n, cls, items) {
+  return (
+    '<section class="gm-tier ' + cls + '"><div class="gm-tier-h"><h3>' + n + ' toothpick' + (n > 1 ? 's' : '') +
+    ' if you spot:</h3>' + gmPicks(n) + '</div><ul>' +
+    items.map((s) => '<li>' + s + '</li>').join('') +
+    '</ul></section>'
+  );
+}
 const GAMES = [
   {
-    t: '🍺 Một Hai Ba Dô',
-    html: `
-    <div style="background:#e6f5e6;color:#1b5e20;font-weight:700;padding:5px 10px;border-radius:6px;margin-bottom:6px">Drink HALF your beer if you see:</div>
-    <ul style="margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.5"><li>4 on a bike</li><li>Tây driving without a helmet</li><li>An uncle cycling against the flow of traffic</li><li>Couple wearing matching helmets</li><li>Shipper on a big bike</li></ul>
-    <div style="background:#fbe6e6;color:#8b1a1a;font-weight:700;padding:5px 10px;border-radius:6px;margin-bottom:6px">Drink the REST of your beer if you see:</div>
-    <ul style="margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.5"><li>5 or more on a bike</li><li>Couple wearing matching outfits</li><li>Northern ethnic-minority builder with a colourful headscarf</li><li>Any 4-wheel+ vehicle going against the flow of traffic</li></ul>
-    <div style="background:#e3eefc;color:#0d3b8b;font-weight:700;padding:5px 10px;border-radius:6px;margin-bottom:6px">Drink a FULL beer if you see:</div>
-    <ul style="margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.5"><li>Animal carcass on a bike</li><li>Lost-looking foreigners</li><li>Ninja lead (fully-covered motorbike rider)</li></ul>
-    <div style="background:var(--gold);color:var(--ink);font-weight:800;padding:6px 10px;border-radius:6px">★ BONUS</div>
-    <p style="margin:6px 0 0;font-size:13px;line-height:1.5">Nominate someone to wave at a passer-by. If they wave back, the nominee drinks. If they don't, you drink.</p>`,
+    id: 'spot',
+    name: 'Một Hai Ba Dô',
+    blurb: 'Spot the street’s best moments first.',
+    chips: [['No props'], ['2+ players'], ['15 min']],
+    intro: 'Everyone watches the street. First to shout out what they see scores.',
+    body: () =>
+      gmTier(1, 'gm-t1', [
+        '4 on a bike',
+        'A Tây riding without a helmet',
+        'An uncle cycling against the traffic',
+        'A couple in matching helmets',
+        'A shipper on a big bike',
+      ]) +
+      gmTier(2, 'gm-t2', [
+        '5 or more on a bike',
+        'A couple in matching outfits',
+        'A loudspeaker cart selling the same thing on a loop',
+        'Anything with 4 wheels or more going against the traffic',
+      ]) +
+      gmTier(3, 'gm-t3', [
+        'A whole animal on the back of a bike',
+        'Foreigners who look very lost',
+        'A ninja lead (a rider covered head to toe)',
+      ]) +
+      gmScoreFig() +
+      '<div class="gm-bonus"><h3>Bonus: the wave</h3><p>Dare someone to wave at a passer-by. Wave back: they take 2 from you. No wave: you take 2 from them.</p></div>',
   },
   {
-    t: '🐴 Horse Racing',
-    html: `
-    <p style="color:var(--muted);margin:0 0 10px;font-size:12px">🃏 Needs a deck of cards. Most hơis have one, or a shop nearby sells them cheap.</p>
-    <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.55">
-      <li><b>Set up:</b> take the 4 Aces out and lay them in a row: the horses (♠ ♥ ♦ ♣).</li>
-      <li><b>The track:</b> deal 6 cards face-down going away from the start. These are the "fences."</li>
-      <li><b>Bet:</b> everyone bets drinks on a suit to win.</li>
-      <li><b>Race:</b> flip the deck one card at a time. That suit's horse steps forward.</li>
-      <li><b>Fences:</b> once all 4 horses have passed a fence, flip it. That suit steps back one.</li>
-      <li><b>Finish:</b> first Ace past the last fence wins. Winner's backers hand out drinks; losers' backers drink. 🍺</li>
-    </ol>`,
+    id: 'horse',
+    name: 'Horse Racing',
+    blurb: 'Bet toothpicks on four aces.',
+    chips: [['Deck of cards', 'cards'], ['3+ players'], ['10 min']],
+    intro: 'Needs a deck of cards. Most hơis have one, or a shop nearby sells them cheap.',
+    body: () =>
+      '<h3 class="gm-h">How to play</h3>' +
+      gmSteps(
+        [
+          '<b>Set up:</b> take out the 4 aces and lay them in a row. These are the horses.',
+          '<b>The track:</b> deal 6 cards face down in a line going away from the start. These are the fences.',
+          '<b>Bet:</b> everyone puts 1 to 3 toothpicks ' + gmPicks(3) + ' on a horse.',
+        ],
+        1,
+      ) +
+      gmHorseFig() +
+      gmSteps(
+        [
+          '<b>Race:</b> flip the deck one card at a time. That suit’s horse steps forward.',
+          '<b>Fences:</b> once all 4 horses have passed a fence, flip it. That suit’s horse steps back one.',
+          '<b>Finish:</b> first ace past the last fence wins. Its backers split the pot. Backers of the horse in last place do a forfeit.',
+        ],
+        4,
+      ),
   },
   {
-    t: '👀 Look Up',
-    html: `
-    <p style="color:var(--muted);margin:0 0 10px;font-size:12px">🙌 No props. Pure chaos, best with 4+ people.</p>
-    <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.55">
-      <li>Everyone puts their head <b>down</b>.</li>
-      <li>Someone counts: <b>"Một… Hai… Ba!"</b></li>
-      <li>On "Ba!", everyone <b>snaps their head up</b> and stares at <b>one</b> other person.</li>
-      <li>Two people looking <b>right at each other</b>: both drink! 🍺</li>
-      <li>Heads down, go again. Gets faster and funnier.</li>
-    </ol>`,
+    id: 'lookup',
+    name: 'Look Up',
+    blurb: 'Heads up on “ba!” Don’t meet anyone’s eyes.',
+    chips: [['No props'], ['4+ players'], ['Best when loud']],
+    intro: 'Pure chaos, best with 4 or more.',
+    body: () =>
+      '<h3 class="gm-h">How to play</h3>' +
+      gmSteps(['Everyone puts their head down.', 'Someone counts: <b>“Một… hai… ba!”</b>'], 1) +
+      gmLookFig() +
+      gmSteps(
+        [
+          'On <b>“ba!”</b>, everyone snaps their head up and stares at one other person.',
+          'Two people looking right at each other: both put a toothpick in the middle.',
+          'Heads down, go again, faster. Out of toothpicks: forfeit.',
+        ],
+        3,
+      ),
   },
   {
-    t: '🔢 Sevens',
-    html: `
-    <p style="color:var(--muted);margin:0 0 10px;font-size:12px">🔢 No props. A counting game that scrambles your brain.</p>
-    <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.55">
-      <li>Go around the circle counting up: 1, 2, 3…</li>
-      <li>Any <b>multiple of 7</b> (7, 14, 21…) <b>or number with a 7 in it</b> (7, 17, 27…) → say <b>"Dô!"</b> instead of the number.</li>
-      <li>Say the number by mistake, hesitate, or "Dô!" at the wrong time → <b>you drink</b>, restart from 1.</li>
-      <li>Speed up each round. Total chaos by 70. 🍺</li>
-    </ol>`,
+    id: 'sevens',
+    name: 'Sevens',
+    blurb: 'Count round the table. Say “Dô!” on the sevens.',
+    chips: [['No props'], ['3+ players'], ['Scrambles your brain']],
+    intro: 'A counting game that scrambles your brain.',
+    body: () =>
+      '<h3 class="gm-h">How to play</h3>' +
+      gmSteps(
+        [
+          'Go round the table counting up: 1, 2, 3…',
+          'Any multiple of 7 (7, 14, 21…) or number with a 7 in it (17, 27…): say <b>“Dô!”</b> instead.',
+        ],
+        1,
+      ) +
+      gmSevensFig() +
+      gmSteps(
+        [
+          'Say the number, hesitate, or “Dô!” at the wrong time: put a toothpick ' + gmPicks(1) + ' in the middle and start again from 1.',
+          'Speed up each round. Out of toothpicks: forfeit.',
+        ],
+        3,
+      ),
   },
 ];
+function gmChips(chips, tag) {
+  tag = tag || 'div';
+  return (
+    '<' + tag + ' class="gm-chips">' +
+    chips.map((c) => '<span class="gm-chip">' + (c[1] ? ic(c[1]) + ' ' : '') + c[0] + '</span>').join('') +
+    '</' + tag + '>'
+  );
+}
+function gmShow(html) {
+  openSidebar();
+  {
+    var _tb = document.querySelector('.toolbar');
+    if (_tb) _tb.style.display = 'none';
+  }
+  document.getElementById('sidebarBody').innerHTML = html;
+  document.getElementById('sidebar').scrollTop = 0;
+}
 function openGames() {
   navPush('games');
-  gameTab(0);
+  gamesListRender();
 }
-function gameTab(i) {
-  const tabs = GAMES.map(
-    (g, idx) =>
-      `<button onclick="gameTab(${idx})" style="padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid var(--line);cursor:pointer;background:${idx === i ? 'var(--gold)' : '#fff'};color:var(--ink)">${g.t}</button>`,
-  ).join('');
-  modal(`<div style="text-align:left">
-    <h2 style="margin:0 0 10px;font-size:18px">🎲 Games at the Hơi</h2>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${tabs}</div>
-    <div class="scroll-fade" style="max-height:62vh;overflow-y:auto">${GAMES[i].html}</div>
-  </div>
-  <button class="btn-line" style="width:100%;margin-top:12px" onclick="closeModal()">Close</button>`);
+function gamesListRender() {
+  const sticks = gmSvg(
+    '0 0 120 72',
+    [0, 1, 2, 3, 4]
+      .map(
+        (k) =>
+          '<path d="M' + (31 + k * 15) + ' 10L' + (27 + k * 15) + ' 52" stroke="#d29a4a" stroke-width="3.5" stroke-linecap="round"/>' +
+          '<path d="M' + (31 + k * 15) + ' 10l-.4 4M' + (27 + k * 15) + ' 52l.4-4" stroke="#9c6a22" stroke-width="3.5" stroke-linecap="round"/>',
+      )
+      .join('') +
+      '<text x="60" y="66" font-size="8.5" font-weight="700" class="gd-muted" text-anchor="middle">You start with 5</text>',
+    'gm-sticks',
+  );
+  gmShow(
+    '<div class="panel gm">' +
+      '<div class="gm-head"><button type="button" class="gm-backbtn" onclick="bhBack()" aria-label="Back">' + ic('back') + '</button>' +
+      '<h2>Games at the Hơi</h2></div>' +
+      '<p class="gm-sub">Table games for the whole table, whether you’re on beer, trà đá or Coke.</p>' +
+      '<section class="gm-box">' +
+      '<h3>How scoring works</h3>' +
+      '<div class="gm-box-row">' + sticks +
+      '<ul><li><b>Lose a round:</b> one to the middle</li><li><b>Win:</b> take one</li><li><b>Run out:</b> do a forfeit</li></ul></div>' +
+      '<p>Every bia hơi table has a pot of toothpicks. Peanuts work too, if you don’t mind them getting eaten.</p>' +
+      '<button type="button" class="gm-link" onclick="openForfeit()">' + ic('games') + ' See the forfeits</button>' +
+      '</section>' +
+      GAMES.map(
+        (g, k) =>
+          '<button type="button" class="gm-card" onclick="openGame(' + k + ')">' +
+          '<span class="gm-thumb">' + gmArt(g.id) + '</span>' +
+          '<span class="gm-card-txt"><span class="gm-card-t">' + g.name + '</span>' +
+          '<span class="gm-card-d">' + g.blurb + '</span>' +
+          gmChips(g.chips.slice(0, 2), 'span') +
+          '</span></button>',
+      ).join('') +
+      '<p class="gm-pace">Bia hơi is light and goes down fast. Pace yourselves, and order trà đá alongside.</p>' +
+      '</div>',
+  );
+}
+function openGame(i) {
+  const g = GAMES[i];
+  if (!g) return;
+  navPush('game:' + i);
+  gmShow(
+    '<div class="panel gm">' +
+      '<div class="gm-head"><button type="button" class="gm-backbtn" onclick="bhBack()" aria-label="Back to Games">' + ic('back') + '</button>' +
+      '<h2>' + g.name + '</h2></div>' +
+      '<div class="gm-hero">' + gmArt(g.id) + '</div>' +
+      gmChips(g.chips) +
+      '<p class="gm-intro">' + g.intro + '</p>' +
+      g.body() +
+      '<button type="button" class="btn-gold gm-cta" onclick="openForfeit()">Who’s out? Pick a forfeit</button>' +
+      '</div>',
+  );
+}
+// ── The forfeit sheet: deals one at random. "Rate it now" only shows when it can
+// open a spot to rate; "Pick the next spot" opens Random.
+function forfeitRateSpot() {
+  if (!cur) return null;
+  const ok = (s) => s && s.status !== 'perm_closed';
+  // Where you are (Near me), within check-in distance of a spot.
+  if (window._me) {
+    let best = null;
+    let bestD = 0.25;
+    spots.forEach((s) => {
+      if (!ok(s)) return;
+      const d = dist(window._me[0], window._me[1], s.lat, s.lng);
+      if (d <= bestD) {
+        best = s;
+        bestD = d;
+      }
+    });
+    if (best) return best;
+  }
+  // Else the spot you checked in at most recently, in the last few hours.
+  const ids = Object.keys(_myCheckins || {})
+    .filter((id) => checkedInRecently(id) && ok(byId(id)))
+    .sort((a, b) => Date.parse(_myCheckins[b]) - Date.parse(_myCheckins[a]));
+  return ids.length ? byId(ids[0]) : null;
+}
+function openForfeit() {
+  window._ffIdx = Math.floor(Math.random() * FORFEITS.length);
+  modal('<div id="ffBody"></div>');
+  const m = document.getElementById('modal');
+  if (m) m.classList.add('as-sheet');
+  ffRender(false);
+}
+function ffRender(swap) {
+  const el = document.getElementById('ffBody');
+  if (!el) return;
+  const i = window._ffIdx;
+  const f = FORFEITS[i];
+  let primary = '<button type="button" class="btn-gold" onclick="bhBack()">Done</button>';
+  if (f.act === 'rate') {
+    const s = forfeitRateSpot();
+    if (s)
+      primary =
+        '<button type="button" class="btn-gold" onclick="forfeitRate(\'' + esc(s.id) + '\')">Rate it now</button>';
+  } else if (f.act === 'random') {
+    primary =
+      '<button type="button" class="btn-gold" onclick="modalGo(surpriseSpot)">Pick the next spot</button>';
+  }
+  el.innerHTML =
+    '<div class="ff-grab" aria-hidden="true"></div>' +
+    '<h2 class="ff-title">Out of toothpicks</h2>' +
+    '<div class="ff-card' + (swap ? ' ff-in' : '') + '" aria-live="polite">' +
+    '<div class="ff-kick">' + ic('games') + ' Your forfeit</div>' +
+    '<p class="ff-text">' + f.t + '</p>' +
+    '<div class="ff-btns">' + primary +
+    '<button type="button" class="ff-deal" onclick="ffDeal()">Deal another</button></div>' +
+    '</div>' +
+    '<div class="ff-or">Or pick one yourself</div>' +
+    '<div class="ff-list">' +
+    FORFEITS.map((x, k) =>
+      k === i
+        ? ''
+        : '<button type="button" class="ff-row" onclick="ffPick(' + k + ')">' + ic(x.i) + '<span>' + x.t + '</span></button>',
+    ).join('') +
+    '</div>';
+}
+function ffDeal() {
+  let n = window._ffIdx;
+  while (n === window._ffIdx) n = Math.floor(Math.random() * FORFEITS.length);
+  window._ffIdx = n;
+  ffRender(true);
+}
+function ffPick(k) {
+  window._ffIdx = k;
+  ffRender(true);
+  const m = document.querySelector('#modal .modal');
+  if (m) m.scrollTop = 0;
+}
+function forfeitRate(id) {
+  modalGo(() => {
+    const s = byId(id);
+    if (!s) return;
+    if (typeof map !== 'undefined' && map && map.setView) map.setView([s.lat, s.lng], 16);
+    Promise.resolve(showDetail(id)).then(() => setTimeout(goToReviewForm, 350));
+  });
 }
 /* ── Share Bác Hơi (app-level share/QR, not a single spot) ── */
 function openShare() {
@@ -12538,7 +12992,7 @@ function showHelp() {
       s(ic('save-full') + ' Saved spots', 'Tap ' + ic('save-full') + ' Save on any spot to bookmark it, then find your saved spots from the <b>Saved</b> button or your profile. Saving is for spots you want to keep; ' + ic('like-full') + ' Like is only for photos, to tell the photographer you enjoyed it.') +
       s(ic('bell-full') + ' Notifications', 'The ' + ic('bell-full') + ' bell lights up when someone likes your photo, marks your review helpful, replies to you, verifies your spot, or follows you.') +
       s(ic('candle-full') + ' Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the menu: tap your picture or ' + ic('menu') + ' at the top right) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ' + ic('more') + ' More ' + ic('next') + ' Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
-      s(ic('games-full') + ' Games & sharing', 'The menu (top right) has drinking games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use ' + ic('install-full') + ' Share, or a spot’s Share button, to send friends a link or QR code.') +
+      s(ic('games-full') + ' Games & sharing', 'The menu (top right) has table games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use ' + ic('install-full') + ' Share, or a spot’s Share button, to send friends a link or QR code.') +
       s(ic('dark-full') + ' Dark mode', 'Switch between light and dark themes any time from the menu (tap your picture or ' + ic('menu') + ' at the top right, then Settings ' + ic('next') + ' Dark mode).') +
       s(ic('report-full') + ' Reporting & safety', 'See something wrong, like a closed spot, wrong location, or bad content? Open the spot ' + ic('next') + ' ' + ic('more') + ' More ' + ic('next') + ' Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
       s(ic('private-full') + ' Privacy', 'We only collect what’s needed to run the app, and we never sell your data. Read the full <a onclick="showPrivacy()" style="color:var(--gold-dark);cursor:pointer">Privacy Policy</a> and <a onclick="showTerms()" style="color:var(--gold-dark);cursor:pointer">Terms of Use</a>.') +
@@ -12798,6 +13252,12 @@ window.addEventListener('popstate', function () {
   ) {
     closeSidebar();
     _navSig = _top;
+    return;
+  }
+  // Back from a game's page to the Games list.
+  if (_popped && _popped.indexOf('game:') === 0 && _top === 'games') {
+    _navSig = 'games';
+    gamesListRender();
     return;
   }
   clearResume(); // the user chose to leave; the draft stays for when they return
