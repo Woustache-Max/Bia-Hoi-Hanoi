@@ -8,6 +8,20 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.36.0 (2026-12-19, cache v135)
+
+**Changed**
+- **Games, reworked:** Games in the ☰ menu is now a screen of its own, with a card for each game and a page per game with drawn diagrams. Players win and lose toothpicks, and whoever runs out (or comes last) does a forfeit. Nobody is told to drink anything, so anyone can play, whether they're on beer, trà đá or Coke.
+- **Forfeits:** "Who's out? Pick a forfeit" deals one of eight at random. Deal another, or pick one yourself. When you're signed in and at a spot, "Rate it now" opens that spot's review form; "Pick the next spot" opens Random.
+- Two items in Một Hai Ba Dô are swapped for new ones.
+- Help calls them table games.
+
+**Fixed**
+- A panel opened just after the app loads (Games, Lost spots) no longer gets replaced by the spot list when this week's check-in counts arrive.
+- Admin: Recalculate all badges now only ever adds badges, and never removes one. A data fix can make a badge look unearned (a deleted spot, cleared opening hours), and nobody loses a badge for that. Badge check still lists badges the rules can't confirm, and changes nothing.
+
+---
+
 ## v0.35.0 (2026-12-19, cache v134)
 
 **Added**

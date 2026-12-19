@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.35.0';
+const APP_VERSION = '0.36.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -11151,11 +11151,13 @@ async function adminSetCover(sid, url) {
   showToast(newUrl ? ic('cover-full') + ' Cover photo set' : 'Cover photo cleared');
   showDetail(sid);
 }
-// Invite and Family badges can't be worked out here, and people who earned The
-// Usual under the old review rule keep it, so a recalculation never removes these.
-// Nor does it remove a badge whose numbers couldn't be read (null in badgeCounts).
-// Retired badge IDs are dropped. The two area badges count check-ins too, and only
-// the person themselves can read those, so for anyone else they're never removed.
+// What the rules confirm for someone: the badges their numbers earn, plus saved
+// ones that can't be checked here. Invite and Family badges can't be worked out
+// here, and people who earned The Usual under the old review rule keep it, so these
+// always count. So does a badge whose numbers couldn't be read (null in
+// badgeCounts). Retired badge IDs are dropped. The two area badges count check-ins
+// too, and only the person themselves can read those, so for anyone else they count.
+// Badge check uses this to report; Recalculate (addedBadges) only ever adds to it.
 const RECALC_KEEP = ['first_invite', 'crew', 'hype_uncle', 'family', 'the_usual'];
 async function recalculatedBadges(uid, oldBadges) {
   await loadBadgeData(uid);
@@ -11174,9 +11176,22 @@ async function recalculatedBadges(uid, oldBadges) {
     out.push('legend');
   return out;
 }
+// Recalculate only ever adds: everything saved stays, plus whatever the rules now
+// earn. A badge can look unearned after a data fix (a deleted spot, cleared hours),
+// and nobody loses a badge for that. Badge check still lists those, and changes nothing.
+async function addedBadges(uid, oldBadges) {
+  const saved = validBadgeIds(oldBadges || []);
+  const out = [...new Set([...saved, ...(await recalculatedBadges(uid, saved))])];
+  if (
+    out.filter((b) => b !== 'legend').length >= LEGEND_GOAL &&
+    !out.includes('legend')
+  )
+    out.push('legend');
+  return out;
+}
 async function adminRecalcBadges(uid) {
   const target = adminData.users.find((x) => x.id === uid);
-  const correct = await recalculatedBadges(uid, target && target.badges);
+  const correct = await addedBadges(uid, target && target.badges);
   await db.from('profiles').update({ badges: correct }).eq('id', uid);
   const u = adminData.users.find((x) => x.id === uid);
   if (u) u.badges = correct;
@@ -11226,12 +11241,14 @@ async function adminRecalcAllBadges() {
     !confirm(
       'Recalculate badges for all ' +
         adminData.users.length +
-        ' users? This may take a moment.',
+        ' users? This only adds badges people have earned and never removes one. It may take a moment.',
     )
   )
     return;
   for (const u of adminData.users) {
-    const correct = await recalculatedBadges(u.id, u.badges);
+    const correct = await addedBadges(u.id, u.badges);
+    // Nothing new: leave the profile alone.
+    if (correct.length === validBadgeIds(u.badges || []).length) continue;
     await db.from('profiles').update({ badges: correct }).eq('id', u.id);
     u.badges = correct;
     if (profilesCache[u.id]) profilesCache[u.id].badges = correct;
