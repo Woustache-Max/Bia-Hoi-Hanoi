@@ -36,6 +36,7 @@ Data mapping: DB rows are converted to client shape by `dbToSpot()` and `dbToRev
 - **Tab bar (phones):** `fiNav`, `setTabActive`, `fiBusy` (shrinks while the map or a list moves), `updateLatestDot`, `saveFly` (the Save arc).
 - **Search tab:** `openSearchTab`, `searchExtrasHTML` (chips, recent searches), Places (`placesSchedule`, `photonPlaces` shared with the add form's "Where is it?", `nominatimPlaces` on Enter only), `placePick` (nearest spots to a place).
 - **Near me:** `nearMe`, `nearStart`, `nearOff`, `nearCircle`, `nearRefresh` (chip count, closest-spot card). Nothing is hidden: spots beyond the circle fade and lists sort by distance.
+- **Districts:** `setMapLayer` (Spots / Districts, remembered on the phone), `ensureDistShapes` (loads `data/hanoi-districts-2024.json` on first use, shared with `oldDistrictAt`), `distRender` (tinted shapes and one pin per district below zoom 14), `openDistSheet`, `passportHTML`, `districtVisits` / `urbanVisited` (your own check-ins plus reviews: the count behind the passport and the two area badges), `showDistrictStamp` (the New district stamp; badge popups wait for it), `distSuggestion` (the Try somewhere new card).
 - **Helpers:** `esc`, `byId`, `spotAvg`, `revAvg`, `dist`, `timeAgo`, `isOpen`, `showToast`, `modal`/`closeModal`.
 
 ## 4. Navigation / back-button model

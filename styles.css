@@ -5777,9 +5777,10 @@ html.drawer-on .drawer .dr-foot {
   color: var(--dc-text);
 }
 .pp-been .pp-sub {
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  font-weight: 600;
+}
+.pp-been .pp-sub b {
+  font-weight: 800;
 }
 .pp-note {
   margin: 12px 0 6px;

@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.34.0';
+const APP_VERSION = '0.35.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -736,9 +736,16 @@ async function checkIn(spotId) {
           'checkin',
         ),
       );
-      window.offerInstall();
-      // After the check-in moment, so the popup doesn't cover it.
-      setTimeout(introduceQuests, motionReduced() ? 0 : 1600);
+      // After the check-in moment and any New district stamp, so nothing covers them.
+      const stampDone = _stampP;
+      setTimeout(
+        () =>
+          stampDone.then(() => {
+            window.offerInstall();
+            introduceQuests();
+          }),
+        motionReduced() ? 0 : 1600,
+      );
     },
     () => {
       showToast(
@@ -9448,7 +9455,7 @@ function passportHTML(uid) {
       const d = v[name];
       const n = counts[name] || 0;
       const sub = d
-        ? 'First visit ' + fmtVisitDate(d.first)
+        ? 'First visit<br><b>' + fmtVisitDate(d.first) + '</b>'
         : n
           ? nSpots(n)
           : 'No spots yet';
@@ -9464,7 +9471,7 @@ function passportHTML(uid) {
         '\')" aria-label="' +
         esc(name) +
         ', ' +
-        sub +
+        sub.replace('<br><b>', ' ').replace('</b>', '') +
         '. Show on the map"><span class="pp-name">' +
         esc(name) +
         '</span><span class="pp-sub">' +

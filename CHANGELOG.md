@@ -8,6 +8,22 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.35.0 (2026-12-19, cache v134)
+
+**Added**
+- **Districts map:** a new layers button at the top right of the map switches between Spots (the default) and Districts. Districts shows Hanoi's 12 urban districts, each in its own colour, with one pin per district showing how many spots it has. Zoom in to street level and the pins give way to the spots. Districts with no spots yet are dashed, inviting someone to add the first. Counts follow your filters, and the app remembers your choice on that phone.
+- **District sheet:** tap a district to see how many spots it has, how many times you've been, how many of its spots you've tried, and the nearest one you haven't (or the newest, if location isn't on). Show me the nearest opens it; See all frames the district's spots. Empty districts offer Add a spot.
+- **District passport:** your own profile now shows a stamp for every district you've checked in or reviewed in, with the date of your first visit. Tap a stamp to see that district on the map. Other people still see only how many areas you've explored.
+- **New district stamp:** your first check-in or review in a new district stamps it, before any badge popup. With Animations off, it simply appears.
+- **Try somewhere new:** regulars who keep going to the same places may see a quiet suggestion in Latest, at most once a month. Not now hides it for a month; Don't suggest this, or the new District suggestions switch in Settings, turns it off.
+- A one-time tip points at the layers button on your fourth visit.
+
+**Changed**
+- City-Wide and Deep in the Districts now count check-ins as well as reviews, so the map, the passport and the badges agree. Nobody loses either badge; anyone who'd already checked in gets credit the next time they open the app.
+- Wrapped's areas explored counts only the 12 urban districts, as the badges do.
+
+---
+
 ## v0.34.0 (2026-12-18, cache v133)
 
 **Added**
