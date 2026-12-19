@@ -204,7 +204,7 @@
   "enamel": "#3d7a57",
   "rim": "silver",
   "picture": "skyline",
-  "desc": "Reviewed spots in 6 of Hanoi’s 12 urban areas"
+  "desc": "Checked in or reviewed in 6 of Hanoi’s 12 urban areas"
  },
  {
   "id": "all_districts",
@@ -213,7 +213,7 @@
   "enamel": "#3d7a57",
   "rim": "gold",
   "picture": "compass",
-  "desc": "Reviewed a spot in all 12 Hanoi urban areas"
+  "desc": "Checked in or reviewed in all 12 of Hanoi’s urban areas"
  },
  {
   "id": "old_quarter",

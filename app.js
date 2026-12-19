@@ -135,8 +135,8 @@ const BADGES = [
   { id: 'verified_spot', name: 'Legit', desc: 'Had one of your spots verified by someone else', goal: 1, sec: 'verified' },
   { id: 'trusted', name: 'Trusted Local', desc: 'Had 10 of your spots verified by others', goal: 10, sec: 'verified' },
   /* Explorer: only Hanoi's 12 urban areas count toward the two area badges */
-  { id: 'district_explorer', name: 'City-Wide', desc: 'Reviewed spots in 6 of Hanoi’s 12 urban areas', goal: 6, sec: 'explorer' },
-  { id: 'all_districts', name: 'Deep in the Districts', desc: 'Reviewed a spot in all 12 Hanoi urban areas', goal: 12, sec: 'explorer' },
+  { id: 'district_explorer', name: 'City-Wide', desc: 'Checked in or reviewed in 6 of Hanoi’s 12 urban areas', goal: 6, sec: 'explorer' },
+  { id: 'all_districts', name: 'Deep in the Districts', desc: 'Checked in or reviewed in all 12 of Hanoi’s urban areas', goal: 12, sec: 'explorer' },
   { id: 'old_quarter', name: 'Old Quarter Crawler', desc: 'Reviewed 15 spots in Hoàn Kiếm', goal: 15, sec: 'explorer' },
   { id: 'tay_ho', name: 'Tây Hồ Regular', desc: 'Reviewed 10 spots in Tây Hồ', goal: 10, sec: 'explorer' },
   /* Time & Vibe */
@@ -419,7 +419,7 @@ function icInline(name, cls) {
   );
 }
 function playOn(el, classes) {
-  el.classList.remove('is-fill', 'is-pop', 'is-flip', 'is-stamp', 'is-confetti', 'is-drain', 'is-light');
+  el.classList.remove('is-fill', 'is-pop', 'is-flip', 'is-stamp', 'is-confetti', 'is-drain', 'is-light', 'is-district');
   void el.offsetWidth; // restart the animation
   el.classList.add(...classes.split(' '));
 }
@@ -685,6 +685,9 @@ async function checkIn(spotId) {
           return;
         }
       } catch (e) {}
+      // The districts you'd been to before, for the New district stamp.
+      await ensureMyVisits();
+      const beenBefore = myBeenSet();
       const { data: result, error } = await db.rpc('check_in', {
         p_spot_id: spotId,
         p_lat: p.coords.latitude,
@@ -716,6 +719,10 @@ async function checkIn(spotId) {
       }
       s.lastCheckinAt = new Date().toISOString();
       (_myCheckins = _myCheckins || {})[spotId] = s.lastCheckinAt;
+      if (myVisitsKnown(cur.id))
+        _myVisitCheckins.list.push({ spotId, t: Date.now() });
+      // A new district: the stamp lands once the check-in tick has played.
+      districtStampIfNew(s, beenBefore, 'check-in', 900);
       // After the check-in moment, so a badge popup doesn't cover it.
       setTimeout(checkBadges, motionReduced() ? 0 : 1300);
       showToast(ic('success-full') + ' Checked in. Thanks for keeping the record fresh!');
@@ -1033,7 +1040,7 @@ function celebrateVerified() {
 // icon on screen to play on. Taps go through it; it leaves after a few seconds.
 function momentCard(m, title, sub) {
   // Wait for a badge-earned popup to finish first.
-  if (document.getElementById('badgeCard'))
+  if (document.getElementById('badgeCard') || document.getElementById('stampCard'))
     return setTimeout(() => momentCard(m, title, sub), 800);
   const old = document.getElementById('momentCard');
   if (old) old.remove();
@@ -1528,7 +1535,7 @@ function closeSpotSheet() {
   let n = 0;
   while (
     n < _navStack.length &&
-    /^(peek|detail):/.test(_navStack[_navStack.length - 1 - n])
+    /^(peek|detail|dist):/.test(_navStack[_navStack.length - 1 - n])
   )
     n++;
   closeSidebar();
@@ -1559,7 +1566,8 @@ function svHeadTap() {
   if (svMobile() && svIsPeek()) expandFromPeek();
 }
 function sheetOverlayTap() {
-  if (document.getElementById('sidebar').classList.contains('spot'))
+  const sb = document.getElementById('sidebar');
+  if (sb.classList.contains('spot') || sb.classList.contains('dsheet'))
     closeSpotSheet();
   else closeSidebar();
 }
@@ -1845,6 +1853,8 @@ function setupSwipe() {
   if (sbBody && window.MutationObserver)
     new MutationObserver(() => {
       sb.classList.toggle('spot', !!sbBody.querySelector(':scope > .sv'));
+      // The district sheet: same bottom sheet, sized to its content.
+      sb.classList.toggle('dsheet', !!sbBody.querySelector(':scope > .dsv'));
     }).observe(sbBody, { childList: true });
   let _sy = 0,
     _sx = 0,
@@ -1891,6 +1901,8 @@ function drawMarkers() {
   cluster.clearLayers();
   window._spotMarkers = {};
   visibleSpots().forEach((s) => {
+    // Districts view, zoomed out: one pin per district stands in for its spots.
+    if (distHidesSpot(s)) return;
     const closed = s.status !== 'active',
       unverified = !s.verified;
     const m = L.marker([s.lat, s.lng], {
@@ -1952,6 +1964,7 @@ function drawMarkers() {
         cluster.addLayer(gm);
       });
   }
+  if (_distShapes) distRender();
 }
 
 /* ============================================================
@@ -3456,6 +3469,9 @@ async function submitReview(id) {
     review_date: new Date().toISOString().slice(0, 10),
     helpful: [],
   };
+  // The districts you'd been to before, for the New district stamp.
+  await ensureMyVisits();
+  const beenBefore = myBeenSet();
   const { error } = await db.from('reviews').insert([reviewData]);
   if (error && (error.message || '').includes('review_exists')) {
     // Reviewed on another device: load that review so the page offers Edit instead.
@@ -3489,6 +3505,7 @@ async function submitReview(id) {
   if (cur) {
     draftClear(reviewDraftKey(id));
     clearResume();
+    districtStampIfNew(s, beenBefore, 'review');
     await checkAndUpgrade();
     await checkBadges();
   }
@@ -5658,26 +5675,9 @@ function viAddress(a) {
 // the boundaries can't be loaded.
 let _oldDistricts = null;
 async function oldDistrictAt(lat, lng) {
-  if (!_oldDistricts) {
-    try {
-      const r = await fetch('/data/hanoi-districts-2024.json');
-      if (!r.ok) return null;
-      _oldDistricts = (await r.json()).districts;
-    } catch (e) {
-      return null;
-    }
-  }
+  if (!(await loadDistrictShapes())) return null;
   for (const [name, rings] of Object.entries(_oldDistricts)) {
-    let inside = false;
-    rings.forEach((ring) => {
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [yi, xi] = ring[i],
-          [yj, xj] = ring[j];
-        if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi)
-          inside = !inside;
-      }
-    });
-    if (inside) return name;
+    if (ringsContain(rings, lat, lng)) return name;
   }
   return '';
 }
@@ -6491,9 +6491,9 @@ async function showProfile(uid) {
       <div class="factrow"><b>Spots added</b><span>${added.length}</span></div>
       <div class="factrow"><b>Reviews written</b><span>${userReviews.length}</span></div>
       <div class="factrow"><b>Spots verified</b><span>${verified}</span></div>
-      ${isOwn ? `<div class="factrow"><b>Friends invited</b><span>${profileInvites}</span></div>` : ''}
+      ${isOwn ? `<div class="factrow"><b>Friends invited</b><span>${profileInvites}</span></div>` : `<div class="factrow"><b>Areas explored</b><span>${urbanVisited(uid).length} of ${URBAN_DISTRICTS.length}</span></div>`}
     </div>
-    ${isOwn ? districtsWidgetHTML(reviewedDistrictsSet(uid).size, URBAN_DISTRICTS.length, 'districtsWidgetProfile') : ''}
+    ${isOwn ? passportHTML(uid) : ''}
     ${(() => {
       const ts = (u.top_spots || [])
         .map((id) => byId(id))
@@ -6733,12 +6733,6 @@ async function showProfile(uid) {
     })()}
   </div>`;
   document.getElementById('sidebar').scrollTop = 0;
-  if (isOwn) {
-    districtsExploredCount(uid).then((n) => {
-      const el = document.getElementById('districtsWidgetProfile');
-      if (el) el.innerHTML = districtsBarInnerHTML(n, URBAN_DISTRICTS.length);
-    });
-  }
 }
 
 async function editUsername() {
@@ -7433,6 +7427,17 @@ function renderDrawer() {
       (dark ? ' on' : '') +
       '" id="dmSwitch" aria-hidden="true"></span></button>';
     h += motionMenuHTML().replace('class="user-menu-row"', 'class="user-menu-row dr-row"');
+    if (cur) {
+      const sug = distSuggestOn();
+      h +=
+        '<button type="button" class="dr-item" onclick="toggleDistSuggest()" role="switch" aria-checked="' +
+        sug +
+        '">' +
+        ic('areas') +
+        '<span class="dr-lbl">District suggestions</span><span class="dm-switch' +
+        (sug ? ' on' : '') +
+        '" aria-hidden="true"></span></button>';
+    }
     if (admin) h += drawerItem('admin', 'Admin panel', 'openAdmin()');
     if (cur) h += drawerItem('signout', 'Sign out', 'logout()');
   }
@@ -8332,9 +8337,13 @@ async function showWhatsNew() {
     }
   }
   const top = list.slice(0, 25);
+  // Try somewhere new: a quiet card for regulars, at the top (rules in distSuggestion).
+  const sug = await distSuggestion().catch(() => null);
+  const sugH = sug ? distSuggestHTML(sug) : '';
   if (!top.length) {
     body.innerHTML =
       head +
+      sugH +
       '<div class="txt-muted" style="padding:18px 14px">Nothing new yet. Be the first to add a spot!</div>';
     return;
   }
@@ -8358,6 +8367,7 @@ async function showWhatsNew() {
   }
   body.innerHTML =
     head +
+    sugH +
     top
       .map((ev) => {
         const thumb = ev.thumb
@@ -8655,6 +8665,970 @@ function nearCardTap() {
 }
 
 /* ============================================================
+   DISTRICTS — map layer, district sheet, passport, stamp, suggestions
+   ============================================================ */
+// A second way to see the map: Hanoi's 12 urban districts, each in its own colour,
+// with one pin per district until you zoom in. Spots stays the default; the choice
+// is remembered on this phone. Your progress (the passport) is only yours.
+const DISTRICT_COLORS = {
+  'Ba Đình': '#e07a5f',
+  'Bắc Từ Liêm': '#8fb339',
+  'Cầu Giấy': '#9b72cf',
+  'Đống Đa': '#d4836a',
+  'Hà Đông': '#81b29a',
+  'Hai Bà Trưng': '#b56576',
+  'Hoàn Kiếm': '#c9a227',
+  'Hoàng Mai': '#e5989b',
+  'Long Biên': '#f2a65a',
+  'Nam Từ Liêm': '#5fa8a0',
+  'Tây Hồ': '#3d8eb9',
+  'Thanh Xuân': '#6d9dc5',
+};
+// From this zoom (street level) the district pins give way to the spots.
+const DIST_ZOOM = 14;
+const AREA_BADGES = ['district_explorer', 'all_districts'];
+function lsGet(k) {
+  try {
+    return localStorage.getItem(k);
+  } catch (e) {
+    return null;
+  }
+}
+function lsSet(k, v) {
+  try {
+    if (v == null) localStorage.removeItem(k);
+    else localStorage.setItem(k, String(v));
+  } catch (e) {}
+}
+// Alphabetical the Vietnamese way (Ba Đình, Bắc Từ Liêm, Cầu Giấy, Đống Đa…).
+function districtsAlpha() {
+  return URBAN_DISTRICTS.slice().sort((a, b) => a.localeCompare(b, 'vi'));
+}
+function fmtVisitDate(t) {
+  return new Date(t).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  });
+}
+function nSpots(n) {
+  return n + ' spot' + (n === 1 ? '' : 's');
+}
+
+/* ── Been there: your own check-ins and reviews ──
+   Check-ins are private, so only the signed-in person's are ever read. */
+// var, not let: drawMarkers and badgeCounts can read these before this part of the file runs.
+var _myVisitCheckins = null; // { uid, list: [{ spotId, t }] }
+var _myVisitsP = null;
+function ensureMyVisits(force) {
+  if (!cur) return Promise.resolve(null);
+  const uid = cur.id;
+  if (!force && _myVisitCheckins && _myVisitCheckins.uid === uid)
+    return Promise.resolve(_myVisitCheckins);
+  if (!force && _myVisitsP && _myVisitsP.uid === uid) return _myVisitsP;
+  const p = Promise.resolve(
+    db.from('check_ins').select('spot_id,created_at').eq('user_id', uid),
+  ).then(
+    ({ data, error }) => {
+      if (error || !cur || cur.id !== uid) {
+        _myVisitsP = null;
+        return null;
+      }
+      _myVisitCheckins = {
+        uid,
+        list: (data || []).map((r) => ({ spotId: r.spot_id, t: Date.parse(r.created_at) || 0 })),
+      };
+      return _myVisitCheckins;
+    },
+    () => {
+      _myVisitsP = null;
+      return null;
+    },
+  );
+  p.uid = uid;
+  _myVisitsP = p;
+  return p;
+}
+function myVisitsKnown(uid) {
+  return !!(cur && uid === cur.id && _myVisitCheckins && _myVisitCheckins.uid === uid);
+}
+// district → { first, times, spots } for every district someone has checked in or
+// reviewed in, closed spots included. Someone else's check-ins can't be read, so
+// for them it's reviews only.
+function districtVisits(uid) {
+  const out = {};
+  const at = (s) =>
+    s && s.district
+      ? out[s.district] ||
+        (out[s.district] = { first: Infinity, times: 0, spots: new Set() })
+      : null;
+  const checkedIn = new Set();
+  if (myVisitsKnown(uid))
+    _myVisitCheckins.list.forEach((c) => {
+      const d = at(byId(c.spotId));
+      if (!d) return;
+      d.times++;
+      d.spots.add(c.spotId);
+      checkedIn.add(c.spotId);
+      if (c.t && c.t < d.first) d.first = c.t;
+    });
+  spots.forEach((s) =>
+    s.reviews.forEach((r) => {
+      if (r.userId !== uid) return;
+      const d = at(s);
+      if (!d) return;
+      if (!checkedIn.has(s.id)) d.times++;
+      d.spots.add(s.id);
+      const t = Date.parse(r.createdAt || r.when || '') || 0;
+      if (t && t < d.first) d.first = t;
+    }),
+  );
+  return out;
+}
+// The urban districts someone has been to: the count behind City-Wide, Deep in the
+// Districts, the passport and "Been to n of 12".
+function urbanVisited(uid) {
+  const v = districtVisits(uid);
+  return URBAN_DISTRICTS.filter((d) => v[d]);
+}
+function myBeenSet() {
+  if (!cur || !myVisitsKnown(cur.id)) return null;
+  return new Set(urbanVisited(cur.id));
+}
+
+/* ── The layer ── */
+var _distOn = lsGet('bhLayer') === 'districts';
+var _distShapes = null; // name → { rings, bounds, label: [lat, lng], poly }
+var _distLoading = null;
+var _distFocus = null; // { name, zoom }: See all shows this district's spots
+const _distPane = map.createPane('districts');
+_distPane.style.zIndex = 350; // over the tiles, under the pins
+const distPolys = L.layerGroup();
+const distPins = L.layerGroup();
+function distOn() {
+  return _distOn && !!_distShapes;
+}
+// Shared with the add-a-spot form (oldDistrictAt). Fetched the first time only.
+async function loadDistrictShapes() {
+  if (_oldDistricts) return _oldDistricts;
+  try {
+    const r = await fetch('/data/hanoi-districts-2024.json');
+    if (!r.ok) return null;
+    _oldDistricts = (await r.json()).districts;
+  } catch (e) {
+    return null;
+  }
+  return _oldDistricts;
+}
+function ringsContain(rings, lat, lng) {
+  let inside = false;
+  rings.forEach((ring) => {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [yi, xi] = ring[i],
+        [yj, xj] = ring[j];
+      if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi)
+        inside = !inside;
+    }
+  });
+  return inside;
+}
+// A point well inside the shape for its pin: of a grid of points inside, the one
+// furthest from any edge (a centre point can fall outside a curved district).
+function distLabelPoint(rings) {
+  let s = 90,
+    n = -90,
+    w = 180,
+    e = -180;
+  rings.forEach((r) =>
+    r.forEach(([la, ln]) => {
+      s = Math.min(s, la);
+      n = Math.max(n, la);
+      w = Math.min(w, ln);
+      e = Math.max(e, ln);
+    }),
+  );
+  const k = Math.cos((((s + n) / 2) * Math.PI) / 180);
+  const edgeDist = (la, ln) => {
+    let m = Infinity;
+    rings.forEach((r) => {
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const ax = r[j][1] * k,
+          ay = r[j][0],
+          bx = r[i][1] * k,
+          by = r[i][0],
+          px = ln * k,
+          py = la;
+        const dx = bx - ax,
+          dy = by - ay;
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+        m = Math.min(m, Math.hypot(px - ax - t * dx, py - ay - t * dy));
+      }
+    });
+    return m;
+  };
+  let best = [(s + n) / 2, (w + e) / 2],
+    bestD = -1;
+  const N = 22;
+  for (let i = 1; i < N; i++)
+    for (let j = 1; j < N; j++) {
+      const la = s + ((n - s) * i) / N,
+        ln = w + ((e - w) * j) / N;
+      if (!ringsContain(rings, la, ln)) continue;
+      const d = edgeDist(la, ln);
+      if (d > bestD) {
+        bestD = d;
+        best = [la, ln];
+      }
+    }
+  return best;
+}
+function ensureDistShapes() {
+  if (_distShapes) return Promise.resolve(_distShapes);
+  if (_distLoading) return _distLoading;
+  _distLoading = loadDistrictShapes().then((all) => {
+    _distLoading = null;
+    if (!all) return null;
+    const out = {};
+    URBAN_DISTRICTS.forEach((name) => {
+      const rings = all[name];
+      if (!rings) return;
+      const poly = L.polygon(rings, {
+        pane: 'districts',
+        color: DISTRICT_COLORS[name],
+        fillColor: DISTRICT_COLORS[name],
+      });
+      poly.on('click', () => {
+        if (adding || map.getZoom() >= DIST_ZOOM) return;
+        openDistSheet(name);
+      });
+      distPolys.addLayer(poly);
+      out[name] = { rings, bounds: poly.getBounds(), label: distLabelPoint(rings), poly };
+    });
+    _distShapes = out;
+    return out;
+  });
+  return _distLoading;
+}
+// Pins hide the urban spots until street level, or until See all frames a district.
+function distHidesSpot(s) {
+  if (!distOn() || !URBAN_DISTRICTS.includes(s.district)) return false;
+  if (map.getZoom() >= DIST_ZOOM) return false;
+  return !(_distFocus && _distFocus.name === s.district);
+}
+// The numbers behind each district: spots passing the filters, all open-for-business
+// spots, and (signed in) whether you've been.
+function distStats() {
+  const shown = {},
+    all = {};
+  URBAN_DISTRICTS.forEach((d) => {
+    shown[d] = [];
+    all[d] = [];
+  });
+  visibleSpots().forEach((s) => shown[s.district] && shown[s.district].push(s));
+  spots.forEach((s) => {
+    if (s.status !== 'perm_closed' && all[s.district]) all[s.district].push(s);
+  });
+  return { shown, all, been: cur ? districtVisits(cur.id) : null };
+}
+function distLook(name, st) {
+  if (!st.all[name].length) return 'empty';
+  if (!st.been || st.been[name]) return 'been'; // signed out: everything in colour
+  return 'notyet';
+}
+function distPinHTML(name, st) {
+  const look = distLook(name, st);
+  const n = st.shown[name].length;
+  const visited = look === 'been' && st.been;
+  const mark = visited
+    ? '<span class="dpin-mark" aria-hidden="true">' + ic('confirm') + '</span>'
+    : look === 'empty'
+      ? ''
+      : '<span class="dpin-n">' + n + '</span>';
+  const sub = visited
+    ? 'Visited · ' + nSpots(n)
+    : look === 'empty'
+      ? 'No spots yet'
+      : '';
+  return (
+    '<div class="dpin dpin-' +
+    look +
+    '" style="--dc:' +
+    DISTRICT_COLORS[name] +
+    '" role="button" aria-label="' +
+    esc(name) +
+    ', ' +
+    (look === 'empty' ? 'no spots yet' : nSpots(n)) +
+    '">' +
+    mark +
+    '<span class="dpin-t"><b>' +
+    esc(name) +
+    '</b>' +
+    (sub ? '<small>' + sub + '</small>' : '') +
+    '</span></div>'
+  );
+}
+function distRender() {
+  if (!_distShapes) return;
+  if (!_distOn) {
+    map.removeLayer(distPolys);
+    map.removeLayer(distPins);
+    return;
+  }
+  if (!map.hasLayer(distPolys)) distPolys.addTo(map);
+  if (!map.hasLayer(distPins)) distPins.addTo(map);
+  const st = distStats();
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const tint = dark ? 0.8 : 1; // the tint drops a little in dark mode
+  distPins.clearLayers();
+  const low = map.getZoom() < DIST_ZOOM;
+  Object.entries(_distShapes).forEach(([name, d]) => {
+    const look = distLook(name, st);
+    d.poly.setStyle(
+      look === 'been'
+        ? { weight: 2, opacity: 0.9, dashArray: null, fillOpacity: 0.25 * tint }
+        : look === 'notyet'
+          ? { weight: 1.2, opacity: 0.75, dashArray: null, fillOpacity: 0.1 * tint }
+          : { weight: 1.5, opacity: 0.85, dashArray: '5 5', fillOpacity: 0 },
+    );
+    if (!low || (_distFocus && _distFocus.name === name)) return;
+    const m = L.marker(d.label, {
+      icon: L.divIcon({ className: 'dpin-wrap', html: distPinHTML(name, st), iconSize: null }),
+      keyboard: true,
+      title: name,
+      riseOnHover: true,
+    });
+    m.on('click', () => openDistSheet(name));
+    m._distN = st.shown[name].length;
+    distPins.addLayer(m);
+  });
+  distDeclutter();
+}
+// Zoomed out, the central districts' pins overlap. The busier district keeps its
+// name; a pin that would cover another shrinks to just its count (or stamp mark).
+function distDeclutter() {
+  const ms = [];
+  distPins.eachLayer((m) => m._icon && ms.push(m));
+  ms.forEach((m) => {
+    const p = m._icon.querySelector('.dpin');
+    if (p) p.classList.remove('dpin-c');
+  });
+  ms.sort((a, b) => b._distN - a._distN);
+  const placed = [];
+  const hits = (r) =>
+    placed.some((q) => r.left < q.right + 4 && r.right > q.left - 4 && r.top < q.bottom + 4 && r.bottom > q.top - 4);
+  ms.forEach((m) => {
+    const p = m._icon.querySelector('.dpin');
+    if (!p) return;
+    let r = p.getBoundingClientRect();
+    if (hits(r)) {
+      p.classList.add('dpin-c');
+      r = p.getBoundingClientRect();
+    }
+    placed.push(r);
+  });
+}
+let _distLow = null;
+map.on('zoomend', () => {
+  if (!distOn()) return;
+  const z = map.getZoom();
+  if (_distFocus && z < _distFocus.zoom - 0.5) _distFocus = null;
+  const low = z < DIST_ZOOM;
+  if (low !== _distLow) {
+    _distLow = low;
+    drawMarkers(); // redraws the district pins too
+  } else if (low) distDeclutter();
+});
+async function setMapLayer(which) {
+  closeLayersMenu();
+  distHintDone();
+  _distFocus = null;
+  _distOn = which === 'districts';
+  lsSet('bhLayer', _distOn ? 'districts' : null);
+  if (_distOn) {
+    const ok = await ensureDistShapes();
+    if (!ok) {
+      _distOn = false;
+      lsSet('bhLayer', null);
+      showToast("Couldn't load the districts. Please try again.", 3500);
+    }
+    if (cur) ensureMyVisits().then(() => distOn() && distRender());
+  }
+  _distLow = map.getZoom() < DIST_ZOOM;
+  markLayersBtn();
+  drawMarkers();
+  if (!_distShapes) return;
+  distRender();
+}
+// The saved choice, on start. The district file only loads if Districts is on.
+function initMapLayer() {
+  markLayersBtn();
+  if (_distOn) setMapLayer('districts');
+}
+
+/* ── Layers button and menu (top right of the map) ── */
+const LayersCtl = L.Control.extend({
+  options: { position: 'topright' },
+  onAdd() {
+    const el = L.DomUtil.create('div', 'layers-ctl');
+    el.innerHTML =
+      '<button type="button" class="layers-btn" id="layersBtn" onclick="toggleLayersMenu()" aria-label="Map layers" title="Map layers" aria-haspopup="true" aria-expanded="false">' +
+      ic('layers') +
+      '</button><div class="layers-menu" id="layersMenu" role="menu" hidden></div>';
+    L.DomEvent.disableClickPropagation(el);
+    L.DomEvent.disableScrollPropagation(el);
+    return el;
+  },
+});
+map.addControl(new LayersCtl());
+function markLayersBtn() {
+  const b = document.getElementById('layersBtn');
+  if (b) b.classList.toggle('on', !!_distOn);
+}
+function layersMenuHTML() {
+  const opt = (k, label) => {
+    const on = (k === 'districts') === !!_distOn;
+    return (
+      '<button type="button" class="lm-opt' +
+      (on ? ' on' : '') +
+      '" role="menuitemradio" aria-checked="' +
+      on +
+      '" onclick="setMapLayer(\'' +
+      k +
+      '\')"><span>' +
+      label +
+      '</span>' +
+      (on ? ic('confirm') : '') +
+      '</button>'
+    );
+  };
+  const been = cur ? urbanVisited(cur.id).length : null;
+  return (
+    opt('spots', 'Spots') +
+    opt('districts', 'Districts') +
+    (been != null
+      ? '<div class="lm-note">Been to ' + been + ' of ' + URBAN_DISTRICTS.length + '</div>'
+      : '')
+  );
+}
+function toggleLayersMenu() {
+  const m = document.getElementById('layersMenu');
+  if (!m) return;
+  distHintDone();
+  if (!m.hidden) return closeLayersMenu();
+  m.innerHTML = layersMenuHTML();
+  popShow(m, () => (m.hidden = false));
+  document.getElementById('layersBtn').setAttribute('aria-expanded', 'true');
+  // The count needs your check-ins: fill it in when they arrive.
+  if (cur && !myVisitsKnown(cur.id))
+    ensureMyVisits().then(() => {
+      if (!m.hidden) m.innerHTML = layersMenuHTML();
+    });
+}
+function closeLayersMenu() {
+  const m = document.getElementById('layersMenu');
+  if (!m || m.hidden) return;
+  popHide(m, () => (m.hidden = true));
+  const b = document.getElementById('layersBtn');
+  if (b) b.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest || !e.target.closest('.layers-ctl')) closeLayersMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeLayersMenu();
+});
+
+/* ── One-time hint, on the fourth visit ──
+   A visit is one opening of the app (a reload in the same session doesn't count). */
+(function () {
+  try {
+    if (sessionStorage.getItem('bhVisitCounted')) return;
+    sessionStorage.setItem('bhVisitCounted', '1');
+    lsSet('bhVisits', (+lsGet('bhVisits') || 0) + 1);
+  } catch (e) {}
+})();
+function distHintDone() {
+  const h = document.getElementById('layersHint');
+  if (h) h.remove();
+  const b = document.getElementById('layersBtn');
+  if (b) b.classList.remove('hinting');
+  lsSet('bhLayerHint', '1');
+}
+function distHintMaybe(tries) {
+  tries = tries || 0;
+  if (lsGet('bhLayerHint') || _distOn || (+lsGet('bhVisits') || 0) < 4) return;
+  const welcome = document.getElementById('welcomeOverlay');
+  const busy =
+    (welcome && !welcome.classList.contains('hidden')) ||
+    document.getElementById('modal') ||
+    adding ||
+    drawerIsOpen() ||
+    (innerWidth <= 680 && svShown(document.getElementById('sidebar')));
+  if (busy) {
+    if (tries < 12) setTimeout(() => distHintMaybe(tries + 1), 5000);
+    return;
+  }
+  const ctl = document.querySelector('.layers-ctl');
+  if (!ctl) return;
+  lsSet('bhLayerHint', '1'); // shown once, whatever happens next
+  const h = document.createElement('div');
+  h.id = 'layersHint';
+  h.className = 'layers-hint';
+  h.setAttribute('role', 'status');
+  h.innerHTML =
+    '<p><b>New:</b> see how many spots each district has. Tap the layers button.</p>' +
+    '<button type="button" onclick="distHintDone()">Got it</button>';
+  ctl.appendChild(h);
+  document.getElementById('layersBtn').classList.add('hinting');
+}
+
+/* ── District sheet (the same bottom sheet as spots) ── */
+function distFiltersOn() {
+  return (
+    activeFilterNames().length > 0 ||
+    !!searchFold((document.getElementById('searchBox') || {}).value || '')
+  );
+}
+// Your position, only if you've already allowed location: never asks.
+let _distMe = null;
+async function distMyPos() {
+  if (window._me) return window._me;
+  if (_distMe && Date.now() - _distMe.t < 120000) return _distMe.p;
+  try {
+    if (!navigator.permissions || !navigator.geolocation) return null;
+    const st = await navigator.permissions.query({ name: 'geolocation' });
+    if (st.state !== 'granted') return null;
+  } catch (e) {
+    return null;
+  }
+  return new Promise((res) =>
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        _distMe = { p: [p.coords.latitude, p.coords.longitude], t: Date.now() };
+        res(_distMe.p);
+      },
+      () => res(null),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 },
+    ),
+  );
+}
+// The spot to suggest: nearest you haven't tried (with location), else the newest.
+function distPick(name, me) {
+  const st = distStats();
+  const tried = st.been && st.been[name] ? st.been[name].spots : new Set();
+  const pool = st.shown[name].filter((s) => s.status === 'active' && !tried.has(s.id));
+  if (!pool.length) return null;
+  if (me) {
+    let best = null,
+      bd = Infinity;
+    pool.forEach((s) => {
+      const d = dist(me[0], me[1], s.lat, s.lng);
+      if (d < bd) {
+        bd = d;
+        best = s;
+      }
+    });
+    return { s: best, km: bd };
+  }
+  const t = (s) => Date.parse(s.createdAt || '') || 0;
+  return { s: pool.slice().sort((a, b) => t(b) - t(a))[0], km: null };
+}
+function distPickHTML(name, pick, waiting) {
+  if (waiting) return '<div class="dsv-near dsv-wait">Finding the nearest spot…</div>';
+  const st = distStats();
+  if (!pick) {
+    if (!st.all[name].length) return '';
+    return st.been && st.been[name] && !distFiltersOn()
+      ? '<div class="dsv-near">You\'ve tried every spot here. Nice work.</div>'
+      : '';
+  }
+  const who = cur ? ' you haven\'t tried' : '';
+  return pick.km != null
+    ? '<div class="dsv-near">The nearest spot here' + who + ' is <b>' + fmtDist(pick.km) + '</b> away.</div>'
+    : '<div class="dsv-near">The newest spot here' + who + ' is <b>' + esc(spotTitle(pick.s)) + '</b>.</div>';
+}
+function distBtnsHTML(name, pick) {
+  return (
+    '<div class="dsv-btns">' +
+    (pick
+      ? '<button type="button" class="btn-gold" onclick="distShowPick(\'' +
+        pick.s.id +
+        '\')">' +
+        (pick.km != null ? 'Show me the nearest' : 'Show me the newest') +
+        '</button>'
+      : '') +
+    '<button type="button" class="btn-line" onclick="distSeeAll(\'' +
+    esc(name) +
+    '\')">See all</button></div>'
+  );
+}
+function distSheetHTML(name, pick, waiting) {
+  const st = distStats();
+  const all = st.all[name].length;
+  const n = st.shown[name].length;
+  const dot = '<span class="dsv-dot" aria-hidden="true"></span>';
+  const x =
+    '<button type="button" class="dsv-x" onclick="distSheetClose()" aria-label="Close">' + ic('close') + '</button>';
+  if (!all)
+    return (
+      '<div class="panel dsv" data-district="' +
+      esc(name) +
+      '" style="--dc:' +
+      DISTRICT_COLORS[name] +
+      '">' +
+      x +
+      '<h2 class="dsv-name">' +
+      dot +
+      esc(name) +
+      '</h2>' +
+      emptyStateHTML({
+        icon: ic('pin'),
+        title: 'No spots yet',
+        text: 'No bia hơi here yet. Know one? Add the first.',
+        cta: 'Add a spot',
+        onclick: "distAddFirst('" + esc(name) + "')",
+      }) +
+      '</div>'
+    );
+  const v = st.been && st.been[name];
+  const count = distFiltersOn()
+    ? nSpots(n) + ' match' + (n === 1 ? 'es' : '') + ' your filters'
+    : nSpots(n) + ' here';
+  const been = !st.been
+    ? ''
+    : v
+      ? v.times === 1
+        ? "You've been once"
+        : "You've been " + v.times + ' times'
+      : "You haven't been yet";
+  const tried = v ? st.all[name].filter((s) => v.spots.has(s.id)).length : 0;
+  const pct = Math.round((tried / all) * 100);
+  return (
+    '<div class="panel dsv" data-district="' +
+    esc(name) +
+    '" style="--dc:' +
+    DISTRICT_COLORS[name] +
+    '">' +
+    x +
+    '<h2 class="dsv-name">' +
+    dot +
+    esc(name) +
+    '</h2><div class="dsv-meta">' +
+    count +
+    (been ? ' · ' + been : '') +
+    '</div>' +
+    (st.been
+      ? '<div class="dsv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' +
+        all +
+        '" aria-valuenow="' +
+        tried +
+        '"><span style="width:' +
+        pct +
+        '%"></span></div><div class="dsv-prog">' +
+        tried +
+        ' of ' +
+        nSpots(all) +
+        ' tried</div>'
+      : '') +
+    '<div id="dsvPick">' +
+    distPickHTML(name, pick, waiting) +
+    '</div><div id="dsvBtns">' +
+    (waiting ? distBtnsHTML(name, null) : distBtnsHTML(name, pick)) +
+    '</div></div>'
+  );
+}
+async function openDistSheet(name) {
+  if (!_distShapes || !_distShapes[name]) return;
+  closeLayersMenu();
+  clearMarkerHighlight();
+  window._peekSpotId = null;
+  const sb = document.getElementById('sidebar');
+  const body = document.getElementById('sidebarBody');
+  if (cur) await ensureMyVisits();
+  navPush('dist:' + name);
+  // Location only if already allowed: show the newest until the position arrives.
+  let me = window._me || (_distMe && _distMe.p) || null;
+  let asking = false;
+  if (!me && navigator.permissions) {
+    try {
+      asking = (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted';
+    } catch (e) {}
+  }
+  body.innerHTML = distSheetHTML(name, asking ? null : distPick(name, me), asking);
+  if (svMobile()) {
+    if (!svShown(sb)) svSlideOnly(sb);
+    sb.classList.remove('open');
+    sb.classList.add('peek');
+    sb.scrollTop = 0;
+    setSheetDim('peek');
+    const isl = document.getElementById('floatingIsland');
+    if (isl) isl.style.display = 'none';
+  }
+  // Keep the district's pin above the sheet, as for a spot.
+  if (svMobile())
+    setTimeout(() => {
+      const pt = map.latLngToContainerPoint(_distShapes[name].label);
+      if (pt.y > innerHeight * 0.45)
+        map.panBy([0, pt.y - innerHeight * 0.3], { animate: !motionReduced(), duration: 0.3 });
+    }, 300);
+  if (!asking) return;
+  me = await distMyPos();
+  const box = document.querySelector('#sidebarBody .dsv[data-district="' + name + '"]');
+  if (!box) return;
+  const pick = distPick(name, me);
+  box.querySelector('#dsvPick').innerHTML = distPickHTML(name, pick);
+  box.querySelector('#dsvBtns').innerHTML = distBtnsHTML(name, pick);
+}
+function distSheetClose() {
+  if (svMobile()) closeSpotSheet();
+  else bhBack();
+}
+function distShowPick(id) {
+  const s = byId(id);
+  if (!s) return;
+  // Zoom in first, so the spot's own pin is on the map under the sheet.
+  map.setView([s.lat, s.lng], Math.max(map.getZoom(), DIST_ZOOM + 1), { animate: false });
+  if (svMobile()) peekDetail(id);
+  else showDetail(id);
+}
+function distFrame(name, pts) {
+  const d = _distShapes && _distShapes[name];
+  const b = pts && pts.length ? L.latLngBounds(pts) : d && d.bounds;
+  if (!b) return;
+  map.invalidateSize();
+  map.fitBounds(b, {
+    paddingTopLeft: [28, 64],
+    paddingBottomRight: [28, innerWidth <= 680 ? 110 : 28],
+    maxZoom: 16,
+    animate: !motionReduced(),
+  });
+}
+function distSeeAll(name) {
+  const st = distStats();
+  const pts = (st.shown[name].length ? st.shown[name] : st.all[name]).map((s) => [s.lat, s.lng]);
+  if (svMobile()) closeSpotSheet();
+  distFrame(name, pts);
+  // Show this district's spots even if the frame is wider than street level.
+  map.once('moveend', () => {
+    _distFocus = { name, zoom: map.getZoom() };
+    _distLow = map.getZoom() < DIST_ZOOM;
+    drawMarkers();
+  });
+}
+function distAddFirst(name) {
+  const d = _distShapes && _distShapes[name];
+  if (svMobile()) closeSpotSheet();
+  if (d) map.setView(d.label, 15, { animate: false });
+  startAdd();
+}
+// From a passport stamp or the suggestion card: the Districts view on one district.
+async function openDistrictOn(name) {
+  if (svMobile()) closeSidebar();
+  _navStack = [];
+  _navSig = '';
+  if (!_distOn || !_distShapes) await setMapLayer('districts');
+  if (!_distShapes) return;
+  _distFocus = null;
+  distFrame(name, null);
+}
+
+/* ── Passport (your own profile only) ── */
+function passportHTML(uid) {
+  const v = districtVisits(uid);
+  const been = URBAN_DISTRICTS.filter((d) => v[d]).length;
+  const total = URBAN_DISTRICTS.length;
+  const counts = {};
+  spots.forEach((s) => {
+    if (s.status !== 'perm_closed') counts[s.district] = (counts[s.district] || 0) + 1;
+  });
+  const tilts = [-4, 3, -2, 4, -3, 2];
+  const stamps = districtsAlpha()
+    .map((name, i) => {
+      const d = v[name];
+      const n = counts[name] || 0;
+      const sub = d
+        ? 'First visit ' + fmtVisitDate(d.first)
+        : n
+          ? nSpots(n)
+          : 'No spots yet';
+      return (
+        '<button type="button" class="pp-stamp' +
+        (d ? ' pp-been' : '') +
+        '" style="--dc:' +
+        DISTRICT_COLORS[name] +
+        ';--tilt:' +
+        tilts[i % tilts.length] +
+        'deg" onclick="openDistrictOn(\'' +
+        esc(name) +
+        '\')" aria-label="' +
+        esc(name) +
+        ', ' +
+        sub +
+        '. Show on the map"><span class="pp-name">' +
+        esc(name) +
+        '</span><span class="pp-sub">' +
+        sub +
+        '</span></button>'
+      );
+    })
+    .join('');
+  return (
+    '<div class="sec pp-head"><span>' +
+    ic('areas') +
+    ' District passport</span><span class="pp-count">' +
+    been +
+    ' of ' +
+    total +
+    '</span></div>' +
+    '<div class="pp-bar" aria-hidden="true"><span style="width:' +
+    Math.round((been / total) * 100) +
+    '%"></span></div>' +
+    '<div class="pp-grid">' +
+    stamps +
+    '</div>' +
+    '<p class="pp-note">A district is stamped the first time you check in or review there. Tap a stamp to see it on the map. Only you see your passport.</p>'
+  );
+}
+
+/* ── The stamp moment: your first check-in or review in a new district ──
+   Plays after the save and before any badge popup (showBadgeToast waits for it). */
+let _stampP = Promise.resolve();
+function districtStampIfNew(s, before, kind, delay) {
+  if (!cur || !before || !s || !URBAN_DISTRICTS.includes(s.district) || before.has(s.district))
+    return;
+  _stampP = new Promise((res) =>
+    setTimeout(
+      () => showDistrictStamp(s.district, kind).then(res),
+      motionReduced() ? 0 : delay || 0,
+    ),
+  );
+}
+function showDistrictStamp(name, kind) {
+  return new Promise((res) => {
+    const old = document.getElementById('stampCard');
+    if (old) old.remove();
+    const been = urbanVisited(cur.id).length;
+    const el = document.createElement('div');
+    el.id = 'stampCard';
+    el.className = 'moment-card stamp-card';
+    el.setAttribute('role', 'status');
+    el.innerHTML =
+      '<span class="bh-reward stamp-reward"><span class="dstamp" style="--dc:' +
+      DISTRICT_COLORS[name] +
+      '"><span class="dstamp-k">New district!</span><span class="dstamp-n">' +
+      esc(name) +
+      '</span><span class="dstamp-d">' +
+      fmtVisitDate(Date.now()) +
+      '</span></span></span>' +
+      '<div class="stamp-cap">First ' +
+      (kind === 'review' ? 'review' : 'check-in') +
+      ' in ' +
+      esc(name) +
+      '.<br><b>' +
+      been +
+      ' of ' +
+      URBAN_DISTRICTS.length +
+      '</b> districts in your passport.</div>';
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    if (!motionReduced()) playOn(el.querySelector('.stamp-reward'), 'is-district');
+    if (_distShapes) distRender();
+    setTimeout(() => {
+      el.classList.remove('show');
+      setTimeout(() => {
+        el.remove();
+        res();
+      }, 350);
+    }, 3400);
+  });
+}
+
+/* ── Try somewhere new: a quiet card in Latest for regulars ──
+   Signed in, check-ins and reviews spanning 3+ weeks, 5+ in all, and 3 or fewer
+   districts. At most once a month; Not now hides it for a month; Don't suggest this
+   (or the Settings switch) stops it. Remembered on this phone. */
+const SUGGEST_MONTH = 30 * 24 * 3600 * 1000;
+function distSuggestOn() {
+  return lsGet('bhDistSuggest') !== 'off';
+}
+function toggleDistSuggest() {
+  lsSet('bhDistSuggest', distSuggestOn() ? 'off' : null);
+  renderDrawer();
+}
+async function distSuggestion() {
+  if (!cur || !distSuggestOn()) return null;
+  const now = Date.now();
+  if (now < (+lsGet('bhDistCardHideUntil') || 0)) return null;
+  // Once a month: keep showing it for the day it first appears, then a month off.
+  const shown = +lsGet('bhDistCardShown') || 0;
+  if (shown && now - shown > 24 * 3600 * 1000 && now - shown < SUGGEST_MONTH) return null;
+  if (!(await ensureMyVisits())) return null;
+  const times = [];
+  _myVisitCheckins.list.forEach((c) => c.t && times.push(c.t));
+  spots.forEach((s) =>
+    s.reviews.forEach((r) => {
+      if (r.userId !== cur.id) return;
+      const t = Date.parse(r.createdAt || r.when || '');
+      if (t) times.push(t);
+    }),
+  );
+  if (times.length < 5) return null;
+  if (Math.max(...times) - Math.min(...times) < 21 * 24 * 3600 * 1000) return null;
+  const v = districtVisits(cur.id);
+  const urban = URBAN_DISTRICTS.filter((d) => v[d]);
+  if (!urban.length || urban.length > 3) return null;
+  const home = urban.slice().sort((a, b) => v[b].times - v[a].times)[0];
+  const open = {};
+  spots.forEach((s) => {
+    if (s.status === 'active' && URBAN_DISTRICTS.includes(s.district) && !v[s.district])
+      (open[s.district] = open[s.district] || []).push(s);
+  });
+  const names = Object.keys(open);
+  if (!names.length) return null;
+  const me = window._me || (await distMyPos());
+  const near = (d) =>
+    me ? Math.min(...open[d].map((s) => dist(me[0], me[1], s.lat, s.lng))) : null;
+  names.sort((a, b) => (me ? near(a) - near(b) : 0) || open[b].length - open[a].length);
+  const pick = names[0];
+  if (!shown || now - shown >= SUGGEST_MONTH) lsSet('bhDistCardShown', now);
+  return { home, pick, n: open[pick].length, km: near(pick) };
+}
+function distSuggestHTML(x) {
+  return (
+    '<div class="dsug" id="distSuggest" style="--dc:' +
+    DISTRICT_COLORS[x.pick] +
+    '"><div class="dsug-t"><span class="dsug-dot" aria-hidden="true"></span>Fancy somewhere new?</div>' +
+    '<p>You know ' +
+    esc(x.home) +
+    ' well. ' +
+    esc(x.pick) +
+    ' has ' +
+    nSpots(x.n) +
+    (x.km != null ? ', the nearest ' + fmtDist(x.km) + ' away.' : '.') +
+    '</p><div class="dsug-btns">' +
+    '<button type="button" class="btn-dark btn-sm" onclick="openDistrictOn(\'' +
+    esc(x.pick) +
+    '\')">Show me</button>' +
+    '<button type="button" class="dsug-link" onclick="distSuggestHide(false)">Not now</button>' +
+    '<button type="button" class="dsug-link dsug-quiet" onclick="distSuggestHide(true)">Don\'t suggest this</button>' +
+    '</div></div>'
+  );
+}
+function distSuggestHide(never) {
+  if (never) lsSet('bhDistSuggest', 'off');
+  else lsSet('bhDistCardHideUntil', Date.now() + SUGGEST_MONTH);
+  const el = document.getElementById('distSuggest');
+  if (el) popHide(el, () => el.remove());
+  showToast(
+    never
+      ? 'No more district suggestions. You can turn them back on in Settings.'
+      : "OK, we won't suggest a district for a month.",
+    3500,
+  );
+}
+
+/* ============================================================
    MODAL / SIDEBAR — UI overlay helpers
    ============================================================ */
 function modal(html) {
@@ -8752,6 +9726,7 @@ function toggleDark() {
     map.removeLayer(tileLight);
     tileDark.addTo(map);
   }
+  if (_distShapes) distRender();
 }
 (function () {
   const t = localStorage.getItem('theme') || 'light';
@@ -9713,13 +10688,17 @@ async function adminSetCover(sid, url) {
 // Invite and Family badges can't be worked out here, and people who earned The
 // Usual under the old review rule keep it, so a recalculation never removes these.
 // Nor does it remove a badge whose numbers couldn't be read (null in badgeCounts).
-// Retired badge IDs are dropped.
+// Retired badge IDs are dropped. The two area badges count check-ins too, and only
+// the person themselves can read those, so for anyone else they're never removed.
 const RECALC_KEEP = ['first_invite', 'crew', 'hype_uncle', 'family', 'the_usual'];
 async function recalculatedBadges(uid, oldBadges) {
   await loadBadgeData(uid);
   const c = badgeCounts(uid);
   const kept = validBadgeIds(oldBadges).filter(
-    (b) => RECALC_KEEP.includes(b) || c[b] === null,
+    (b) =>
+      RECALC_KEEP.includes(b) ||
+      c[b] === null ||
+      (AREA_BADGES.includes(b) && !myVisitsKnown(uid)),
   );
   const out = [...new Set([...badgesFor(uid), ...kept])];
   if (
@@ -10321,6 +11300,8 @@ async function init() {
   }
   hideSplash();
   checkAnnouncement();
+  initMapLayer();
+  setTimeout(distHintMaybe, 3000);
   // Deep-link: ?spot=ID opens that spot on load
   const params = new URLSearchParams(window.location.search);
   const deepSpot = params.get('spot');
@@ -10568,8 +11549,9 @@ async function familyChecklistHTML() {
 const _badgeStats = {}; // uid → { spots, night, list } | null
 const _closureCredits = {}; // uid → number | null
 async function loadBadgeData(uid) {
-  const [, stats, credits] = await Promise.all([
+  const [, , stats, credits] = await Promise.all([
     loadSameSpotCheckins(uid),
+    cur && uid === cur.id ? ensureMyVisits() : null,
     db
       .rpc('badge_stats', { p_user: uid })
       .then((r) => (r.error ? null : r.data), () => null),
@@ -10593,16 +11575,17 @@ function badgeHolder(uid) {
 // The count behind each badge with a goal in BADGES. null: not known.
 function badgeCounts(uid) {
   const mySpots = spots.filter((s) => s.createdBy === uid);
-  const myReviews = [],
-    urbanAreas = new Set();
+  const myReviews = [];
   spots.forEach((s) =>
     s.reviews.forEach((r) => {
       if (r.userId !== uid) return;
       myReviews.push(Object.assign({}, r, { spotId: s.id }));
-      // Outer Hanoi and Outside Hanoi don't count toward the area badges.
-      if (URBAN_DISTRICTS.includes(s.district)) urbanAreas.add(s.district);
     }),
   );
+  // Areas: a check-in or a review in one of the 12 urban districts (Outer Hanoi and
+  // Outside Hanoi don't count). Someone else's check-ins can't be read, so for them
+  // this is reviews only, and recalculatedBadges keeps area badges they already hold.
+  const urbanAreas = urbanVisited(uid).length;
   const reviewedIn = (test) =>
     spots.filter((s) => test(s) && s.reviews.some((r) => r.userId === uid))
       .length;
@@ -10683,8 +11666,8 @@ function badgeCounts(uid) {
       holder && Array.isArray(holder.bookmarks) ? holder.bookmarks.length : null,
     verified_spot: myVerified,
     trusted: myVerified,
-    district_explorer: urbanAreas.size,
-    all_districts: urbanAreas.size,
+    district_explorer: urbanAreas,
+    all_districts: urbanAreas,
     old_quarter: reviewedIn((s) => s.district === 'Hoàn Kiếm'),
     tay_ho: reviewedIn((s) => s.district === 'Tây Hồ'),
     early_bird: spotsReviewedBetween((h) => h >= 9 && h < 12),
@@ -10798,14 +11781,6 @@ async function setTitle(t) {
 /* ============================================================
    WRAPPED — personal recap + districts-explored tracker
    ============================================================ */
-function reviewedDistrictsSet(uid) {
-  const set = new Set();
-  spots.forEach((s) => {
-    if (URBAN_DISTRICTS.includes(s.district) && s.reviews.some((r) => r.userId === uid))
-      set.add(s.district);
-  });
-  return set;
-}
 async function myCheckedInSpotIds(uid) {
   try {
     const { data } = await db
@@ -10858,15 +11833,6 @@ function districtsWidgetHTML(count, total, id) {
     '</div>'
   );
 }
-async function districtsExploredCount(uid) {
-  const set = reviewedDistrictsSet(uid);
-  const spotIds = await myCheckedInSpotIds(uid);
-  spotIds.forEach((id) => {
-    const s = byId(id);
-    if (s && s.district) set.add(s.district);
-  });
-  return set.size;
-}
 async function wrappedStats(uid) {
   const spotIds = await myCheckedInSpotIds(uid);
   const checkinCounts = {};
@@ -10884,9 +11850,10 @@ async function wrappedStats(uid) {
     (s.photos || []).filter((p) => p.uploaded_by === uid),
   );
 
+  // Only the 12 urban districts count, as on the passport and the badges.
   const districts = new Set();
-  checkedSpots.forEach((s) => s.district && districts.add(s.district));
-  myReviews.forEach((r) => r.district && districts.add(r.district));
+  checkedSpots.forEach((s) => URBAN_DISTRICTS.includes(s.district) && districts.add(s.district));
+  myReviews.forEach((r) => URBAN_DISTRICTS.includes(r.district) && districts.add(r.district));
 
   const visitedSpotIds = new Set([
     ...checkedSpots.map((s) => s.id),
@@ -11303,6 +12270,7 @@ async function badgeRewardHTML(id) {
   );
 }
 async function showBadgeToast(b) {
+  await _stampP; // a New district stamp plays first
   const capH = await badgeRewardHTML(b.id);
   return new Promise((res) => {
     const old = document.getElementById('badgeCard');
@@ -11817,7 +12785,7 @@ window.addEventListener('popstate', function () {
   if (
     innerWidth <= 680 &&
     _popped &&
-    _popped.indexOf('peek:') === 0 &&
+    /^(peek|dist):/.test(_popped) &&
     _psb.classList.contains('peek')
   ) {
     closeSidebar();

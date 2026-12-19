@@ -5412,3 +5412,500 @@ html.drawer-on .drawer .dr-foot {
 .award-cap.unwon {
   opacity: 0.45;
 }
+
+/* ============================================================
+   DISTRICTS — layers button and menu, district pins, district sheet,
+   passport, the New district stamp, and the Try somewhere new card.
+   District colours come in as --dc; they stay the same in dark mode.
+   ============================================================ */
+.leaflet-top.leaflet-right .layers-ctl {
+  position: relative;
+  margin: 12px 12px 0 0;
+}
+.layers-btn {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-md);
+  cursor: pointer;
+  transition: border-color var(--t-state) var(--ease), background-color var(--t-state) var(--ease), box-shadow var(--t-state) var(--ease);
+}
+.layers-btn .ic {
+  width: 24px;
+  height: 24px;
+}
+.layers-btn.on {
+  border-color: var(--gold);
+  background: var(--tint-gold);
+}
+.layers-btn.hinting {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 45%, transparent), var(--sh-md);
+}
+.layers-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 196px;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-lg);
+  transform-origin: top right;
+  animation: popIn var(--t-enter) var(--ease);
+}
+.layers-menu[hidden] {
+  display: none;
+}
+.layers-menu.pop-out {
+  animation: popOut var(--t-exit) var(--ease-in) forwards;
+  pointer-events: none;
+}
+.lm-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.lm-opt.on {
+  background: var(--tint-gold);
+  font-weight: 800;
+}
+.lm-note {
+  margin-top: 4px;
+  padding: 9px 12px 6px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.layers-hint {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 238px;
+  padding: 12px 14px 10px;
+  background: var(--nav-bg);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-lg);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: popIn var(--t-enter) var(--ease);
+  transform-origin: top right;
+}
+.layers-hint::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: 15px;
+  width: 12px;
+  height: 12px;
+  background: var(--nav-bg);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  transform: rotate(45deg);
+}
+.layers-hint p {
+  margin: 0 0 4px;
+}
+.layers-hint button {
+  display: block;
+  margin-left: auto;
+  padding: 6px 2px 2px;
+  background: none;
+  border: 0;
+  color: var(--gold);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* District pins (zoomed out): name and count, a stamp mark once you've been. */
+.dpin-wrap {
+  background: none;
+  border: 0;
+}
+.dpin,
+.layers-ctl {
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+}
+.dpin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--dc);
+  border-radius: var(--r-pill);
+  box-shadow: var(--sh-md);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dpin-n,
+.dpin-mark {
+  flex-shrink: 0;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: var(--dc);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+}
+.dpin-mark .ic {
+  width: 14px;
+  height: 14px;
+}
+.dpin-t {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.dpin-t b {
+  font-size: 12px;
+  font-weight: 800;
+}
+.dpin-t small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.dpin-notyet {
+  border-color: color-mix(in srgb, var(--dc) 55%, var(--card));
+}
+.dpin-empty {
+  padding: 4px 12px;
+  border-style: dashed;
+  box-shadow: var(--sh-sm);
+}
+.dpin-empty .dpin-t b {
+  color: var(--muted);
+}
+/* Shrunk so it doesn't cover a busier district's pin (distDeclutter). */
+.dpin.dpin-c {
+  padding: 3px;
+}
+.dpin.dpin-c .dpin-t {
+  display: none;
+}
+.dpin-empty.dpin-c {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+}
+
+/* The district sheet: the spot sheet's peek, sized to what it holds. */
+#sidebar.dsheet > .toolbar,
+#sidebar.dsheet > .filters,
+#sidebar.dsheet > .result-bar,
+#sidebar.dsheet > .sheet-handle,
+#sidebar.dsheet > .sidebar-close {
+  display: none !important;
+}
+#sidebar.dsheet #sidebarBody {
+  padding-bottom: 0;
+}
+.dsv.panel {
+  position: relative;
+  padding: 20px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+.dsv-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  color: var(--ink);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.dsv-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 48px 4px 0;
+  font-size: 21px;
+  font-weight: 800;
+}
+.dsv-dot,
+.dsug-dot {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--dc);
+}
+.dsv-meta {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.dsv-bar,
+.pp-bar {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+  overflow: hidden;
+}
+.dsv-bar span,
+.pp-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dc, var(--gold));
+}
+.dsv-prog {
+  margin: 6px 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.dsv-near {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  background: var(--tint-gold);
+  border-radius: var(--r-md);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.dsv-wait {
+  color: var(--muted);
+}
+.dsv-btns {
+  display: flex;
+  gap: 10px;
+}
+.dsv-btns > button {
+  flex: 1;
+  margin: 0;
+  padding: 12px 10px;
+}
+
+/* District passport, on your own profile. */
+.pp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pp-count {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pp-bar {
+  margin: 2px 0 14px;
+}
+.pp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.pp-stamp {
+  min-height: 88px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: none;
+  color: var(--muted);
+  border: 1.5px dashed var(--line-2);
+  border-radius: var(--r-md);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.pp-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.pp-sub {
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+.pp-been {
+  --dc-text: color-mix(in srgb, var(--dc) 72%, var(--ink));
+  background: color-mix(in srgb, var(--dc) 10%, var(--card));
+  border: 2px solid var(--dc);
+  outline: 1.5px dashed color-mix(in srgb, var(--dc) 70%, transparent);
+  outline-offset: -7px;
+  transform: rotate(var(--tilt, -3deg));
+  box-shadow: var(--sh-sm);
+}
+.pp-been .pp-name,
+.pp-been .pp-sub {
+  color: var(--dc-text);
+}
+.pp-been .pp-sub {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.pp-note {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* The New district stamp: a reward moment. It lands from 2.2x with a slight tilt
+   over 0.55 s. Animations Off or reduced motion: it simply appears (the guards in
+   the reward moments section cover .bh-reward *, and app.js doesn't start it). */
+.moment-card.stamp-card {
+  width: min(86vw, 300px);
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.stamp-reward {
+  display: flex;
+  justify-content: center;
+}
+.dstamp {
+  --dc-text: color-mix(in srgb, var(--dc) 75%, var(--ink));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 24px 16px;
+  background: var(--card);
+  color: var(--dc-text);
+  border: 3px solid var(--dc);
+  border-radius: 18px;
+  outline: 2px dashed var(--dc);
+  outline-offset: -11px;
+  box-shadow: var(--sh-lg);
+  transform: rotate(-5deg);
+}
+.dstamp-k {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.dstamp-n {
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.dstamp-d {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.bh-reward.is-district > .dstamp {
+  animation: bhDistrict 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes bhDistrict {
+  0% { transform: scale(2.2) rotate(-14deg); opacity: 0; }
+  55% { opacity: 1; }
+  100% { transform: scale(1) rotate(-5deg); opacity: 1; }
+}
+.stamp-cap {
+  margin-top: 22px;
+  padding: 10px 14px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-md);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Try somewhere new: a quiet card at the top of Latest. */
+.dsug {
+  margin: 10px 14px 4px;
+  padding: 14px;
+  background: var(--tint-gold);
+  border: 1px solid var(--rate-line);
+  border-radius: var(--r-md);
+}
+.dsug-t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.dsug p {
+  margin: 6px 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.dsug-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.dsug .btn-dark {
+  padding: 8px 14px;
+  background: var(--ink);
+  color: var(--card);
+  border: 0;
+  border-radius: var(--r-sm);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.dsug-link {
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dsug-quiet {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}

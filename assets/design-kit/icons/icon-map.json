@@ -342,6 +342,15 @@
   "has_full": true
  },
  {
+  "name": "layers",
+  "label": "Map layers",
+  "group": "Map and spot details",
+  "replaces": "new",
+  "used_for": "Map layers button (Spots / Districts). Always full",
+  "source": "phosphor:stack",
+  "has_full": true
+ },
+ {
   "name": "hours",
   "label": "Hours",
   "group": "Map and spot details",
