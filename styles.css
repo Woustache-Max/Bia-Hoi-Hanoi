@@ -946,6 +946,33 @@ form textarea {
   text-align: right;
   padding: 4px 6px 2px;
 }
+/* Vietnam only: a pin outside Vietnam can't be confirmed or saved */
+.vn-block {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--tint-red);
+  color: var(--tone-red);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.vn-block .ic {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.pcb-confirm:disabled,
+#f_save:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
 /* Share to Bác Hơi: "Is this the place?" choices */
 .share-choices {
   display: flex;

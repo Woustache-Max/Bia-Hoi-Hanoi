@@ -8,6 +8,17 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.40.1 (2026-12-22, cache v140)
+
+**Changed**
+- **Spots in Vietnam only:** bia hơi is Vietnamese, so a new spot, or a moved pin, must be inside Vietnam. Wherever the pin comes from (dropped, dragged, found by address, a pasted or shared link), a pin outside Vietnam shows "Bác Hơi is for bia hơi in Vietnam, so spots can only be added inside Vietnam." and Confirm location and Save stay off. The country comes from the address lookup; if that lookup fails, a rough box around Vietnam is used instead, so nobody is wrongly blocked.
+- Pasted and shared links to places outside Vietnam use the same message.
+- The database also refuses a new or moved spot outside Vietnam, and the app shows the same message if it does.
+- Help (Adding a spot) now says spots can only be added in Vietnam.
+- "Link copied" messages show the app's link icon instead of an emoji.
+
+---
+
 ## v0.40.0 (2026-12-22, cache v139)
 
 **Added**

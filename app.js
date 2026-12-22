@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.40.0';
+const APP_VERSION = '0.40.1';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -1869,10 +1869,13 @@ function showPinConfirmBar(lat, lng) {
     </div>`;
   document.body.appendChild(bar);
   saveAddDraft();
+  pinBarVnCheck(lat, lng);
 }
-function acceptPin() {
+async function acceptPin() {
   const p = window._pendingPin;
   if (!p) return;
+  if (!(await pinInVietnam(p.lat, p.lng))) return pinBarVnCheck(p.lat, p.lng);
+  if (window._pendingPin !== p) return; // moved while checking
   window._pinChecked = true;
   const bar = document.getElementById('pinConfirmBar');
   if (bar) bar.remove();
@@ -4612,7 +4615,7 @@ async function shareList(listId) {
   }
   try {
     await navigator.clipboard.writeText(url);
-    showToast('🔗 Link copied to clipboard!');
+    showToast(ic('link') + ' Link copied to clipboard!');
   } catch (e) {
     prompt('Copy this link:', url);
   }
@@ -4824,7 +4827,7 @@ async function shareSpot(id) {
   }
   try {
     await navigator.clipboard.writeText(url);
-    showToast('🔗 Link copied to clipboard!');
+    showToast(ic('link') + ' Link copied to clipboard!');
   } catch (e) {
     prompt('Copy this link:', url);
   }
@@ -5013,6 +5016,7 @@ function renderAddForm(editId, lat, lng) {
       ${s ? '' : '<button type="button" class="btn-line btn-sm form-use-loc" onclick="useMyLocationForPin()">' + ic('locate') + ' Use my location</button>'}
       ${s ? (!isPhoneLayout() ? '<div class="hint" style="margin:0">' + ic('droppin') + ' Drag the pin on the map to move this spot.</div>' : '<button type="button" class="btn-line btn-sm" onclick="editPinOnMap()">' + ic('pin-full') + ' Move pin on map</button>') : ''}
       ${s ? '<div id="f_pin_moved" class="pin-moved" style="display:none"><b>' + ic('pin-full') + ' Pin moved</b><button type="button" onclick="undoEditPin()">Undo</button><button type="button" onclick="updateAddressFromPin()">Update address from pin</button></div>' : ''}
+      <div id="f_vn_box"></div>
       <div id="f_pin_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">${ic('warning-full')} Pin required${s ? '' : '. Use the ' + ic('pin-full') + ' Change location button above.'}</div>
       <details id="f_coords" class="form-coords">
         <summary>Enter coordinates</summary>
@@ -5024,10 +5028,15 @@ function renderAddForm(editId, lat, lng) {
     </div>
 
     <div id="addSpotErr" style="display:none;color:#c62828;font-size:13px;font-weight:600;margin-top:12px;padding:8px 10px;background:#fdecea;border-radius:7px"></div>
-    <button class="btn-gold" style="width:100%;margin-top:10px;padding:12px;font-size:15px;border-radius:10px" onclick="saveSpot('${editId || ''}')">${s ? 'Save changes' : 'Submit spot'}</button>
+    <button id="f_save" class="btn-gold" style="width:100%;margin-top:10px;padding:12px;font-size:15px;border-radius:10px" onclick="saveSpot('${editId || ''}')">${s ? 'Save changes' : 'Submit spot'}</button>
     ${!cur && !s ? `<p style="font-size:12px;color:var(--muted);margin-top:10px;text-align:center">Submitting anonymously. <a style="color:var(--gold-dark);cursor:pointer" onclick="authModal(true)">Create a free account</a> to track your contributions.</p>` : ''}
     </form></div>`;
   if (!s) applyAddFields(_fd);
+  {
+    const la = parseFloat(val('f_lat')),
+      ln = parseFloat(val('f_lng'));
+    if (!isNaN(la) && !isNaN(ln)) formVnCheck(la, ln);
+  }
   syncPriceChips();
   document.getElementById('sidebar').scrollTop = 0;
 }
@@ -5243,6 +5252,7 @@ function addPinMoved(lat, lng) {
     fn = document.getElementById('f_lng');
   if (fl) fl.value = lat.toFixed(5);
   if (fn) fn.value = lng.toFixed(5);
+  formVnCheck(lat, lng);
   if (window._editPin) {
     updateEditPinUI();
     return;
@@ -5652,7 +5662,7 @@ function whereInput() {
   if (c) {
     whereClose();
     if (!inVietnam(c.lat, c.lng)) {
-      whereNote('That link points to a place outside Vietnam.');
+      whereNote(VN_ONLY_MSG);
       return;
     }
     wherePickPoint(c.lat, c.lng, '');
@@ -5680,7 +5690,7 @@ async function whereShortLink(q, short) {
   const info = full ? placeFromShare('', q, full) : null;
   if (info && info.coords) {
     if (!inVietnam(info.coords.lat, info.coords.lng)) {
-      whereNote('That link points to a place outside Vietnam.');
+      whereNote(VN_ONLY_MSG);
       return;
     }
     wherePickPoint(info.coords.lat, info.coords.lng);
@@ -5994,7 +6004,7 @@ function shareCancel() {
 function shareGo(pl) {
   if (!inVietnam(pl.lat, pl.lng)) {
     shareClear();
-    return shareSay('That place is outside Vietnam. Bác Hơi only has spots in Vietnam.');
+    return shareSay(VN_ONLY_MSG);
   }
   // Already on Bác Hơi: the nearest spot within about 50 m (not one that has
   // closed for good, as a new place may have opened there).
@@ -6125,6 +6135,73 @@ async function oldDistrictAt(lat, lng) {
   }
   return '';
 }
+/* ── VIETNAM ONLY ──
+   Bia hơi is Vietnamese, so spots can only be added (or moved) inside Vietnam.
+   The country comes from the same Nominatim lookup that fills the address (one
+   request, shared). If that lookup fails, a rough box around Vietnam decides, so
+   nobody is wrongly blocked. The database refuses a location outside the box. */
+const VN_ONLY_MSG = 'Bác Hơi is for bia hơi in Vietnam, so spots can only be added inside Vietnam.';
+const _revCache = new Map();
+function nominatimReverse(lat, lng) {
+  const key = lat.toFixed(5) + ',' + lng.toFixed(5);
+  if (!_revCache.has(key)) {
+    const p = fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat=${lat}&lon=${lng}&accept-language=vi`,
+      { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined },
+    ).then((r) => r.json());
+    p.catch(() => _revCache.delete(key)); // a failed lookup can be tried again
+    _revCache.set(key, p);
+  }
+  return _revCache.get(key);
+}
+async function pinInVietnam(lat, lng) {
+  try {
+    const d = await nominatimReverse(lat, lng);
+    const cc = d && d.address && d.address.country_code;
+    if (cc) return cc === 'vn';
+  } catch (e) {}
+  return inVietnam(lat, lng);
+}
+// The message inside a bar or form, or gone when the pin is fine.
+function vnNote(box, ok, before) {
+  if (!box) return;
+  let n = box.querySelector('.vn-block');
+  if (ok) {
+    if (n) n.remove();
+    return;
+  }
+  if (!n) {
+    n = document.createElement('div');
+    n.className = 'vn-block';
+    n.setAttribute('role', 'alert');
+    n.innerHTML = ic('warning-full') + ' ' + esc(VN_ONLY_MSG);
+    box.insertBefore(n, before || null);
+  }
+}
+// Drop a pin (phones): Confirm location stays off outside Vietnam.
+async function pinBarVnCheck(lat, lng) {
+  const ok = await pinInVietnam(lat, lng);
+  const p = window._pendingPin;
+  if (!p || p.lat !== lat || p.lng !== lng) return; // the pin moved meanwhile
+  const bar = document.getElementById('pinConfirmBar');
+  if (!bar) return;
+  const btn = bar.querySelector('.pcb-confirm');
+  if (btn) btn.disabled = !ok;
+  vnNote(bar, ok, bar.querySelector('.pcb-btns'));
+}
+// The add and edit forms: Save stays off outside Vietnam.
+let _vnSeq = 0;
+async function formVnCheck(lat, lng) {
+  const seq = ++_vnSeq;
+  const ok = await pinInVietnam(lat, lng);
+  if (seq !== _vnSeq) return;
+  vnNote(document.getElementById('f_vn_box'), ok);
+  const save = document.getElementById('f_save');
+  if (save) save.disabled = !ok;
+  // Moving an existing spot's pin on a phone: say it on the map too.
+  const bar = document.getElementById('pinConfirmBar');
+  if (bar && window._editPin) vnNote(bar, ok, bar.querySelector('.pcb-btns'));
+}
 async function reverseGeocode(lat, lng, force) {
   const el = document.getElementById('f_addr');
   if (!el) return;
@@ -6133,10 +6210,7 @@ async function reverseGeocode(lat, lng, force) {
   if (fillAddr && !force) el.value = ''; // force keeps the old address if the lookup fails
   el.placeholder = 'Looking up address…';
   try {
-    const r = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat=${lat}&lon=${lng}&accept-language=vi`,
-    );
-    const d = await r.json();
+    const d = await nominatimReverse(lat, lng);
     if (seq !== _geoSeq) return; // the pin moved again while this was loading
     const a = d.address || {};
     const addr = viAddress(a);
@@ -6314,6 +6388,14 @@ async function saveSpot(editId) {
     return;
   }
   if (_ae) _ae.style.display = 'none';
+  if ((!editId || editPinHasMoved()) && !(await pinInVietnam(lat, lng))) {
+    formVnCheck(lat, lng);
+    if (_ae) {
+      _ae.innerHTML = ic('warning-full') + ' ' + esc(VN_ONLY_MSG);
+      _ae.style.display = 'block';
+    }
+    return;
+  }
   if (!editId && !window._pinChecked) {
     askPinCorrect();
     return;
@@ -6361,6 +6443,8 @@ async function saveSpot(editId) {
         showNickError(nm);
         return;
       }
+      if (/spots_in_vietnam/.test(error.message || ''))
+        return showToast(ic('warning-full') + ' ' + esc(VN_ONLY_MSG));
       showToast(ic('warning-full') + ' Error saving: ' + error.message);
       return;
     }
@@ -6427,6 +6511,14 @@ async function saveSpot(editId) {
     const nm = nicknameErrorMessage(error);
     if (nm) {
       showNickError(nm);
+      return;
+    }
+    if (/spots_in_vietnam/.test(error.message || '')) {
+      const _ve = document.getElementById('addSpotErr');
+      if (_ve) {
+        _ve.innerHTML = ic('warning-full') + ' ' + esc(VN_ONLY_MSG);
+        _ve.style.display = 'block';
+      }
       return;
     }
     alert('Error saving: ' + error.message);
@@ -8759,7 +8851,7 @@ function copyShareLink() {
   if (navigator.clipboard && navigator.clipboard.writeText)
     navigator.clipboard.writeText(url).then(
       function () {
-        showToast('Link copied! 🍺');
+        showToast(ic('link') + ' Link copied!');
       },
       function () {
         showToast(url);
@@ -12565,7 +12657,7 @@ async function shareInvite() {
   }
   try {
     await navigator.clipboard.writeText(url);
-    showToast('🔗 Invite link copied to clipboard!');
+    showToast(ic('link') + ' Invite link copied to clipboard!');
     markShared();
   } catch (e) {
     prompt('Copy this link:', url);
@@ -13116,7 +13208,7 @@ async function shareWrapped() {
   }
   try {
     await navigator.clipboard.writeText(text + ' ' + url);
-    showToast('🔗 Wrapped summary copied to clipboard!');
+    showToast(ic('link') + ' Wrapped summary copied to clipboard!');
   } catch (e) {
     prompt('Copy this:', text + ' ' + url);
   }
@@ -14033,7 +14125,7 @@ function showHelp() {
         '<b>Android</b> (with Bác Hơi installed): open the place in Google Maps, tap <b>Share</b>, then pick <b>Bác Hơi</b>. It opens at that place: the spot if it’s already on the map, or Add a spot with the pin and name filled in.<br><br><b>iPhone</b>: in Google Maps, tap <b>Share</b>, then <b>Copy</b>. Open Add a spot and paste the link in <b>Where is it?</b>',
       ) +
       s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
-      s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
+      s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. Spots can only be added in Vietnam. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s(ic('nonla-full') + ' Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
       s(ic('hours-full') + ' Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
       s(ic('review-full') + ' Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as ' + ic('helpful-full') + ' Helpful and reply to them.') +
