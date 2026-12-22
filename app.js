@@ -5495,21 +5495,142 @@ function whereClose() {
   _whereItems = [];
   _whereActive = -1;
 }
-// Coordinates from a Google Maps link, or null. The place (!3d!4d) beats the
-// view centre (@lat,lng). Also takes plain "21.03, 105.85".
+// Coordinates from a map link or shared text, or null. In this order: the place
+// itself in a Google link (!3d!4d); a lat,lng query value (Google q/ll/query,
+// Apple ll/q/coordinate); OpenStreetMap's mlat/mlon and #map=zoom/lat/lng; the
+// Google view centre (@lat,lng); a geo: link; then plain "21.03, 105.85" or
+// 21°02'10"N 105°51'00"E anywhere in the text.
 function coordsFromLink(t) {
-  const s = decodeURIComponent(String(t || ''));
+  let s = String(t || '');
+  try {
+    s = decodeURIComponent(s.replace(/\+/g, ' '));
+  } catch (e) {} // a stray % in shared text
+  const ok = (lat, lng) =>
+    isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+      ? { lat, lng }
+      : null;
   const pats = [
     /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
-    /[?&](?:q|ll|query|center|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+    /[?&](?:q|ll|sll|query|center|destination|daddr|coordinate)=(?:loc:)?\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/,
+    /#map=\d+(?:\.\d+)?\/(-?\d+\.\d+)\/(-?\d+\.\d+)/,
     /@(-?\d+\.\d+),(-?\d+\.\d+)/,
-    /^\s*(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{2,3}\.\d{3,})\s*$/,
+    /\bgeo:(-?\d+\.\d+),(-?\d+\.\d+)/,
   ];
+  // OpenStreetMap's marker (mlat/mlon) beats its view (#map=)
+  const la = s.match(/[?&]mlat=(-?\d+\.\d+)/),
+    lo = s.match(/[?&]mlon=(-?\d+\.\d+)/);
+  if (la && lo && !/!3d/.test(s)) return ok(+la[1], +lo[1]);
   for (const p of pats) {
     const m = s.match(p);
-    if (m) return { lat: +m[1], lng: +m[2] };
+    if (m) return ok(+m[1], +m[2]);
+  }
+  // Two decimals only count inside Vietnam, so "12.50, 15.00" isn't a place.
+  const plain = s.match(/(?:^|[^\w.\/-])(-?\d{1,2}\.(\d{2,}))\s*,\s*(-?\d{1,3}\.(\d{2,}))(?![\d.])/);
+  if (plain && ((plain[2].length > 2 && plain[4].length > 2) || inVietnam(+plain[1], +plain[3])))
+    return ok(+plain[1], +plain[3]);
+  const dms = s.match(
+    /(\d{1,2})°\s*(\d{1,2})['′]\s*(\d{1,2}(?:\.\d+)?)["″]?\s*([NS])[\s,]*(\d{1,3})°\s*(\d{1,2})['′]\s*(\d{1,2}(?:\.\d+)?)["″]?\s*([EW])/i,
+  );
+  if (dms) {
+    const deg = (d, m2, s2, h) => (+d + m2 / 60 + s2 / 3600) * (/[SW]/i.test(h) ? -1 : 1);
+    return ok(deg(dms[1], dms[2], dms[3], dms[4]), deg(dms[5], dms[6], dms[7], dms[8]));
   }
   return null;
+}
+// Google's short links (what the Google Maps app shares) hide the place until
+// they're opened. Our server opens them (only these two hosts) and returns the
+// full link; nothing is stored. Null when it can't.
+function isShortMapLink(u) {
+  return /^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i.test(String(u || '').trim());
+}
+async function unwrapMapLink(u) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(SUPABASE_URL + '/functions/v1/unwrap-map-link', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON,
+        Authorization: 'Bearer ' + SUPABASE_ANON,
+      },
+      body: JSON.stringify({ url: String(u).trim() }),
+      signal: ctl.signal,
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return typeof j.url === 'string' && /^https:\/\//.test(j.url) ? j.url : null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// What a share or a pasted link says about a place: coordinates if it has them,
+// the short link to open if not, and a name and address from the text.
+function placeFromShare(title, text, url) {
+  const all = [title, text, url].filter(Boolean).join('\n');
+  const links = all.match(/https?:\/\/[^\s<>"']+/g) || [];
+  const out = { coords: null, shortLink: '', name: '', addr: '', query: '', mapLink: false };
+  out.coords = coordsFromLink(all);
+  out.shortLink = links.find(isShortMapLink) || '';
+  const dec = (x) => {
+    try {
+      return decodeURIComponent(x.replace(/\+/g, ' ')).trim();
+    } catch (e) {
+      return x.trim();
+    }
+  };
+  let slug = ''; // the name in a Google place link, often without accents
+  for (const l of links) {
+    if (/^https?:\/\/([a-z.]*google\.[a-z.]+\/maps|maps\.google\.|maps\.apple\.com|[a-z.]*openstreetmap\.org)/i.test(l) || isShortMapLink(l))
+      out.mapLink = true;
+    const place = l.match(/\/maps\/place\/([^/@?#]+)/);
+    if (place && !slug) slug = dec(place[1]);
+    const q = l.match(/[?&](?:q|query|address|name)=([^&#]+)/);
+    if (q && !out.query && !coordsFromLink(dec(q[1]))) out.query = dec(q[1]);
+  }
+  // Lines of text, without links, ratings, "Dropped pin" and bare coordinates
+  const lines = [title, text]
+    .filter(Boolean)
+    .join('\n')
+    .replace(/https?:\/\/[^\s<>"']+/g, '\n')
+    .split(/\n+/)
+    .map((x) => x.trim().replace(/^[\s,·•-]+|[\s,·•-]+$/g, ''))
+    .filter(
+      (x) =>
+        x &&
+        !/★|☆|^\d(?:[.,]\d)?\s*\(|^\(\d/.test(x) &&
+        !/^(dropped pin|ghim đã thả|vị trí đã ghim|shared location|google maps)$/i.test(x) &&
+        !coordsFromLink(x),
+    )
+    .filter((x, i, a) => a.indexOf(x) === i);
+  const streety = /^(\d|số\s|phố\s|đường\s|ngõ\s|ngách\s|hẻm\s|kiệt\s)/i;
+  if (lines.length >= 2) {
+    if (streety.test(lines[0])) out.addr = lines[0];
+    else {
+      out.name = out.name || lines[0];
+      out.addr = lines[1];
+    }
+  } else if (lines.length === 1) {
+    const parts = lines[0].split(',').map((x) => x.trim());
+    if (streety.test(parts[0]) || parts.length === 1) {
+      if (parts.length === 1 && !streety.test(parts[0])) out.name = out.name || parts[0];
+      else out.addr = lines[0];
+    } else {
+      out.name = out.name || parts[0];
+      out.addr = parts.slice(1).join(', ');
+    }
+  }
+  // "…, Hà Nội 100000, Vietnam" reads better without the postcode and country
+  out.addr = out.addr
+    .replace(/,?\s*(Vietnam|Việt Nam|Viet Nam)\s*$/i, '')
+    .replace(/\s+\d{5,6}\s*$/, '')
+    .trim()
+    .slice(0, 200);
+  out.name = (out.name || slug).slice(0, 80);
+  if (!out.query) out.query = [out.name, out.addr].filter(Boolean).join(', ');
+  return out;
 }
 function inVietnam(lat, lng) {
   return lat > 8 && lat < 23.5 && lng > 102 && lng < 110;
@@ -5521,11 +5642,10 @@ function whereInput() {
   if (_whereCtl) _whereCtl.abort();
   _whereEmpty = false;
   whereNote('');
-  if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(q)) {
+  const short = (q.match(/https?:\/\/[^\s<>"']+/g) || []).find(isShortMapLink);
+  if (short && !coordsFromLink(q)) {
     whereClose();
-    whereNote(
-      "Short links can't be opened here. In Google Maps, open the place, then copy the full link from your browser's address bar.",
-    );
+    whereShortLink(q, short);
     return;
   }
   const c = coordsFromLink(q);
@@ -5541,7 +5661,7 @@ function whereInput() {
   }
   if (/^https?:\/\//i.test(q)) {
     whereClose();
-    whereNote("We couldn't find a place in that link. Try the full Google Maps link, or type the address.");
+    whereNote("We couldn't find a place in that link. Try typing the address.");
     return;
   }
   if (q.length < 3) {
@@ -5549,6 +5669,40 @@ function whereInput() {
     return;
   }
   _whereTimer = setTimeout(() => wherePhoton(q), 300);
+}
+// A pasted short link (maps.app.goo.gl): open it on our server, then read the
+// place from the full link, or search for its name when it has no coordinates.
+async function whereShortLink(q, short) {
+  whereNote('Opening the link…');
+  const full = await unwrapMapLink(short);
+  const still = () => (document.getElementById('f_where') || {}).value?.trim() === q;
+  if (!still()) return;
+  const info = full ? placeFromShare('', q, full) : null;
+  if (info && info.coords) {
+    if (!inVietnam(info.coords.lat, info.coords.lng)) {
+      whereNote('That link points to a place outside Vietnam.');
+      return;
+    }
+    wherePickPoint(info.coords.lat, info.coords.lng);
+    whereNote('Pin placed from the link. Drag it if it needs adjusting.');
+    return;
+  }
+  if (info && info.query && info.query.length >= 3) {
+    try {
+      const items = await photonPlaces(info.query, map.getCenter());
+      if (!still()) return;
+      if (items.length) {
+        _whereQuery = info.query;
+        whereShow(items);
+        return;
+      }
+    } catch (e) {}
+  }
+  whereNote(
+    full
+      ? "We couldn't find a place in that link. Try typing the address."
+      : "We couldn't open that link right now. Try again, or type the address.",
+  );
 }
 function whereLabel(p) {
   const street = [p.housenumber, p.street].filter(Boolean).join(' ');
@@ -5716,6 +5870,206 @@ function wherePickPoint(lat, lng) {
   if (calm) map.setView([lat, lng], z);
   else map.flyTo([lat, lng], z, { duration: 0.8 });
   addPinMoved(lat, lng);
+}
+/* ── SHARE TO BÁC HƠI ──
+   Installed on Android, Bác Hơi appears in the Share menu (share_target in
+   manifest.json), which opens /?share_title=…&share_text=…&share_url=…
+   (/?share&title=…&text=…&url=… also works, for testing). The place is read from
+   the link or text; a spot within about 50 m opens, otherwise Add a spot opens
+   with the pin and the name and address filled in. The share waits in
+   localStorage (for up to 2 hours) through the age check and signing in. */
+const SHARE_KEY = 'bhShare';
+const SHARE_MAX_AGE = 2 * 3600 * 1000;
+function shareFromUrl() {
+  const p = new URLSearchParams(location.search);
+  const flag = p.has('share');
+  const get = (k) => p.get('share_' + k) || (flag ? p.get(k) : '') || '';
+  if (!flag && !['title', 'text', 'url'].some((k) => p.has('share_' + k))) return false;
+  const raw = { title: get('title'), text: get('text'), url: get('url'), t: Date.now() };
+  ['share', 'share_title', 'share_text', 'share_url'].forEach((k) => p.delete(k));
+  if (flag) ['title', 'text', 'url'].forEach((k) => p.delete(k));
+  const q = p.toString();
+  history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
+  shareSave(raw);
+  return true;
+}
+function shareSave(v) {
+  try {
+    localStorage.setItem(SHARE_KEY, JSON.stringify(v));
+  } catch (e) {}
+}
+function shareGet() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHARE_KEY) || 'null');
+    if (v && Date.now() - v.t < SHARE_MAX_AGE) return v;
+  } catch (e) {}
+  shareClear();
+  return null;
+}
+function shareClear() {
+  try {
+    localStorage.removeItem(SHARE_KEY);
+  } catch (e) {}
+}
+function shareSay(msg) {
+  modal(
+    '<p style="font-size:15px;line-height:1.5;margin:0 0 14px">' +
+      esc(msg) +
+      '</p><button class="btn-gold" style="width:100%" onclick="closeModal()">OK</button>',
+  );
+}
+async function shareRun() {
+  const sh = shareGet();
+  if (!sh) return;
+  if (sh.lat != null) return shareGo(sh); // already found, e.g. back from signing in
+  modal(
+    '<p style="font-size:15px;margin:4px 0;display:flex;gap:8px;align-items:center">' +
+      ic('wait', 'ic-spin') +
+      ' Finding the shared place…</p>',
+  );
+  const info = placeFromShare(sh.title, sh.text, sh.url);
+  let c = info.coords;
+  if (!c && info.shortLink) {
+    const full = await unwrapMapLink(info.shortLink);
+    if (full) {
+      const more = placeFromShare('', '', full);
+      c = more.coords;
+      if (!info.name) info.name = more.name;
+      if (more.query && !more.coords) info.query = more.query;
+    }
+  }
+  if (!shareGet()) return; // cancelled meanwhile
+  if (c) return shareGo({ ...sh, lat: c.lat, lng: c.lng, name: info.name, addr: info.addr });
+  // No location: search for the name and address, but only for a share that came
+  // from a map or has an address ("Check this out" is not a place).
+  if ((info.mapLink || info.addr) && navigator.onLine) {
+    const tries = [info.query, info.addr, info.name && info.addr ? info.name : '']
+      .filter((q, i, a) => q && q.length >= 3 && a.indexOf(q) === i);
+    for (const q of tries) {
+      try {
+        const items = await photonPlaces(q, map.getCenter());
+        if (items.length) return shareAsk(sh, { ...info, query: q }, items.slice(0, 4));
+      } catch (e) {}
+    }
+  }
+  shareClear();
+  shareSay("Couldn't find a place in that link. Try pasting the address in Add a spot.");
+}
+// No coordinates in the share: the top search results for its name and address.
+function shareAsk(sh, info, items) {
+  window._shareChoices = { sh, info, items };
+  modal(
+    '<h2 style="margin:0 0 4px">Is this the place?</h2>' +
+      '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">' +
+      esc(info.query) +
+      '</p><div class="share-choices">' +
+      items
+        .map(
+          (it, i) =>
+            `<button type="button" class="share-choice" onclick="shareChoose(${i})"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</button>`,
+        )
+        .join('') +
+      '</div><button class="btn-line" style="width:100%;margin-top:10px" onclick="shareCancel()">None of these</button>' +
+      '<p class="where-credit" style="margin:8px 0 0">© OpenStreetMap contributors</p>',
+  );
+}
+function shareChoose(i) {
+  const ch = window._shareChoices;
+  const it = ch && ch.items[i];
+  if (!it) return;
+  window._shareChoices = null;
+  shareGo({
+    ...ch.sh,
+    lat: it.lat,
+    lng: it.lng,
+    name: ch.info.name || it.title,
+    addr: ch.info.addr || it.sub || '',
+  });
+}
+function shareCancel() {
+  shareClear();
+  window._shareChoices = null;
+  closeModal();
+}
+function shareGo(pl) {
+  if (!inVietnam(pl.lat, pl.lng)) {
+    shareClear();
+    return shareSay('That place is outside Vietnam. Bác Hơi only has spots in Vietnam.');
+  }
+  // Already on Bác Hơi: the nearest spot within about 50 m (not one that has
+  // closed for good, as a new place may have opened there).
+  let near = null,
+    best = 0.05;
+  spots.forEach((s) => {
+    if (s.status === 'perm_closed') return;
+    const d = dist(pl.lat, pl.lng, s.lat, s.lng);
+    if (d <= best) {
+      best = d;
+      near = s;
+    }
+  });
+  if (near) {
+    shareClear();
+    closeModal();
+    map.setView([near.lat, near.lng], 17);
+    showDetail(near.id);
+    showToast('Already on Bác Hơi');
+    return;
+  }
+  if (!cur) {
+    shareSave(pl); // kept through signing in
+    try {
+      sessionStorage.setItem('bhAfterSignIn', 'share');
+    } catch (e) {}
+    modal(
+      '<h2 style="margin:0 0 8px">Add this place to Bác Hơi?</h2>' +
+        '<p style="font-size:14px;line-height:1.5;margin:0 0 14px">' +
+        (pl.name ? '<b>' + esc(pl.name) + '</b> isn’t' : 'This place isn’t') +
+        ' on the map yet. Sign in to add it, and we’ll keep it ready for you.</p>' +
+        '<button class="btn-gold" style="width:100%" onclick="closeModal();authModal(false)">Sign in</button>' +
+        '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal();authModal(true)">Create an account</button>' +
+        '<button class="btn-line" style="width:100%;margin-top:8px" onclick="shareCancel()">Not now</button>',
+    );
+    return;
+  }
+  shareClear();
+  closeModal();
+  if (draftGet(addDraftKey())) {
+    window._sharePlace = pl;
+    modal(
+      '<h2 style="margin:0 0 8px">Start a new spot?</h2>' +
+        '<p style="font-size:14px;line-height:1.5;margin:0 0 14px">You have a spot you started adding. Replace it with the shared place?</p>' +
+        '<button class="btn-gold" style="width:100%" onclick="closeModal();shareAddSpot(window._sharePlace)">Use the shared place</button>' +
+        '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal();window._sharePlace=null;startAdd()">Keep my draft</button>',
+    );
+    return;
+  }
+  shareAddSpot(pl);
+}
+// Add a spot at the shared place: the pin there, name and address filled in.
+function shareAddSpot(pl) {
+  if (!pl) return;
+  window._sharePlace = null;
+  if (cur) draftClear(addDraftKey());
+  clearEditPin();
+  window._addFormData = { name: pl.name || '', addr: pl.addr || '' };
+  window._addDraftCoords = null;
+  window._pinChecked = false;
+  adding = true;
+  map.setView([pl.lat, pl.lng], 17, { animate: false });
+  // Phones get the Drop a pin banner, which already says to drag the pin.
+  if (isPhoneLayout()) {
+    startPinDrop({ lat: pl.lat, lng: pl.lng });
+    saveAddDraft();
+    return;
+  }
+  navPush('add');
+  openSidebar();
+  placeAddPin(pl.lat, pl.lng);
+  renderAddForm(null, pl.lat.toFixed(5), pl.lng.toFixed(5));
+  saveAddDraft();
+  setTimeout(() => reverseGeocode(pl.lat, pl.lng), 100);
+  showToast('Pin placed from the shared link. Drag it if it needs adjusting.');
 }
 // Fills the address and district from the pin, but never over what someone typed:
 // only when the field is empty or still holds the last auto-filled value.
@@ -12086,7 +12440,15 @@ async function init() {
     history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
     setTimeout(go, 700);
   }
-  if (!deepSpot && !deepList) resumeWork();
+  // Share to Bác Hơi: a new share, or one kept while signing up by email
+  const shared = shareFromUrl();
+  if (shared || (cur && ARRIVED_FROM_EMAIL_CONFIRM && shareGet())) {
+    let ageOk = false;
+    try {
+      ageOk = !!localStorage.getItem('bhAge18');
+    } catch (e) {}
+    if (ageOk) setTimeout(shareRun, 700); // otherwise acceptWelcome() starts it
+  } else if (!deepSpot && !deepList) resumeWork();
 }
 
 /* ============================================================
@@ -13547,6 +13909,7 @@ function afterSignInGo() {
     sessionStorage.removeItem('bhAfterSignIn');
   } catch (e) {}
   if (go === 'delete-account' && cur) setTimeout(showDeleteAccount, 300);
+  if (go === 'share' && cur) setTimeout(shareRun, 300);
 }
 
 /* ============================================================
@@ -13572,7 +13935,15 @@ function acceptWelcome(signIn) {
   } catch (e) {}
   dismissWelcome();
   checkAnnouncement();
-  if (signIn) authModal(false);
+  const share = shareGet();
+  if (signIn) {
+    if (share) {
+      try {
+        sessionStorage.setItem('bhAfterSignIn', 'share');
+      } catch (e) {}
+    }
+    authModal(false);
+  } else if (share) setTimeout(shareRun, 300);
 }
 // One-time celebration after the signup email-confirmation link signs the
 // user in. Waits until the welcome card is out of the way, since it sits in
@@ -13657,8 +14028,12 @@ function showHelp() {
           esc(itx('another')) +
           '</button>',
       ) +
+      s(
+        ic('droppin') + ' Add a spot from Google Maps',
+        '<b>Android</b> (with Bác Hơi installed): open the place in Google Maps, tap <b>Share</b>, then pick <b>Bác Hơi</b>. It opens at that place: the spot if it’s already on the map, or Add a spot with the pin and name filled in.<br><br><b>iPhone</b>: in Google Maps, tap <b>Share</b>, then <b>Copy</b>. Open Add a spot and paste the link in <b>Where is it?</b>',
+      ) +
       s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
-      s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a full Google Maps link, or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
+      s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s(ic('nonla-full') + ' Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
       s(ic('hours-full') + ' Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
       s(ic('review-full') + ' Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as ' + ic('helpful-full') + ' Helpful and reply to them.') +
@@ -13732,7 +14107,7 @@ function showPrivacy() {
         '<b>Who can see your check-ins.</b> Your check-ins are private: other users cannot see which spots you checked in at or when. They can see how many check-ins a spot had this week and when it was last checked in, but not by whom, and any badges you earn. The people who run Bác Hơi can access these records to operate the app.',
       ) +
       _pp(
-        '<b>Adding a spot.</b> When you place a pin, its position is sent to OpenStreetMap\'s address service (Nominatim) to look up the address. If you use "Use my location", that position is your own. What you type in "Where is it?" is sent to Photon, a search service run by komoot, to suggest places, along with the area your map is showing. If Photon finds nothing and you press Enter, it is sent once to OpenStreetMap\'s Nominatim instead. Neither service receives your account details.',
+        '<b>Adding a spot.</b> When you place a pin, its position is sent to OpenStreetMap\'s address service (Nominatim) to look up the address. If you use "Use my location", that position is your own. What you type in "Where is it?" is sent to Photon, a search service run by komoot, to suggest places, along with the area your map is showing. If Photon finds nothing and you press Enter, it is sent once to OpenStreetMap\'s Nominatim instead. Neither service receives your account details. If you paste or share a Google Maps short link, it is sent to our server only to open it and read the place’s location; the link is not stored. If a shared place has no location in it, its name and address are sent to Photon to find it.',
       ) +
       _pp(
         '<b>Searching.</b> What you type in Search is matched against spots on your device. From 3 letters it is also sent to Photon, run by komoot, to suggest places, along with the area your map is showing (or Hanoi). If Photon finds nothing and you press Enter, it is sent once to OpenStreetMap\'s Nominatim instead. Neither service receives your account details.',
@@ -13860,7 +14235,12 @@ function showWelcomeGate() {
     return;
   }
   const params = new URLSearchParams(window.location.search);
-  const deepLink = !!(params.get('spot') || params.get('list') || params.get('account'));
+  const deepLink = !!(
+    params.get('spot') ||
+    params.get('list') ||
+    params.get('account') ||
+    /(^|[?&])share(_|=|&|$)/.test(location.search)
+  );
   const full = !welcomed && !deepLink;
   if (ageOk && !full) {
     maybeShowEmailVerified();
