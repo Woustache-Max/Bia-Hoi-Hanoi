@@ -8,6 +8,22 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.39.0 (2026-12-22, cache v138)
+
+**Changed**
+- **Installing Bác Hơi:** Install app (in the menu), the install banner and Help now show one set of steps, the ones for the phone and browser you're on, instead of everything at once:
+  - iPhone and iPad: up-to-date Safari steps for iOS 26 (the Share button now sits behind ⋯), steps for iOS 18 and earlier, and Chrome on iPhone, with the buttons drawn next to the words.
+  - Android: one Install button when the browser offers it; otherwise steps for Chrome or Samsung Internet, and a line for other browsers.
+  - Inside Zalo, Facebook, Messenger or Instagram: an "Open Bác Hơi in your browser" card first, with Open in Chrome on Android and Copy link everywhere, plus how to leave that app.
+  - On a computer: a QR code that opens bachoi.app on your phone.
+  - "Show steps for another phone" lists every case, for helping a friend.
+- Once it's installed, the menu item and banner go away, and the first open from the home screen says it's there.
+
+**Fixed**
+- The install banner no longer looks squashed on a phone: the line sits above Install and Not now. It shows at most once a week, and stops for good after Not now twice.
+
+---
+
 ## v0.38.0 (2026-12-22, cache v137)
 
 **Added**

@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.38.0';
+const APP_VERSION = '0.39.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -7539,7 +7539,7 @@ function renderDrawer() {
     h += drawerItem('share', 'Share Bác Hơi', 'openShare()');
   }
   if (window.bhCanInstall && window.bhCanInstall())
-    h += drawerItem('install', 'Install the app', 'bhInstall()');
+    h += drawerItem('install', itx('menu'), 'bhInstall()');
   h += drawerItem('help', 'Help &amp; FAQ', 'showHelp()');
   h += drawerItem('info', 'About', 'showAbout()');
   // Settings for everyone; Admin and Sign out only when signed in.
@@ -8341,8 +8341,10 @@ function nativeShare() {
 }
 function renderShareQR() {
   const box = document.getElementById('qrBox');
-  if (!box) return;
-  const url = location.origin + location.pathname;
+  if (box) renderQR(box, location.origin + location.pathname);
+}
+// A QR code for url in box (Share Bác Hơi, and Install on a computer).
+function renderQR(box, url) {
   const go = () => {
     box.innerHTML = '';
     try {
@@ -8354,27 +8356,19 @@ function renderShareQR() {
         colorLight: '#ffffff',
       });
     } catch (e) {
-      box.innerHTML =
-        '<a href="' +
-        url +
-        '" style="word-break:break-all">' +
-        esc(url) +
-        '</a>';
+      box.innerHTML = '<a href="' + esc(url) + '" style="word-break:break-all">' + esc(url) + '</a>';
     }
   };
   if (window.QRCode) {
     go();
     return;
   }
-  box.innerHTML =
-    '<span style="color:var(--muted);font-size:12px">Loading QR…</span>';
+  box.innerHTML = '<span style="color:var(--muted);font-size:12px">Loading QR…</span>';
   const sc = document.createElement('script');
-  sc.src =
-    'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+  sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
   sc.onload = go;
   sc.onerror = () => {
-    box.innerHTML =
-      '<a href="' + url + '" style="word-break:break-all">' + esc(url) + '</a>';
+    box.innerHTML = '<a href="' + esc(url) + '" style="word-break:break-all">' + esc(url) + '</a>';
   };
   document.head.appendChild(sc);
 }
@@ -13628,7 +13622,19 @@ function showHelp() {
       '<h2 style="margin:0 0 4px">' + ic('help-full') + ' Help &amp; FAQ</h2>' +
       '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Everything you can do on Bác Hơi. Tap a topic to expand.</p>' +
       s(ic('info-full') + ' Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely; you only need a free account to add spots, write reviews, or upload photos.') +
-      s(ic('install-full') + ' Install it on your phone', 'Add Bác Hơi to your home screen so it opens full-screen like an app.<br><b>iPhone (Safari):</b> tap the Share button at the bottom of the screen ' + ic('next') + ' “Add to Home Screen” ' + ic('next') + ' Add.<br><b>Android (Chrome):</b> tap the three-dot menu ' + ic('next') + ' “Install app” ' + ic('next') + ' Install.') +
+      // The same steps as Install app in the menu, for this phone and browser.
+      s(
+        ic('install-full') + ' Install it on your phone',
+        '<p class="inst-why">' +
+          esc(itx('why')) +
+          '</p>' +
+          installStepsHTML(installEnv()) +
+          '<p class="inst-note">' +
+          itxHTML(itx('zaloTip')) +
+          '</p><button type="button" class="inst-other" onclick="showInstall();installPicker()">' +
+          esc(itx('another')) +
+          '</button>',
+      ) +
       s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
       s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a full Google Maps link, or move the pin on the map. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s(ic('nonla-full') + ' Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
@@ -13652,6 +13658,7 @@ function showHelp() {
       '<div style="margin-top:14px;text-align:right"><button class="btn-gold btn-sm" onclick="closeModal()">Close</button></div>' +
       '</div>',
   );
+  installQR(); // on a computer, the Install section's QR code
 }
 // webPath: the same text as a public web page (bachoi.app/terms/, /privacy/).
 function policyModal(title, updated, bodyHtml, webPath) {
@@ -14080,98 +14087,480 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-/* ── PWA install prompt ── */
-(function () {
-  // Called after someone saves a spot or checks in. Nothing asks them to install before that.
-  window.offerInstall = function () {};
-  var _deferredPrompt = null;
-  var _offered = false;
-  var _isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  function _showIfOffered() {
-    if (!_offered || (!_isIOS && !_deferredPrompt)) return;
-    var el = document.getElementById('pwaPrompt');
-    if (el) el.classList.add('show');
-  }
-  var _prompted = localStorage.getItem('pwaPrompted');
-  var _installed =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    navigator.standalone;
-  // "Install the app" in the menu, shown when this browser can install it.
-  window.bhCanInstall = function () {
-    return !_installed && (!!_deferredPrompt || _isIOS);
-  };
-  window.bhInstall = function () {
-    if (_deferredPrompt) {
-      _deferredPrompt.prompt();
-      _deferredPrompt.userChoice.then(function () {
-        _deferredPrompt = null;
-      });
-      return;
-    }
-    modal(
-      '<h2 style="margin:0 0 8px">Install Bác Hơi</h2><p style="font-size:14px;line-height:1.5;margin:0 0 14px">In Safari, tap the Share icon, then “Add to Home Screen”.</p><button class="btn-gold" onclick="closeModal()">OK</button>',
-    );
-  };
-  if (_installed || _prompted) {
-    if (!_installed)
-      window.addEventListener('beforeinstallprompt', function (e) {
-        e.preventDefault();
-        _deferredPrompt = e;
-      });
-    return;
-  }
-  window.offerInstall = function () {
-    _offered = true;
-    setTimeout(_showIfOffered, 1500); // let the "saved" or "checked in" message land first
-  };
+/* ============================================================
+   INSTALL — one set of steps for the phone and browser in use
+   ============================================================
+   The menu item, the banner (after saving a spot or checking in) and Help all
+   show the same steps. Which steps: installed, then inside a social app, then
+   Android with the browser's own prompt, Android steps, iPhone/iPad steps, and
+   on a computer a QR code. "Show steps for another phone" lists the rest.
+   Text: English shows. The Vietnamese sits beside it for the language switch
+   later. {dots} {share} {kebab} {burger} become small icons; **x** is bold. */
+const INSTALL_TEXT = {
+  title: { en: 'Install Bác Hơi', vi: 'Cài Bác Hơi' },
+  menu: { en: 'Install app', vi: 'Cài ứng dụng' },
+  why: {
+    en: 'Opens full screen, loads faster and keeps you signed in.',
+    vi: 'Mở toàn màn hình, tải nhanh hơn và giữ bạn luôn đăng nhập.',
+  },
+  banner: {
+    en: 'Add Bác Hơi to your home screen and open it in one tap.',
+    vi: 'Thêm Bác Hơi vào màn hình chính để mở chỉ với một chạm.',
+  },
+  bannerInstall: { en: 'Install', vi: 'Cài đặt' },
+  bannerLater: { en: 'Not now', vi: 'Để sau' },
+  done: {
+    en: 'Bác Hơi is on your home screen. Open it from there next time.',
+    vi: 'Bác Hơi đã có trên màn hình chính. Lần sau hãy mở từ đó nhé.',
+  },
+  cantFind: {
+    en: 'Menus differ between phones. Look for **Add to Home Screen** or **Install** in your browser’s menu.',
+    vi: 'Menu mỗi điện thoại một khác. Hãy tìm **Thêm vào MH chính** hoặc **Cài đặt** trong menu của trình duyệt.',
+  },
+  another: { en: 'Show steps for another phone', vi: 'Xem hướng dẫn cho điện thoại khác' },
+  pickTitle: { en: 'Which phone and browser?', vi: 'Điện thoại và trình duyệt nào?' },
+  installBtn: { en: 'Install', vi: 'Cài đặt' },
+  promptNote: {
+    en: 'Your browser asks to confirm, then Bác Hơi is on your home screen.',
+    vi: 'Trình duyệt sẽ hỏi xác nhận, rồi Bác Hơi sẽ có trên màn hình chính.',
+  },
+  qr: {
+    en: 'Scan with your phone to open Bác Hơi there.',
+    vi: 'Quét bằng điện thoại để mở Bác Hơi trên đó.',
+  },
+  installed: {
+    en: 'Bác Hơi is already installed on this device.',
+    vi: 'Bác Hơi đã được cài trên thiết bị này.',
+  },
+  // A. iPhone and iPad
+  ios26Name: { en: 'iPhone and iPad, Safari (iOS 26 and later)', vi: 'iPhone và iPad, Safari (iOS 26 trở lên)' },
+  ios26: [
+    { en: 'Tap {dots} next to the address bar.', vi: 'Bấm {dots} cạnh thanh địa chỉ.' },
+    { en: 'Tap **Share**.', vi: 'Bấm **Chia sẻ**.' },
+    { en: 'Scroll down and tap **Add to Home Screen**.', vi: 'Kéo xuống và bấm **Thêm vào MH chính**.' },
+    {
+      en: 'Leave **Open as Web App** on, then tap **Add**.',
+      vi: 'Để bật **Mở dưới dạng ứng dụng web**, rồi bấm **Thêm**.',
+    },
+  ],
+  ios18Name: { en: 'iPhone and iPad, Safari (iOS 18 and earlier)', vi: 'iPhone và iPad, Safari (iOS 18 trở về trước)' },
+  ios18: [
+    {
+      en: 'Tap the **Share** button {share} at the bottom of the screen.',
+      vi: 'Bấm nút **Chia sẻ** {share} ở cuối màn hình.',
+    },
+    { en: 'Scroll down and tap **Add to Home Screen**.', vi: 'Kéo xuống và bấm **Thêm vào MH chính**.' },
+    { en: 'Tap **Add**.', vi: 'Bấm **Thêm**.' },
+  ],
+  iosChromeName: { en: 'iPhone and iPad, Chrome', vi: 'iPhone và iPad, Chrome' },
+  iosChrome: [
+    {
+      en: 'Tap the **Share** button {share} in the address bar.',
+      vi: 'Bấm nút **Chia sẻ** {share} trên thanh địa chỉ.',
+    },
+    { en: 'Scroll down and tap **Add to Home Screen**.', vi: 'Kéo xuống và bấm **Thêm vào MH chính**.' },
+    {
+      en: 'Leave **Open as Web App** on if you see it, then tap **Add**.',
+      vi: 'Nếu thấy **Mở dưới dạng ứng dụng web**, hãy để bật, rồi bấm **Thêm**.',
+    },
+  ],
+  iosMissing: {
+    en: '**If Add to Home Screen is missing:** scroll to the bottom of the Share list, tap **Edit Actions**, and add it.',
+    vi: '**Nếu không thấy Thêm vào MH chính:** kéo xuống cuối danh sách Chia sẻ, bấm **Sửa tác vụ**, rồi thêm mục này.',
+  },
+  // B. Android
+  chromeName: { en: 'Android, Chrome', vi: 'Android, Chrome' },
+  chrome: [
+    { en: 'Tap {kebab} at the top right.', vi: 'Bấm {kebab} ở góc trên bên phải.' },
+    {
+      en: 'Tap **Add to home screen** (or **Install app**).',
+      vi: 'Bấm **Thêm vào màn hình chính** (hoặc **Cài đặt ứng dụng**).',
+    },
+    { en: 'Tap **Install**.', vi: 'Bấm **Cài đặt**.' },
+  ],
+  samsungName: { en: 'Android, Samsung Internet', vi: 'Android, Samsung Internet' },
+  samsung: [
+    { en: 'Tap {burger} at the bottom right.', vi: 'Bấm {burger} ở góc dưới bên phải.' },
+    { en: 'Tap **Add page to**, then **Home screen**.', vi: 'Bấm **Thêm trang vào**, rồi chọn **Màn hình chờ**.' },
+    { en: 'Tap **Add**.', vi: 'Bấm **Thêm**.' },
+  ],
+  otherName: { en: 'Android, other browsers', vi: 'Android, trình duyệt khác' },
+  other: {
+    en: 'The menu usually has **Add to home screen**, but the icon may open in that browser rather than as an app. For the full app, open bachoi.app in Chrome.',
+    vi: 'Menu thường có **Thêm vào màn hình chính**, nhưng biểu tượng có thể mở bằng trình duyệt đó chứ không phải như một ứng dụng. Để có ứng dụng đầy đủ, hãy mở bachoi.app bằng Chrome.',
+  },
+  // D. Inside Zalo, Facebook, Messenger or Instagram
+  inappTitle: { en: 'Open Bác Hơi in your browser', vi: 'Mở Bác Hơi bằng trình duyệt' },
+  inappBody: {
+    en: 'You’re inside {app}, which can’t install apps. Open this page in Safari or Chrome, then install it from there.',
+    vi: 'Bạn đang mở trang trong {app}, nơi không cài được ứng dụng. Hãy mở trang này bằng Safari hoặc Chrome, rồi cài từ đó.',
+  },
+  openChrome: { en: 'Open in Chrome', vi: 'Mở bằng Chrome' },
+  copyLink: { en: 'Copy link', vi: 'Sao chép link' },
+  copied: {
+    en: 'Link copied. Paste it into Safari or Chrome.',
+    vi: 'Đã sao chép link. Dán vào Safari hoặc Chrome nhé.',
+  },
+  inZalo: {
+    en: 'Tap {dots} at the top right, then **Open in browser**.',
+    vi: 'Bấm {dots} ở góc trên bên phải, rồi chọn **Mở bằng trình duyệt**.',
+  },
+  inFacebook: {
+    en: 'Tap {dots} at the top right, then **Open in browser** (on iPhone it may say **Open in Safari**).',
+    vi: 'Bấm {dots} ở góc trên bên phải, rồi chọn **Mở bằng trình duyệt** (trên iPhone có thể là **Mở bằng Safari**).',
+  },
+  inMessenger: {
+    en: 'Tap {dots} at the top right, then **Open in browser** (on iPhone it may say **Open in Safari**).',
+    vi: 'Bấm {dots} ở góc trên bên phải, rồi chọn **Mở bằng trình duyệt** (trên iPhone có thể là **Mở bằng Safari**).',
+  },
+  inInstagram: {
+    en: 'Tap {dots} at the top right, then **Open in external browser**.',
+    vi: 'Bấm {dots} ở góc trên bên phải, rồi chọn **Mở bằng trình duyệt ngoài**.',
+  },
+  inOther: {
+    en: 'Tap **Copy link**, open Safari or Chrome, and paste it in the address bar.',
+    vi: 'Bấm **Sao chép link**, mở Safari hoặc Chrome, rồi dán vào thanh địa chỉ.',
+  },
+  inappStepsFor: { en: 'In {app}:', vi: 'Trong {app}:' },
+  zaloTip: {
+    en: 'Use Zalo a lot? Zalo can be set to always open links in your normal browser, in its link settings (**Mở bằng trình duyệt web**).',
+    vi: 'Hay dùng Zalo? Bạn có thể cài Zalo luôn mở link bằng trình duyệt thường, trong phần cài đặt link (**Mở bằng trình duyệt web**).',
+  },
+  desktopName: { en: 'Computer', vi: 'Máy tính' },
+};
+// English for now; the language switch will pick .vi here.
+function itx(key, vars) {
+  const v = INSTALL_TEXT[key];
+  let t = Array.isArray(v) ? '' : (v && v.en) || '';
+  if (vars) Object.keys(vars).forEach((k) => (t = t.split('{' + k + '}').join(vars[k])));
+  return t;
+}
+// A stored line as HTML: **bold**, and the button icons inline.
+function itxHTML(s) {
+  const icon = (name, label) =>
+    '<b class="inst-key" aria-label="' + label + '" role="img">' + ic(name) + '</b>';
+  return esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .split('{dots}')
+    .join(icon('more', 'the ⋯ button'))
+    .split('{share}')
+    .join(icon('ios-share', 'the Share button'))
+    .split('{kebab}')
+    .join(icon('more-vert', 'the ⋮ button'))
+    .split('{burger}')
+    .join(icon('menu', 'the ☰ button'));
+}
 
-  // iOS can't use the auto-install prompt — show Add-to-Home-Screen instructions instead
-  if (_isIOS) {
-    document.addEventListener('DOMContentLoaded', function () {
-      var el = document.getElementById('pwaPrompt');
-      if (!el) return;
-      var t = el.querySelector('.pwa-text');
-      if (t)
-        t.innerHTML =
-          'Install <b>Bác Hơi</b>: in Safari, tap the Share icon, then "Add to Home Screen".';
-      var ib = document.getElementById('pwaInstallBtn');
-      if (ib) ib.style.display = 'none';
+// Where are we? Checked in the spec's order; the first match wins.
+let _installPrompt = null; // the browser's own install prompt (Android, desktop Chrome)
+function installedNow() {
+  try {
+    if (matchMedia('(display-mode: standalone)').matches) return true;
+  } catch (e) {}
+  return navigator.standalone === true;
+}
+function installEnv() {
+  const ua = navigator.userAgent || '';
+  const iPadAsMac = /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 0; // Macs report 0
+  const ios = /iPhone|iPad|iPod/.test(ua) || iPadAsMac;
+  const android = /Android/i.test(ua);
+  if (installedNow()) return { kind: 'installed' };
+  // Each app adds its own tag. Messenger before Facebook: it carries both.
+  const inApp = /Zalo/i.test(ua)
+    ? 'Zalo'
+    : /Messenger|Orca-Android|FB_IAB\/MESSENGER/i.test(ua)
+      ? 'Messenger'
+      : /FBAN|FBAV|FB_IAB|FBIOS/.test(ua)
+        ? 'Facebook'
+        : /Instagram/.test(ua)
+          ? 'Instagram'
+          : '';
+  if (inApp) return { kind: 'inapp', app: inApp, android, ios };
+  if (android && _installPrompt) return { kind: 'prompt' };
+  if (android) {
+    if (/SamsungBrowser/i.test(ua)) return { kind: 'samsung' };
+    if (/Chrome\//.test(ua) && !/OPR\/|Opera|Firefox|EdgA|coc_coc|CocCoc|YaBrowser|UCBrowser/i.test(ua))
+      return { kind: 'chrome' };
+    return { kind: 'other' };
+  }
+  if (ios) {
+    if (/CriOS/.test(ua)) return { kind: 'iosChrome' };
+    // Safari 26 keeps "OS 18_x" in its name; the Version/ number is the real one.
+    const v = /Version\/(\d+)/.exec(ua) || /OS (\d+)_/.exec(ua);
+    if (/FxiOS|EdgiOS|OPiOS/.test(ua)) return { kind: 'iosChrome' };
+    return { kind: v && +v[1] >= 26 ? 'ios26' : 'ios18' };
+  }
+  return { kind: 'desktop' };
+}
+// "Install app" in the menu: until it's installed.
+window.bhCanInstall = function () {
+  return !installedNow();
+};
+
+// The steps for one case, as HTML (the sheet and Help both use it).
+function installStepsHTML(env) {
+  const steps = (key) =>
+    '<ol class="inst-steps">' +
+    INSTALL_TEXT[key].map((s) => '<li><span>' + itxHTML(s.en) + '</span></li>').join('') +
+    '</ol>';
+  const named = (key) => '<div class="inst-for">' + esc(itx(key + 'Name')) + '</div>';
+  const cant = '<p class="inst-note">' + itxHTML(itx('cantFind')) + '</p>';
+  switch (env.kind) {
+    case 'installed':
+      return '<p class="inst-lead">' + esc(itx('installed')) + '</p>';
+    case 'prompt':
+      return (
+        '<button type="button" class="btn-gold inst-big" onclick="installPromptNow()">' +
+        ic('install-full') +
+        ' ' +
+        esc(itx('installBtn')) +
+        '</button><p class="inst-note">' +
+        esc(itx('promptNote')) +
+        '</p>'
+      );
+    case 'chrome':
+    case 'samsung':
+      return named(env.kind) + steps(env.kind) + cant;
+    case 'other':
+      return named('other') + '<p class="inst-lead">' + itxHTML(itx('other')) + '</p>';
+    case 'ios26':
+    case 'ios18':
+    case 'iosChrome':
+      return (
+        named(env.kind) +
+        steps(env.kind) +
+        '<p class="inst-note">' +
+        itxHTML(itx('iosMissing')) +
+        '</p>' +
+        cant
+      );
+    case 'inapp': {
+      const how = { Zalo: 'inZalo', Facebook: 'inFacebook', Messenger: 'inMessenger', Instagram: 'inInstagram' }[env.app] || 'inOther';
+      return (
+        '<div class="inst-card">' +
+        '<div class="inst-card-title">' +
+        ic('link') +
+        ' ' +
+        esc(itx('inappTitle')) +
+        '</div><p>' +
+        esc(itx('inappBody', { app: env.app })) +
+        '</p>' +
+        (env.android
+          ? '<a class="btn-gold inst-big" href="' + esc(chromeIntentUrl()) + '">' + esc(itx('openChrome')) + '</a>'
+          : '') +
+        '<button type="button" class="btn-line inst-big" onclick="installCopyLink()">' +
+        ic('link') +
+        ' ' +
+        esc(itx('copyLink')) +
+        '</button></div>' +
+        '<div class="inst-for">' +
+        esc(itx('inappStepsFor', { app: env.app })) +
+        '</div><p class="inst-lead">' +
+        itxHTML(itx(how)) +
+        '</p>'
+      );
+    }
+    case 'desktop':
+    default:
+      return '<div id="instQr" class="inst-qr"></div><p class="inst-lead inst-center">' + esc(itx('qr')) + '</p>';
+  }
+}
+// Opens this page straight in Chrome on Android.
+function chromeIntentUrl() {
+  return (
+    'intent://' +
+    location.host +
+    location.pathname +
+    location.search +
+    '#Intent;scheme=https;package=com.android.chrome;end'
+  );
+}
+function installCopyLink() {
+  const url = location.origin + location.pathname + location.search;
+  const done = () => showToast(esc(itx('copied')));
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    navigator.clipboard.writeText(url).then(done, () => copyFallback(url, done));
+  else copyFallback(url, done);
+}
+function copyFallback(text, done) {
+  const t = document.createElement('textarea');
+  t.value = text;
+  t.setAttribute('readonly', '');
+  t.style.cssText = 'position:fixed;top:-100px;opacity:0';
+  document.body.appendChild(t);
+  t.select();
+  try {
+    document.execCommand('copy');
+    done();
+  } catch (e) {
+    showToast(esc(text));
+  }
+  t.remove();
+}
+function installQR() {
+  const box = document.getElementById('instQr');
+  if (box) renderQR(box, 'https://bachoi.app');
+}
+function installPromptNow() {
+  if (!_installPrompt) return showInstall(installEnv());
+  const p = _installPrompt;
+  p.prompt();
+  (p.userChoice || Promise.resolve()).then(() => {
+    _installPrompt = null;
+    installBannerHide();
+    if (document.getElementById('modal')) closeModal();
+  });
+}
+
+// The steps sheet. env: a case to show (from "another phone"), or detected.
+function showInstall(env) {
+  env = env || installEnv();
+  if (env.kind === 'prompt' && !env.picked) return installPromptNow();
+  modal(
+    '<div class="inst">' +
+      '<div class="inst-head">' +
+      ic('install-full') +
+      '<div><h2>' +
+      esc(itx('title')) +
+      '</h2><p class="inst-why">' +
+      esc(itx('why')) +
+      '</p></div></div>' +
+      installStepsHTML(env) +
+      '<button type="button" class="inst-other" onclick="installPicker()">' +
+      esc(itx('another')) +
+      '</button>' +
+      '<button type="button" class="btn-line inst-close" onclick="closeModal()">Close</button>' +
+      '</div>',
+  );
+  const m = document.getElementById('modal');
+  if (m) m.classList.add('as-sheet');
+  installQR();
+}
+// "Show steps for another phone": every case, to help a friend.
+function installPicker() {
+  const opts = [
+    ['ios26', itx('ios26Name')],
+    ['ios18', itx('ios18Name')],
+    ['iosChrome', itx('iosChromeName')],
+    ['chrome', itx('chromeName')],
+    ['samsung', itx('samsungName')],
+    ['other', itx('otherName')],
+    ['inapp:Zalo', 'Zalo'],
+    ['inapp:Facebook', 'Facebook'],
+    ['inapp:Messenger', 'Messenger'],
+    ['inapp:Instagram', 'Instagram'],
+    ['desktop', itx('desktopName')],
+  ];
+  const box = document.querySelector('#modal .inst');
+  if (!box) return;
+  box.innerHTML =
+    '<h2 class="inst-pick-title">' +
+    esc(itx('pickTitle')) +
+    '</h2><div class="inst-pick">' +
+    opts
+      .map(
+        (o) =>
+          '<button type="button" class="inst-pick-btn" onclick="installPicked(\'' +
+          o[0] +
+          '\')">' +
+          esc(o[1]) +
+          ic('next') +
+          '</button>',
+      )
+      .join('') +
+    '</div><button type="button" class="btn-line inst-close" onclick="closeModal()">Close</button>';
+  box.scrollTop = 0;
+}
+function installPicked(k) {
+  const env = k.indexOf('inapp:') === 0 ? { kind: 'inapp', app: k.slice(6), android: /Android/i.test(navigator.userAgent) } : { kind: k };
+  env.picked = true;
+  showInstall(env);
+}
+window.bhInstall = function () {
+  showInstall();
+};
+
+// The banner, after saving a spot or checking in. At most once a week, and
+// never again after "Not now" twice. Not on a computer or once installed.
+const INSTALL_BANNER_KEY = 'bhInstallBanner'; // { shown: time, later: count }
+function installBannerState() {
+  try {
+    const st = JSON.parse(localStorage.getItem(INSTALL_BANNER_KEY) || '{}') || {};
+    // The old banner's "dismissed" mark counts as one "Not now".
+    if (!('later' in st) && localStorage.getItem('pwaPrompted')) st.later = 1;
+    return st;
+  } catch (e) {
+    return {};
+  }
+}
+function installBannerSave(st) {
+  try {
+    localStorage.setItem(INSTALL_BANNER_KEY, JSON.stringify(st));
+  } catch (e) {}
+}
+function installBannerHide() {
+  const el = document.getElementById('pwaPrompt');
+  if (el) el.classList.remove('show');
+}
+window.offerInstall = function () {
+  const env = installEnv();
+  if (env.kind === 'installed' || env.kind === 'desktop') return;
+  const st = installBannerState();
+  if ((st.later || 0) >= 2) return;
+  if (st.shown && Date.now() - st.shown < 7 * 86400000) return;
+  // Let the "saved" or "checked in" message land first.
+  setTimeout(() => {
+    const el = document.getElementById('pwaPrompt');
+    if (!el || installedNow()) return;
+    st.shown = Date.now();
+    installBannerSave(st);
+    el.classList.add('show');
+  }, 1500);
+};
+(function () {
+  const ins = document.getElementById('pwaInstallBtn');
+  const later = document.getElementById('pwaDismissBtn');
+  const txt = document.getElementById('pwaText');
+  if (txt) txt.textContent = itx('banner');
+  if (ins) {
+    ins.textContent = itx('bannerInstall');
+    ins.addEventListener('click', () => {
+      installBannerHide();
+      showInstall();
     });
   }
-
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault();
-    _deferredPrompt = e;
-    _showIfOffered();
-  });
-
-  window.addEventListener('appinstalled', function () {
-    var el = document.getElementById('pwaPrompt');
-    if (el) el.classList.remove('show');
-    localStorage.setItem('pwaPrompted', '1');
-  });
-
-  document.addEventListener('DOMContentLoaded', function () {
-    var installBtn = document.getElementById('pwaInstallBtn');
-    var dismissBtn = document.getElementById('pwaDismissBtn');
-    if (installBtn) {
-      installBtn.addEventListener('click', function () {
-        if (!_deferredPrompt) return;
-        _deferredPrompt.prompt();
-        _deferredPrompt.userChoice.then(function (c) {
-          localStorage.setItem('pwaPrompted', '1');
-          var el = document.getElementById('pwaPrompt');
-          if (el) el.classList.remove('show');
-          _deferredPrompt = null;
-        });
-      });
-    }
-    if (dismissBtn) {
-      dismissBtn.addEventListener('click', function () {
-        localStorage.setItem('pwaPrompted', '1');
-        var el = document.getElementById('pwaPrompt');
-        if (el) el.classList.remove('show');
-      });
-    }
-  });
+  if (later) {
+    later.textContent = itx('bannerLater');
+    later.addEventListener('click', () => {
+      const st = installBannerState();
+      st.later = (st.later || 0) + 1;
+      installBannerSave(st);
+      installBannerHide();
+    });
+  }
+})();
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _installPrompt = e;
+  renderDrawerIfOpen();
+});
+// Done: right after installing, and the first time it opens from the home screen.
+window.addEventListener('appinstalled', () => {
+  _installPrompt = null;
+  installBannerHide();
+  if (document.querySelector('#modal .inst')) closeModal();
+  showToast(ic('success-full') + ' ' + esc(itx('done')), 5000);
+  try {
+    localStorage.setItem('bhInstallDone', '1');
+  } catch (e) {}
+  renderDrawerIfOpen();
+});
+(function () {
+  if (!installedNow()) return;
+  let seen = '';
+  try {
+    seen = localStorage.getItem('bhInstallDone');
+    localStorage.setItem('bhInstallDone', '1');
+  } catch (e) {}
+  if (!seen) setTimeout(() => showToast(ic('success-full') + ' ' + esc(itx('done')), 5000), 2500);
 })();

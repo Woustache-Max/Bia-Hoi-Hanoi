@@ -3182,53 +3182,74 @@ details[open] .quest-box {
   border-top: none;
 }
 /* ── PWA install prompt ─────────────────────────────────── */
+/* Install banner: the line on top, the buttons below, so it never squashes
+   on a narrow phone. */
 #pwaPrompt {
   position: fixed;
-  bottom: 82px;
+  bottom: calc(92px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  box-sizing: border-box;
   background: var(--nav-bg);
-  color: #fff;
-  border-radius: var(--r-md);
-  padding: 10px 14px;
+  color: #f6f1e7;
+  border-radius: var(--r-lg);
+  padding: 14px 14px 12px;
   display: none;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 12px;
   z-index: 1700;
-  box-shadow: var(--sh-md);
-  white-space: nowrap;
+  box-shadow: var(--sh-lg);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  max-width: 92vw;
 }
 #pwaPrompt.show {
   display: flex;
+  animation: pwaIn var(--t-enter) var(--ease);
+}
+/* Its own entrance: it's centred with a transform, which popIn would undo. */
+@keyframes pwaIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+#pwaPrompt .pwa-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#pwaPrompt .pwa-ico .ic {
+  width: 30px;
+  height: 30px;
+  color: var(--gold);
 }
 #pwaPrompt .pwa-text {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#pwaPrompt .pwa-btns {
+  display: flex;
+  gap: 8px;
+}
+#pwaPrompt .pwa-btns button {
   flex: 1;
-  min-width: 0;
-  white-space: normal;
-  line-height: 1.35;
+  min-height: 42px;
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
 }
 #pwaPrompt .pwa-install {
   background: var(--gold);
-  color: var(--ink);
+  color: var(--nav-bg);
   border: none;
-  border-radius: var(--r-sm);
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
 }
-#pwaPrompt .pwa-dismiss {
+#pwaPrompt .pwa-later {
   background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 18px;
-  cursor: pointer;
-  padding: 0 2px;
-  line-height: 1;
+  color: #f6f1e7;
+  border: 1px solid rgba(246, 241, 231, 0.3);
 }
 /* was @media (min-width: 681px) */
 :where(html.lay-desk) #pwaPrompt{
@@ -6731,4 +6752,188 @@ img.av-img {
     max-width: 640px;
     margin-left: -320px;
   }
+}
+
+/* ── Install: the steps sheet ─────────────────────────────────────── */
+.inst h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.inst-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.inst-head > .ic {
+  width: 38px;
+  height: 38px;
+  color: var(--gold-dark);
+  flex-shrink: 0;
+}
+.inst-why {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.inst-for {
+  margin: 6px 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.inst-steps {
+  list-style: none;
+  counter-reset: inst;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.inst-steps li {
+  counter-increment: inst;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.inst-steps li::before {
+  content: counter(inst);
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gold);
+  color: var(--nav-bg);
+  font-weight: 800;
+  font-size: 14px;
+}
+.inst-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 4px;
+  margin: 0 2px;
+  vertical-align: middle;
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--ink);
+}
+.inst-key .ic {
+  width: 16px;
+  height: 16px;
+}
+.inst-lead {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.inst-note {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.inst-center {
+  text-align: center;
+}
+.inst-big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.inst-card {
+  padding: 14px;
+  margin: 0 0 14px;
+  border: 1.5px solid var(--gold);
+  border-radius: var(--r-md);
+  background: var(--tint-gold);
+}
+.inst-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.inst-card p {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.inst-qr {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 186px;
+  margin: 4px 0 8px;
+}
+.inst-qr img,
+.inst-qr canvas {
+  padding: 8px;
+  background: #fff;
+  border-radius: var(--r-sm);
+}
+.inst-other {
+  display: block;
+  margin: 4px auto 10px;
+  padding: 8px;
+  background: none;
+  border: none;
+  color: var(--tone-gold);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.inst-close {
+  width: 100%;
+  min-height: 44px;
+}
+.inst-pick-title {
+  margin: 0 0 10px !important;
+}
+.inst-pick {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+}
+.inst-pick-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 4px;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.inst-pick-btn .ic {
+  color: var(--muted);
 }
