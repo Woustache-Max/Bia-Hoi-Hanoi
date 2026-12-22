@@ -8,6 +8,18 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.40.2 (2026-12-22, cache v141)
+
+**Added**
+- **Search on Drop a pin:** on phones, Add a spot now opens with a search box at the top, "Search an address or place". Suggestions appear as you type (from 3 letters, accents optional, like "trinh cong son"): up to 6, nearest to the map first, each with its name, a short address and an icon for a place, street or area. Picking one moves the map there and drops the pin, and the confirm bar shows the place's name. You can still drag the pin or tap the map. A street gets "Found the street. Drag the pin to the exact spot." Pasting a Google Maps link (short links too) works here as well. Use my location and Cancel stay, and the Vietnam-only rule applies to every pin.
+- Drop a pin now says "Search, drag the pin or tap the map, then confirm.", and Help (Adding a spot) mentions the search box.
+
+**Fixed**
+- Google Maps short links: if the link can't be opened (a weak connection, say), the app tries once more, and now says it couldn't open the link instead of "Couldn't find a place in that link".
+- Bus stops and crossings in search results no longer count as streets.
+
+---
+
 ## v0.40.1 (2026-12-22, cache v140)
 
 **Changed**

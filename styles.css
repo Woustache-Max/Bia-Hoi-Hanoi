@@ -2770,6 +2770,116 @@ input.field-bad {
   display: flex;
   gap: 8px;
 }
+/* Drop a pin: search box and suggestions (like Where is it?, on the dark banner) */
+.pds {
+  position: relative;
+}
+.pds-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+}
+.pds-box .ic {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+.pds-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* 16px stops iPhones zooming in on focus */
+}
+.pds-box input::placeholder {
+  color: var(--muted);
+}
+.pds-box:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 30%, transparent);
+}
+.pds-list {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-lg);
+}
+.pds-list[hidden] {
+  display: none;
+}
+.pds-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 10px;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  cursor: pointer;
+  line-height: 1.3;
+}
+.pds-item > .ic {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--muted);
+}
+.pds-txt {
+  min-width: 0;
+}
+.pds-txt b {
+  display: block;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pds-txt span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pds-item:hover,
+.pds-item.on {
+  background: var(--tint-gold);
+}
+.pds-note {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8); /* on the dark banner in both themes */
+  margin-top: 6px;
+}
+.pds-note:empty {
+  display: none;
+}
+#pinConfirmBar .pcb-addr {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 #pinDropBanner .pdb-btns button {
   flex: 1;
   padding: 10px;

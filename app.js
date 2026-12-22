@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.40.1';
+const APP_VERSION = '0.40.2';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -1858,11 +1858,11 @@ function showPinConfirmBar(lat, lng) {
   const ex = document.getElementById('pinConfirmBar');
   if (ex) ex.remove();
   const sub = document.querySelector('#pinDropBanner .pdb-sub');
-  if (sub) sub.textContent = 'Drag the pin or tap the map, then confirm';
+  if (sub) sub.textContent = 'Search, drag the pin or tap the map, then confirm.';
   const bar = document.createElement('div');
   bar.id = 'pinConfirmBar';
   bar.innerHTML = `<div class="pcb-label">${ic('pin-full')} Confirm this location?</div>
-    <div class="pcb-coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
+    ${pdsPinLabel(lat, lng)}<div class="pcb-coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
     <div class="pcb-btns">
       <button class="pcb-confirm" onclick="acceptPin()">${ic('confirm')} Confirm location</button>
       <button class="pcb-move" onclick="movePinAgain()">${ic('movepin')} Move pin</button>
@@ -5357,6 +5357,7 @@ function startPinDrop(at) {
   b.id = 'pinDropBanner';
   b.innerHTML = `<div class="pdb-title">${ic('droppin')} Drop a pin</div>
     <div class="pdb-sub">Drag the pin or tap the map to place your spot</div>
+    ${pdsHTML()}
     <div class="pdb-btns">
       <button class="pdb-use-loc" onclick="useMyLocationForPin()">${ic('locate')} Use my location</button>
       <button class="pdb-cancel" onclick="cancelAdd()">${ic('close')} Cancel</button>
@@ -5553,7 +5554,15 @@ function coordsFromLink(t) {
 function isShortMapLink(u) {
   return /^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i.test(String(u || '').trim());
 }
+// One retry after a network error or a server hiccup, not after a refusal.
 async function unwrapMapLink(u) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await unwrapMapLinkOnce(u);
+    if (r.url || !r.retry) return r.url || null;
+  }
+  return null;
+}
+async function unwrapMapLinkOnce(u) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 8000);
   try {
@@ -5567,11 +5576,11 @@ async function unwrapMapLink(u) {
       body: JSON.stringify({ url: String(u).trim() }),
       signal: ctl.signal,
     });
-    if (!r.ok) return null;
+    if (!r.ok) return { retry: r.status >= 500 || r.status === 429 || r.status === 401 };
     const j = await r.json();
-    return typeof j.url === 'string' && /^https:\/\//.test(j.url) ? j.url : null;
+    return { url: typeof j.url === 'string' && /^https:\/\//.test(j.url) ? j.url : null };
   } catch (e) {
-    return null;
+    return { retry: true };
   } finally {
     clearTimeout(timer);
   }
@@ -5711,7 +5720,7 @@ async function whereShortLink(q, short) {
   whereNote(
     full
       ? "We couldn't find a place in that link. Try typing the address."
-      : "We couldn't open that link right now. Try again, or type the address.",
+      : "We couldn't open that link right now. Check your connection and try again, or type the address.",
   );
 }
 function whereLabel(p) {
@@ -5723,6 +5732,7 @@ function whereLabel(p) {
     .join(', ');
   return { title, sub };
 }
+const HIGHWAY_POINTS = new Set(['bus_stop', 'platform', 'crossing', 'traffic_signals', 'stop', 'give_way', 'street_lamp', 'turning_circle', 'elevator', 'speed_camera', 'milestone']);
 // Places in Vietnam from Photon, near `c` (the map, or Hanoi). Results are cached,
 // so the Search tab and "Where is it?" share one lookup for the same words.
 async function photonPlaces(q, c, signal) {
@@ -5747,7 +5757,15 @@ async function photonPlaces(q, c, signal) {
     .map((f) => {
       const p = f.properties;
       const [lng, lat] = f.geometry.coordinates;
-      return { lat, lng, ...whereLabel(p), street: !p.housenumber && (p.type === 'street' || p.osm_key === 'highway') };
+      // A road, not a bus stop or crossing (those are "highway" points in OSM).
+      const street =
+        !p.housenumber &&
+        (p.type === 'street' || (p.osm_key === 'highway' && !HIGHWAY_POINTS.has(p.osm_value)));
+      const area =
+        !street &&
+        !p.housenumber &&
+        (['city', 'district', 'locality', 'county', 'state'].includes(p.type) || p.osm_key === 'place' || p.osm_key === 'boundary');
+      return { lat, lng, ...whereLabel(p), street, kind: street ? 'street' : area ? 'area' : 'place' };
     });
   _whereCache.set(key, items);
   return items;
@@ -5836,6 +5854,7 @@ async function nominatimPlaces(q, c) {
       title,
       sub: [street !== title ? street : '', a.suburb || a.city_district, a.city || a.state].filter(Boolean).join(', '),
       street: !a.house_number && x.class === 'highway',
+      kind: !a.house_number && x.class === 'highway' ? 'street' : x.class === 'place' || x.class === 'boundary' ? 'area' : 'place',
     };
   });
 }
@@ -5880,6 +5899,220 @@ function wherePickPoint(lat, lng) {
   if (calm) map.setView([lat, lng], z);
   else map.flyTo([lat, lng], z, { duration: 0.8 });
   addPinMoved(lat, lng);
+}
+/* ── DROP A PIN: search ──
+   Phones open Add a spot on Drop a pin. Its search box finds an address or place
+   with the same Photon lookup as "Where is it?" (biased to the map view, else
+   Hanoi), as you type from 3 characters, nearest to the map view first. Picking a
+   result drops the pin there; the person can still drag it or tap the map. A
+   pasted map link works too (the same link reader and short-link opener). */
+let _pdsTimer = null,
+  _pdsCtl = null,
+  _pdsItems = [],
+  _pdsActive = -1,
+  _pdsQuery = '',
+  _pdsEmpty = false;
+const PDS_ICONS = { place: 'pin', street: 'directions', area: 'areas' };
+function pdsHTML() {
+  return `<div class="pds">
+      <div class="pds-box">${ic('search')}<input id="pdsInput" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pdsList" aria-describedby="pdsNote" aria-label="Search an address or place" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search an address or place" oninput="pdsInput()" onkeydown="pdsKey(event)" onblur="setTimeout(pdsClose, 150)"></div>
+      <ul id="pdsList" class="pds-list" role="listbox" aria-label="Places" hidden></ul>
+      <div id="pdsNote" class="pds-note" aria-live="polite"></div>
+    </div>`;
+}
+function pdsNote(msg) {
+  const el = document.getElementById('pdsNote');
+  if (el) el.textContent = msg || '';
+}
+function pdsClose() {
+  const list = document.getElementById('pdsList'),
+    inp = document.getElementById('pdsInput');
+  if (list) {
+    list.hidden = true;
+    list.innerHTML = '';
+  }
+  if (inp) {
+    inp.setAttribute('aria-expanded', 'false');
+    inp.removeAttribute('aria-activedescendant');
+  }
+  _pdsItems = [];
+  _pdsActive = -1;
+}
+function pdsInput() {
+  const q = val('pdsInput').trim();
+  clearTimeout(_pdsTimer);
+  if (_pdsCtl) _pdsCtl.abort();
+  _pdsEmpty = false;
+  pdsNote('');
+  const c = coordsFromLink(q);
+  const short = (q.match(/https?:\/\/[^\s<>"']+/g) || []).find(isShortMapLink);
+  if (c) {
+    pdsClose();
+    if (!inVietnam(c.lat, c.lng)) return pdsNote(VN_ONLY_MSG);
+    return pdsPlace(c.lat, c.lng, '', 'Pin placed from the link. Drag it if it needs adjusting.');
+  }
+  if (short) {
+    pdsClose();
+    return pdsShortLink(q, short);
+  }
+  if (/^https?:\/\//i.test(q)) {
+    pdsClose();
+    return pdsNote("We couldn't find a place in that link. Try typing the address.");
+  }
+  if (q.length < 3) return pdsClose();
+  _pdsTimer = setTimeout(() => pdsSearch(q), 300);
+}
+async function pdsShortLink(q, short) {
+  pdsNote('Opening the link…');
+  const full = await unwrapMapLink(short);
+  if (val('pdsInput').trim() !== q) return;
+  const info = full ? placeFromShare('', q, full) : null;
+  if (info && info.coords) {
+    if (!inVietnam(info.coords.lat, info.coords.lng)) return pdsNote(VN_ONLY_MSG);
+    return pdsPlace(
+      info.coords.lat,
+      info.coords.lng,
+      info.name,
+      'Pin placed from the link. Drag it if it needs adjusting.',
+    );
+  }
+  if (info && info.query && info.query.length >= 3) return pdsSearch(info.query, q);
+  pdsNote(
+    full
+      ? "We couldn't find a place in that link. Try typing the address."
+      : "We couldn't open that link right now. Check your connection and try again, or type the address.",
+  );
+}
+// Nearest to the bias point first, without repeats.
+function pdsSort(items, c) {
+  const seen = new Set();
+  return items
+    .filter((it) => {
+      const k = it.title + '|' + it.sub;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map((it) => ({ ...it, d: dist(c.lat, c.lng, it.lat, it.lng) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 6);
+}
+// typed: what is in the box (a link, when searching a link's place name)
+async function pdsSearch(q, typed) {
+  if (!navigator.onLine) {
+    pdsClose();
+    return pdsNote('Search needs an internet connection.');
+  }
+  const c = placesBias();
+  _pdsCtl = new AbortController();
+  let items;
+  try {
+    items = await photonPlaces(q, c, _pdsCtl.signal);
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    pdsClose();
+    return pdsNote("Search isn't working right now. Try again, or tap the map.");
+  }
+  if (val('pdsInput').trim() !== (typed || q)) return;
+  _pdsQuery = q;
+  if (!items.length) {
+    pdsClose();
+    _pdsEmpty = true;
+    return pdsNote('No places found yet. Press Enter to search more widely, or tap the map.');
+  }
+  pdsShow(pdsSort(items, c));
+}
+function pdsShow(items) {
+  const list = document.getElementById('pdsList'),
+    inp = document.getElementById('pdsInput');
+  if (!list || !inp) return;
+  _pdsItems = items;
+  _pdsActive = -1;
+  list.innerHTML =
+    items
+      .map(
+        (it, i) =>
+          `<li id="pds_${i}" role="option" aria-selected="false" class="pds-item" onmousedown="event.preventDefault()" onclick="pdsPick(${i})">${ic(PDS_ICONS[it.kind] || 'pin')}<span class="pds-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span></li>`,
+      )
+      .join('') + '<li class="where-credit" role="presentation">© OpenStreetMap contributors</li>';
+  list.hidden = false;
+  inp.setAttribute('aria-expanded', 'true');
+  pdsNote('');
+}
+function pdsKey(e) {
+  const n = _pdsItems.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!n) return;
+    e.preventDefault();
+    _pdsActive = (_pdsActive + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+    document.querySelectorAll('#pdsList .pds-item').forEach((li, i) => {
+      li.classList.toggle('on', i === _pdsActive);
+      li.setAttribute('aria-selected', i === _pdsActive ? 'true' : 'false');
+    });
+    document.getElementById('pdsInput').setAttribute('aria-activedescendant', 'pds_' + _pdsActive);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (n) pdsPick(_pdsActive >= 0 ? _pdsActive : 0);
+    else if (_pdsEmpty) pdsNominatim(_pdsQuery);
+  } else if (e.key === 'Escape' && n) {
+    e.preventDefault();
+    pdsClose();
+  }
+}
+// One wider search on Enter, only after Photon found nothing (Nominatim's rules).
+async function pdsNominatim(q) {
+  if (!q) return;
+  _pdsEmpty = false;
+  pdsNote('Searching…');
+  try {
+    const c = placesBias();
+    const items = await nominatimPlaces(q, c);
+    if (!items.length) return pdsNote('No places found. Try a street name, or tap the map.');
+    pdsShow(pdsSort(items, c));
+  } catch (e) {
+    pdsNote("Search isn't working right now. Try again, or tap the map.");
+  }
+}
+function pdsPick(i) {
+  const it = _pdsItems[i];
+  if (!it) return;
+  const label = it.title + (it.sub ? ', ' + it.sub : '');
+  const inp = document.getElementById('pdsInput');
+  if (inp) {
+    inp.value = label;
+    inp.blur(); // the phone keyboard goes away, so the map shows
+  }
+  pdsClose();
+  pdsPlace(
+    it.lat,
+    it.lng,
+    label,
+    it.kind === 'street' ? 'Found the street. Drag the pin to the exact spot.' : 'Drag the pin if it needs adjusting.',
+  );
+}
+// Drops the pin and moves the map there; the confirm bar shows the place's name.
+function pdsPlace(lat, lng, label, note) {
+  window._pdsPin = label ? { lat, lng, label } : null;
+  placeAddPin(lat, lng);
+  const h = document.documentElement.classList;
+  const calm =
+    h.contains('motion-off') ||
+    (!h.contains('motion-on') && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const z = Math.max(map.getZoom(), 17);
+  if (calm) map.setView([lat, lng], z);
+  else map.flyTo([lat, lng], z, { duration: 0.8 });
+  addPinMoved(lat, lng);
+  pdsNote(note || '');
+}
+// The picked place's name for the confirm bar, while the pin is still on it.
+function pdsPinLabel(lat, lng) {
+  const p = window._pdsPin;
+  if (p && p.lat === lat && p.lng === lng) return `<div class="pcb-addr">${esc(p.label)}</div>`;
+  if (p) {
+    window._pdsPin = null; // moved by hand: the name no longer applies
+    pdsNote('');
+  }
+  return '';
 }
 /* ── SHARE TO BÁC HƠI ──
    Installed on Android, Bác Hơi appears in the Share menu (share_target in
@@ -5939,8 +6172,10 @@ async function shareRun() {
   );
   const info = placeFromShare(sh.title, sh.text, sh.url);
   let c = info.coords;
+  let openFailed = false;
   if (!c && info.shortLink) {
     const full = await unwrapMapLink(info.shortLink);
+    openFailed = !full;
     if (full) {
       const more = placeFromShare('', '', full);
       c = more.coords;
@@ -5963,7 +6198,11 @@ async function shareRun() {
     }
   }
   shareClear();
-  shareSay("Couldn't find a place in that link. Try pasting the address in Add a spot.");
+  shareSay(
+    openFailed
+      ? "We couldn't open that Google Maps link right now. Check your connection and share it again, or paste the address in Add a spot."
+      : "Couldn't find a place in that link. Try pasting the address in Add a spot.",
+  );
 }
 // No coordinates in the share: the top search results for its name and address.
 function shareAsk(sh, info, items) {
@@ -14125,7 +14364,7 @@ function showHelp() {
         '<b>Android</b> (with Bác Hơi installed): open the place in Google Maps, tap <b>Share</b>, then pick <b>Bác Hơi</b>. It opens at that place: the spot if it’s already on the map, or Add a spot with the pin and name filled in.<br><br><b>iPhone</b>: in Google Maps, tap <b>Share</b>, then <b>Copy</b>. Open Add a spot and paste the link in <b>Where is it?</b>',
       ) +
       s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
-      s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. Spots can only be added in Vietnam. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
+      s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. On a phone, <b>Drop a pin</b> has a search box too: type an address or place name (accents optional) and pick it from the list. Spots can only be added in Vietnam. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s(ic('nonla-full') + ' Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
       s(ic('hours-full') + ' Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
       s(ic('review-full') + ' Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as ' + ic('helpful-full') + ' Helpful and reply to them.') +
