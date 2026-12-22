@@ -833,11 +833,11 @@ form textarea {
   background: rgba(0, 0, 0, 0.35);
   z-index: 1499;
 }
-@media (max-width: 680px) {
-  .sheet-overlay.on {
-    display: block;
-  }
+/* was @media (max-width: 680px) */
+:where(html.lay-phone) .sheet-overlay.on{
+  display: block;
 }
+
 .modal-bg {
   position: fixed;
   inset: 0;
@@ -1330,11 +1330,11 @@ form textarea {
   flex-shrink: 0;
   min-height: 36px;
 }
-@media (min-width: 681px) {
-  .update-toast {
-    bottom: 24px;
-  }
+/* was @media (min-width: 681px) */
+:where(html.lay-desk) .update-toast{
+  bottom: 24px;
 }
+
 .inline-badges {
   display: inline-flex;
   gap: 2px;
@@ -1937,78 +1937,79 @@ input.field-bad {
     display: none;
   }
 }
-@media (max-width: 680px) {
-  .main {
-    position: relative;
-  }
-  #map {
-    height: 100%;
-    min-height: 0;
-  }
-  #sidebar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    max-width: 100%;
-    height: 72vh;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    box-shadow: var(--sh-sheet);
-    transform: translateY(100%);
-    transition: transform var(--t-exit) var(--ease-in), height var(--t-enter) var(--ease-in-out);
-    z-index: 1500;
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
-  #sidebar.open,
-  #sidebar.peek {
-    transition: transform var(--t-enter) var(--ease), height var(--t-enter) var(--ease-in-out);
-  }
-  #sidebar.open {
-    transform: translateY(0);
-  }
-  #sidebar.peek {
-    transform: translateY(0);
-    height: auto;
-    max-height: 75vh;
-    overflow-y: auto;
-  }
-  #sidebar.peek .toolbar,
-  #sidebar.peek .result-bar {
-    display: none;
-  }
-  #sidebar.peek .sidebar-close {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .mobile-toggle {
-    display: inline-block;
-  }
-  .sidebar-close {
-    display: none;
-  }
-  .sheet-handle {
-    display: block;
-    width: 40px;
-    height: 4px;
-    background: var(--line);
-    border-radius: 2px;
-    margin: 12px auto 4px;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .toolbar {
-    padding-top: 4px;
-    align-items: center;
-  }
-  #app {
-    overflow: hidden;
-  }
+/* was @media (max-width: 680px) */
+:where(html.lay-phone) .main{
+  position: relative;
 }
-@media (max-width: 680px) and (orientation: landscape) {
-  #sidebar {
+:where(html.lay-phone) #map{
+  height: 100%;
+  min-height: 0;
+}
+:where(html.lay-phone) #sidebar{
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 72vh;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: var(--sh-sheet);
+  transform: translateY(100%);
+  transition: transform var(--t-exit) var(--ease-in), height var(--t-enter) var(--ease-in-out);
+  z-index: 1500;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+:where(html.lay-phone) #sidebar.open,
+:where(html.lay-phone) #sidebar.peek{
+  transition: transform var(--t-enter) var(--ease), height var(--t-enter) var(--ease-in-out);
+}
+:where(html.lay-phone) #sidebar.open{
+  transform: translateY(0);
+}
+:where(html.lay-phone) #sidebar.peek{
+  transform: translateY(0);
+  height: auto;
+  max-height: 75vh;
+  overflow-y: auto;
+}
+:where(html.lay-phone) #sidebar.peek .toolbar,
+:where(html.lay-phone) #sidebar.peek .result-bar{
+  display: none;
+}
+:where(html.lay-phone) #sidebar.peek .sidebar-close{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:where(html.lay-phone) .mobile-toggle{
+  display: inline-block;
+}
+:where(html.lay-phone) .sidebar-close{
+  display: none;
+}
+:where(html.lay-phone) .sheet-handle{
+  display: block;
+  width: 40px;
+  height: 4px;
+  background: var(--line);
+  border-radius: 2px;
+  margin: 12px auto 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+:where(html.lay-phone) .toolbar{
+  padding-top: 4px;
+  align-items: center;
+}
+:where(html.lay-phone) #app{
+  overflow: hidden;
+}
+
+/* was @media (max-width: 680px) and (orientation: landscape) */
+@media (orientation: landscape) {
+  :where(html.lay-phone) #sidebar{
     height: 88vh;
   }
 }
@@ -2583,13 +2584,13 @@ input.field-bad {
   max-height: calc(100dvh - 70px);
   overflow-y: auto;
 }
-@media (max-width: 600px) {
-  /* stop above the bottom bar, which sits on top of the header's menus */
-  #userMenu {
-    max-height: calc(100vh - 160px);
-    max-height: calc(100dvh - 160px);
-  }
+/* was @media (max-width: 600px) */
+/* stop above the bottom bar, which sits on top of the header's menus */
+:where(html.lay-compact) #userMenu{
+  max-height: calc(100vh - 160px);
+  max-height: calc(100dvh - 160px);
 }
+
 .menu-sec {
   padding: 10px 15px 4px;
   border-top: 1px solid rgba(255, 255, 255, 0.18);
@@ -2708,13 +2709,13 @@ input.field-bad {
   }
 }
 /* phones: give spot detail and the add and edit forms the room the search bar takes */
-@media (max-width: 680px) {
-  #sidebar:has(.panel.detail, .panel.spot-form) .toolbar,
-  #sidebar:has(.panel.detail, .panel.spot-form) .filters,
-  #sidebar:has(.panel.detail, .panel.spot-form) .result-bar {
-    display: none !important;
-  }
+/* was @media (max-width: 680px) */
+:where(html.lay-phone) #sidebar:has(.panel.detail, :where(html.lay-phone) .panel.spot-form) .toolbar,
+:where(html.lay-phone) #sidebar:has(.panel.detail, :where(html.lay-phone) .panel.spot-form) .filters,
+:where(html.lay-phone) #sidebar:has(.panel.detail, :where(html.lay-phone) .panel.spot-form) .result-bar{
+  display: none !important;
 }
+
 /* edit-a-spot: shown once the pin has moved */
 .pin-moved {
   flex-wrap: wrap;
@@ -3121,36 +3122,36 @@ header,
 .fi-btn.fi-near-on .fi-lbl {
   color: var(--gold);
 }
-@media (max-width: 600px) {
-  .floating-island {
-    display: grid;
-  }
-  #headerAddBtn {
-    display: none;
-  }
-  .mobile-toggle {
-    display: inline-block;
-  }
-  .user-meta {
-    display: none;
-  }
-  .btn-sm {
-    min-height: 44px;
-  }
-  header {
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
-  header .btn-sm {
-    min-height: 34px;
-  }
+/* was @media (max-width: 600px) */
+:where(html.lay-compact) .floating-island{
+  display: grid;
 }
-@media (max-width: 680px) {
-  #sidebarBody {
-    /* the tab bar floats over list sheets */
-    padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
-  }
+:where(html.lay-compact) #headerAddBtn{
+  display: none;
 }
+:where(html.lay-compact) .mobile-toggle{
+  display: inline-block;
+}
+:where(html.lay-compact) .user-meta{
+  display: none;
+}
+:where(html.lay-compact) .btn-sm{
+  min-height: 44px;
+}
+:where(html.lay-compact) header{
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+:where(html.lay-compact) header .btn-sm{
+  min-height: 34px;
+}
+
+/* was @media (max-width: 680px) */
+:where(html.lay-phone) #sidebarBody{
+  /* the tab bar floats over list sheets */
+  padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+}
+
 #fi-add {
   background: var(--gold);
   color: var(--nav-bg) !important;
@@ -3229,16 +3230,16 @@ details[open] .quest-box {
   padding: 0 2px;
   line-height: 1;
 }
-@media (min-width: 681px) {
-  #pwaPrompt {
-    bottom: 24px;
-  }
+/* was @media (min-width: 681px) */
+:where(html.lay-desk) #pwaPrompt{
+  bottom: 24px;
 }
 
+
 /* toolbar buttons that live only on desktop (mobile uses island/menu) */
-@media (max-width: 600px) {
-  .tool-desktop { display: none !important; }
-}
+/* was @media (max-width: 600px) */
+:where(html.lay-compact) .tool-desktop{ display: none !important; }
+
 
 /* spot-list sort chips (Top rated / This week / Newest) */
 .list-sort {
@@ -3875,36 +3876,36 @@ details[open] .quest-box {
   }
 }
 
-@media (max-width: 680px) {
-  #sidebar.spot {
-    height: 35vh;
-    height: 35dvh;
-    min-height: 272px;
-    max-height: none;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    box-shadow: var(--sh-sheet);
-    transition: transform var(--t-enter) var(--ease), height var(--t-enter) var(--ease);
-  }
-  #sidebar.spot.open {
-    height: 94vh;
-    height: 94dvh;
-  }
+/* was @media (max-width: 680px) */
+:where(html.lay-phone) #sidebar.spot{
+  height: 35vh;
+  height: 35dvh;
+  min-height: 272px;
+  max-height: none;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: var(--sh-sheet);
+  transition: transform var(--t-enter) var(--ease), height var(--t-enter) var(--ease);
 }
-@media (min-width: 681px) {
-  .sv-handle,
-  .sv-expand {
-    display: none !important;
-  }
-  .sv-hero {
-    height: 220px;
-  }
-  .sv-hero-empty {
-    height: 110px;
-  }
-  .sv-pad {
-    padding-top: 16px;
-  }
+:where(html.lay-phone) #sidebar.spot.open{
+  height: 94vh;
+  height: 94dvh;
 }
+
+/* was @media (min-width: 681px) */
+:where(html.lay-desk) .sv-handle,
+:where(html.lay-desk) .sv-expand{
+  display: none !important;
+}
+:where(html.lay-desk) .sv-hero{
+  height: 220px;
+}
+:where(html.lay-desk) .sv-hero-empty{
+  height: 110px;
+}
+:where(html.lay-desk) .sv-pad{
+  padding-top: 16px;
+}
+
 
 /* ── Spot sheet: theme colours for the older pieces it contains ──
    These classes are shared with the rest of the app and carry light-only
@@ -4058,13 +4059,13 @@ details[open] .quest-box {
   margin-top: -16px !important;
   margin-bottom: -16px !important;
 }
-@media (min-width: 681px) {
-  /* The search bar is pinned to the top of the list, so only the bottom fades. */
-  #sidebar:not(.spot) {
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
-  }
+/* was @media (min-width: 681px) */
+/* The search bar is pinned to the top of the list, so only the bottom fades. */
+:where(html.lay-desk) #sidebar:not(.spot){
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }
+
 /* Animations setting (account menu). A class on <html>, set in index.html's
    <head> before anything draws:
      motion-system (default, also when there's no class): follow the device's
@@ -4232,11 +4233,11 @@ html.motion-off :not(#splash, #splash *)::after {
   height: 8px;
   border-radius: var(--r-pill);
 }
-@media (min-width: 681px) {
-  .sk-hero {
-    height: 220px;
-  }
+/* was @media (min-width: 681px) */
+:where(html.lay-desk) .sk-hero{
+  height: 220px;
 }
+
 /* Photos: a placeholder in the photo's own box until it has loaded (app.js
    marks it .ph-loaded), then the photo fades in. A photo the browser already
    had shows at once (.ph-instant), so redrawing a view doesn't flicker. */
@@ -4672,14 +4673,14 @@ header .user {
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
 }
-@media (min-width: 681px) {
-  .main {
-    position: relative;
-  }
-  .near-chip {
-    left: calc((100% - min(390px, 44vw)) / 2);
-  }
+/* was @media (min-width: 681px) */
+:where(html.lay-desk) .main{
+  position: relative;
 }
+:where(html.lay-desk) .near-chip{
+  left: calc((100% - min(390px, 44vw)) / 2);
+}
+
 .near-card {
   position: fixed;
   left: 12px;
@@ -4737,11 +4738,11 @@ header .user {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-@media (min-width: 601px) {
-  .near-card {
-    display: none !important;
-  }
+/* was @media (min-width: 601px) */
+:where(html:not(.lay-compact)) .near-card{
+  display: none !important;
 }
+
 
 /* Search tab (phones): Cancel instead of Filters, quick chips, recent searches,
    then spots, then Places. */
@@ -4755,14 +4756,14 @@ header .user {
   font-size: 15px;
   font-weight: 700;
 }
-@media (max-width: 680px) {
-  #sidebar.search-mode .search-cancel {
-    display: inline-flex;
-  }
-  #sidebar.search-mode #filtersBtn {
-    display: none;
-  }
+/* was @media (max-width: 680px) */
+:where(html.lay-phone) #sidebar.search-mode .search-cancel{
+  display: inline-flex;
 }
+:where(html.lay-phone) #sidebar.search-mode #filtersBtn{
+  display: none;
+}
+
 .sx-chips {
   display: flex;
   gap: 8px;
@@ -6283,25 +6284,25 @@ html.drawer-on .drawer .dr-foot {
   padding: 10px 16px 18px;
   background: var(--card);
 }
-@media (max-width: 680px) {
-  .modal-bg.as-sheet {
-    align-items: flex-end;
-    padding: 0;
-  }
-  .as-sheet .modal {
-    width: 100%;
-    max-width: none;
-    max-height: 88vh;
-    max-height: 88dvh;
-    padding-bottom: calc(18px + env(safe-area-inset-bottom));
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    box-shadow: var(--sh-sheet);
-    animation: ffSheetUp var(--t-enter) var(--ease);
-  }
-  .ff-grab {
-    display: block;
-  }
+/* was @media (max-width: 680px) */
+:where(html.lay-phone) .modal-bg.as-sheet{
+  align-items: flex-end;
+  padding: 0;
 }
+:where(html.lay-phone) .as-sheet .modal{
+  width: 100%;
+  max-width: none;
+  max-height: 88vh;
+  max-height: 88dvh;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: var(--sh-sheet);
+  animation: ffSheetUp var(--t-enter) var(--ease);
+}
+:where(html.lay-phone) .ff-grab{
+  display: block;
+}
+
 @keyframes ffSheetUp {
   from {
     transform: translateY(40px);
@@ -6598,4 +6599,136 @@ form .acct-lbl {
   width: 13px;
   height: 13px;
   vertical-align: -2px;
+}
+
+/* The search bar, filters and result line show only with the spot list
+   (see syncListTools in app.js). */
+#sidebar.not-list > .toolbar,
+#sidebar.not-list > .filters,
+#sidebar.not-list > .result-bar {
+  display: none !important;
+}
+
+/* ── Member pictures ─────────────────────────────────────────────────
+   A photo, or a picture from the set (avatarHTML in app.js) on one of the
+   design kit's colours: cream lines, gold beer. 'Light' backgrounds take dark
+   lines and a cream beer so the pour still shows. */
+.av-gen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: #fff6e0;
+}
+.av-gen.av-gen {
+  background: var(--av-bg, var(--line-2));
+}
+.av-gen .ic {
+  width: 64%;
+  height: 64%;
+}
+.av-gen.av-light {
+  color: #241d14;
+  --bh-beer: #fff4d6;
+  --bh-beer-edge: #8a5a00;
+  --bh-bubble: #f2c94c;
+}
+.av-gen.av-none {
+  --av-bg: var(--line-2);
+  color: var(--muted);
+}
+.who-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.av-rv {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.av-rp {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: -4px;
+  margin-right: 5px;
+  display: inline-flex;
+}
+.av-prof {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid var(--gold);
+}
+.av-prof.gold-anim {
+  border: 0;
+}
+.av-thumb.av-gen {
+  border-radius: 50%;
+}
+/* The header's menu button: three lines, with the red dot for unread
+   notifications. Your picture is at the top of the menu. */
+.hdr-menu {
+  position: relative;
+}
+.hdr-av-btn:hover .hdr-menu {
+  background: rgba(245, 179, 1, 0.1);
+}
+
+/* Desktop layout: the side panel can be hidden for a full-screen map
+   (html.side-hidden, the button below the layers button). Phones don't need
+   it: their panel is a sheet that closes. */
+.side-ctl {
+  margin-top: 8px !important;
+}
+html.lay-phone .side-ctl {
+  display: none;
+}
+html.lay-desk.side-hidden #sidebar {
+  display: none;
+}
+.dr-row .dr-row-lbl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dr-row .dr-row-lbl .ic {
+  width: 20px;
+  height: 20px;
+  color: var(--gold);
+}
+/* A faint ring keeps the darkest pictures (squid on near-black) off dark cards. */
+[data-theme='dark'] .av-gen {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+/* A photo shows a soft circle while it loads, never an empty gap. */
+img.av-img {
+  background: var(--line);
+}
+/* Menu icons with a glyph inside a full glass (Help, About): the glyph takes
+   the menu's colour so it reads as cut out of the gold. */
+.dr-item .ic.ic-cut {
+  color: var(--nav-bg);
+}
+/* Phone layout on a wide screen (an iPad in landscape, a big tablet): the
+   sheet (list, search, a spot) stays a readable 640px, centred, instead of
+   stretching across the screen. */
+@media (min-width: 900px) {
+  :where(html.lay-phone) #sidebar {
+    left: 50%;
+    right: auto;
+    width: 640px;
+    max-width: 640px;
+    margin-left: -320px;
+  }
 }

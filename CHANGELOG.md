@@ -8,6 +8,24 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.38.0 (2026-12-22, cache v137)
+
+**Added**
+- **Layout setting:** Settings in the menu now has Layout: Auto, Phone or Desktop, remembered on that device like Animations. Auto gives phones, iPads and other touch tablets the phone layout at any size (full map, tab bar, slide-over menu), and computers with a mouse or trackpad the desktop layout. A screen too narrow for the desktop layout stays on the phone layout and says so.
+- **Full-screen map on desktop:** a new button below the layers button hides the side panel, and brings it back. The app remembers your choice.
+- **Member pictures:** members without a photo get one of 12 pictures (a bia hơi glass, a plastic stool, a nón lá, peanuts, an ice bucket, dried squid and more), each on its own colour. It's chosen from the account, so each member always has the same one, everywhere. Pictures now show on reviews, replies, profiles, the leaderboard, follow suggestions and in Admin. A photo that won't load falls back to the member's picture.
+
+**Changed**
+- The header's menu button is now a menu icon (with the red dot for unread notifications), and your picture is at the top of the menu. A round initial could look like a button: an X read as Close.
+- On an iPad in landscape, the list, search and spot sheets are a readable width, centred, instead of stretching across the screen.
+
+**Fixed**
+- The search bar, filters and "Showing" line appear only with the spot list. They no longer show on profiles, Quests, Latest or the leaderboard, and Clear only clears the search instead of swapping the open panel for the list.
+- Back after closing something with its own button: closing a pop-up, the menu or the sheet with X, Close, Cancel, the handle or a tap outside now removes its step from the Back history, so the next Back always does something.
+- The Help & FAQ, About and Blocked people icons in the menu show their "?", "i" and slash again instead of plain gold circles.
+
+---
+
 ## v0.37.0 (2026-12-22, cache v136)
 
 **Added**

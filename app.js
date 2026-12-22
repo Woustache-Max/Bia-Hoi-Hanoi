@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.37.0';
+const APP_VERSION = '0.38.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -282,6 +282,15 @@ function dbToSpot(s) {
 // on unverified spots, full seal on verified ones.
 // (Kept inside the function: ic() runs at the top of this file, before constants
 // further down exist.)
+// Phone or desktop layout. index.html works it out before the page draws (the
+// Layout setting, then touch or mouse, then width) and puts lay-phone or
+// lay-desk on <html>; lay-compact adds the phone tab bar. These just read it.
+function isPhoneLayout() {
+  return document.documentElement.classList.contains('lay-phone');
+}
+function isCompactLayout() {
+  return document.documentElement.classList.contains('lay-compact');
+}
 function icName(name) {
   if (/-full$/.test(name) || ['nearme', 'helpful', 'like', 'filters', 'verified'].includes(name))
     return name;
@@ -1378,7 +1387,7 @@ function fitMapToSpots() {
   map.invalidateSize();
   map.fitBounds(L.latLngBounds(pts), {
     paddingTopLeft: [24, 24],
-    paddingBottomRight: [24, innerWidth <= 680 ? 90 : 24],
+    paddingBottomRight: [24, isPhoneLayout() ? 90 : 24],
     maxZoom: 15,
     animate: false,
   });
@@ -1392,7 +1401,7 @@ function frameAreaSpots() {
   map.invalidateSize();
   map.fitBounds(L.latLngBounds(pts), {
     paddingTopLeft: [24, 24],
-    paddingBottomRight: [24, innerWidth <= 680 ? 90 : 24],
+    paddingBottomRight: [24, isPhoneLayout() ? 90 : 24],
     maxZoom: 15,
     animate: false,
   });
@@ -1465,7 +1474,7 @@ function svScroller() {
   return document.querySelector('#sidebarBody .sv-scroll');
 }
 function svMobile() {
-  return innerWidth <= 680;
+  return isPhoneLayout();
 }
 // Dims the map behind the mobile sheet: lighter for peek, darker for full.
 function setSheetDim(mode) {
@@ -1548,14 +1557,7 @@ function closeSpotSheet() {
   )
     n++;
   closeSidebar();
-  if (!n) return;
-  _navStack.length -= n;
-  _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
-  window._navSkipPop = true;
-  setTimeout(() => {
-    window._navSkipPop = false;
-  }, 1000);
-  history.go(-n);
+  navTrim(n);
 }
 function svIsPeek() {
   return document.getElementById('sidebar').classList.contains('peek');
@@ -1578,7 +1580,7 @@ function sheetOverlayTap() {
   const sb = document.getElementById('sidebar');
   if (sb.classList.contains('spot') || sb.classList.contains('dsheet'))
     closeSpotSheet();
-  else closeSidebar();
+  else closeSheet();
 }
 // The gallery: dots and counter follow the swipe.
 function svGalScroll(g) {
@@ -1906,7 +1908,7 @@ function setupSwipe() {
         if (sb.classList.contains('open') && _st <= 0) {
           const sv = document.querySelector('#sidebarBody .sv');
           if (sv) collapseToPeek(sv.dataset.spot);
-          else closeSidebar();
+          else closeSheet();
         }
       }
     },
@@ -1930,7 +1932,7 @@ function drawMarkers() {
     const _ptu =
       coverUrl(s) || (s.photos && s.photos.length ? s.photos[0].url : '');
     const popPhoto = _ptu
-      ? `<img class="popup-thumb" src="${esc(_ptu)}" onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" alt="">`
+      ? `<img class="popup-thumb" src="${esc(_ptu)}" onclick="map.closePopup();isPhoneLayout()?peekDetail('${s.id}'):showDetail('${s.id}')" alt="">`
       : '';
     const popOpen = hetBiaActive(s)
       ? '<span style="color:#c62828;font-weight:700;font-size:11px"> · ' + hetBiaLabel(s) + '</span>'
@@ -1941,7 +1943,7 @@ function drawMarkers() {
           : '';
     const popAvg = spotAvg(s);
     m.bindPopup(
-      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(spotTitle(s))}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span class="rate-pill">${scoreGlass(popAvg)}</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details ${ic('next')}</button></div>`,
+      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(spotTitle(s))}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span class="rate-pill">${scoreGlass(popAvg)}</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();isPhoneLayout()?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details ${ic('next')}</button></div>`,
       {
         maxWidth: 220,
         autoPanPaddingBottomRight: L.point(0, 80),
@@ -1971,7 +1973,7 @@ function drawMarkers() {
             esc(spotTitle(s)) +
             '</b><div style="color:#888;font-size:11px;margin:3px 0">' + ic('candle-full') + ' Closed' +
             (s.closedAt ? ' · ' + s.closedAt : '') +
-            '</div><button onclick="map.closePopup();innerWidth<=680?peekDetail(\'' +
+            '</div><button onclick="map.closePopup();isPhoneLayout()?peekDetail(\'' +
             s.id +
             "'):showDetail('" +
             s.id +
@@ -1995,7 +1997,9 @@ function onSearch() {
   if (q.trim()) placeClear(true);
   placesSchedule(q.trim());
   clearTimeout(window._searchT);
-  window._searchT = setTimeout(renderList, 120);
+  window._searchT = setTimeout(() => {
+    if (listShowing() || searchModeOn()) renderList();
+  }, 120);
 }
 function clearSearch() {
   const sb = document.getElementById('searchBox');
@@ -2007,7 +2011,9 @@ function clearSearch() {
     rb.textContent = '';
     rb.classList.remove('show');
   }
-  renderList();
+  // Clear only clears: it redraws the list if that's what's showing, and never
+  // swaps another panel for it.
+  if (listShowing()) renderList();
 }
 function clearFilters() {
   const setV = (id, val) => {
@@ -2382,7 +2388,7 @@ function surpriseSpot() {
   const s = pool[Math.floor(Math.random() * pool.length)];
   if (typeof map !== 'undefined' && map && map.setView)
     map.setView([s.lat, s.lng], 16);
-  if (innerWidth <= 680) peekDetail(s.id);
+  if (isPhoneLayout()) peekDetail(s.id);
   else showDetail(s.id);
 }
 
@@ -2475,7 +2481,30 @@ function renderList(sortByDist) {
 map.on('moveend', () => {
   if (document.getElementById('areaLine')) renderListBody();
 });
-function renderListBody() {
+// The search bar, filters and "Showing N of M" belong to the spot list, so they
+// show only while the panel holds the list. One watcher decides, whatever
+// opened the panel: the list marks the element it drew, anything else replaces it.
+let _listFirst = null;
+function renderListBody(sortByDist) {
+  drawListBody(sortByDist);
+  const body = document.getElementById('sidebarBody');
+  _listFirst = body ? body.firstElementChild : null;
+  syncListTools();
+}
+function listShowing() {
+  const body = document.getElementById('sidebarBody');
+  return !!body && !!_listFirst && body.firstElementChild === _listFirst;
+}
+function syncListTools() {
+  const sb = document.getElementById('sidebar');
+  if (sb) sb.classList.toggle('not-list', !listShowing());
+}
+(function () {
+  const body = document.getElementById('sidebarBody');
+  if (body && window.MutationObserver)
+    new MutationObserver(syncListTools).observe(body, { childList: true });
+})();
+function drawListBody() {
   let list = visibleSpots();
   const q = (document.getElementById('searchBox').value || '').trim();
   const searching = !!q;
@@ -2854,7 +2883,7 @@ async function showDetail(id) {
     localStorage.setItem('bhViewedSpot', '1');
     checkBadges();
   }
-  if (innerWidth <= 680) {
+  if (isPhoneLayout()) {
     if (!svShown(_sd_sb)) svSlideOnly(_sd_sb);
     _sd_sb.classList.add('open');
     setSheetDim('full');
@@ -3250,8 +3279,8 @@ function reviewHTML(s, r) {
   const didI = cur && r.helpful && r.helpful.includes(cur.id);
   const isAnon = !isPerson(r.userId);
   const whoLink = isAnon
-    ? `<span style="color:var(--muted)">${isFormer(r.userId) ? FORMER_MEMBER : 'Anonymous'}</span>`
-    : `<a style="color:inherit;cursor:pointer" onclick="showProfile('${r.userId}')">${crownFor(r.userId)}${esc(r.who)}</a>${inlineBadges(r.userId)}`;
+    ? `<span class="who-link" style="color:var(--muted)">${avatarHTML(null, 'av-rv')}${isFormer(r.userId) ? FORMER_MEMBER : 'Anonymous'}</span>`
+    : `<a class="who-link" style="color:inherit;cursor:pointer" onclick="showProfile('${r.userId}')">${avatarHTML(r.userId, 'av-rv')}${crownFor(r.userId)}${esc(r.who)}</a>${inlineBadges(r.userId)}`;
   const avg = revAvg(r);
   const avgBadge = avg
     ? `<span class="rate-pill">${scoreGlass(avg)}</span>`
@@ -3264,7 +3293,7 @@ function reviewHTML(s, r) {
             ? esc((profilesCache[rep.user_id] || {}).name || 'User')
             : FORMER_MEMBER;
           const own = cur && cur.id === rep.user_id;
-          return `<div class="reply-item"><span class="reply-who">${rn}:</span> ${esc(rep.body)}${own ? ` <button class="vote" style="color:var(--red)" onclick="deleteReply('${rep.id}','${r.id}','${s.id}')">delete</button>` : ''}${!own && cur ? ` <button class="vote vote-more" aria-label="More options for this reply" onclick="contentMenu('reply','${rep.id}','${jsStr(rep.user_id || '')}')">${ic('more')}</button>` : ''}</div>`;
+          return `<div class="reply-item"><span class="reply-who">${avatarHTML(rep.user_id || null, 'av-rp')}${rn}:</span> ${esc(rep.body)}${own ? ` <button class="vote" style="color:var(--red)" onclick="deleteReply('${rep.id}','${r.id}','${s.id}')">delete</button>` : ''}${!own && cur ? ` <button class="vote vote-more" aria-label="More options for this reply" onclick="contentMenu('reply','${rep.id}','${jsStr(rep.user_id || '')}')">${ic('more')}</button>` : ''}</div>`;
         })
         .join('')}</div>`
     : '';
@@ -4895,14 +4924,14 @@ function renderAddForm(editId, lat, lng) {
   // The form fills the sheet on phones, so the tab bar steps aside (closeSidebar
   // and cancelAdd bring it back).
   const _afi = document.getElementById('floatingIsland');
-  if (_afi && innerWidth <= 680) _afi.style.display = 'none';
+  if (_afi && isPhoneLayout()) _afi.style.display = 'none';
   const _fd = window._addFormData || {};
   const body = document.getElementById('sidebarBody');
   body.innerHTML = `<div class="panel spot-form" style="padding-bottom:28px"><form ${s ? '' : 'id="addSpotForm" oninput="saveAddDraft()" onchange="saveAddDraft()"'} onsubmit="return false">
     <span class="back" onclick="${s ? 'cancelEdit()' : 'cancelAdd()'}">${ic('back')} Cancel</span>
     <h2 style="font-size:20px;margin:4px 0 2px;font-weight:800">${s ? 'Edit spot' : 'Add a spot'}</h2>
     <p style="font-size:13px;color:var(--muted);margin:0 0 4px">${s ? 'Update the details below.' : 'Fill in what you know. Every field helps!'}</p>
-    ${!s && innerWidth > 680 ? '<div class="hint" style="margin:8px 0 2px">' + ic('droppin') + ' Drag the pin or click the map to move it.</div>' : ''}
+    ${!s && !isPhoneLayout() ? '<div class="hint" style="margin:8px 0 2px">' + ic('droppin') + ' Drag the pin or click the map to move it.</div>' : ''}
 
     ${s ? '' : whereSearchHTML()}
     <div class="form-sec-title">Basic info</div>
@@ -4954,7 +4983,7 @@ function renderAddForm(editId, lat, lng) {
     <div class="form-section">
       <div><label>Address</label><input id="f_addr" value="${s ? esc(s.address) : ''}" placeholder="Street or nearby landmark"></div>
       ${s ? '' : '<button type="button" class="btn-line btn-sm form-use-loc" onclick="useMyLocationForPin()">' + ic('locate') + ' Use my location</button>'}
-      ${s ? (innerWidth > 680 ? '<div class="hint" style="margin:0">' + ic('droppin') + ' Drag the pin on the map to move this spot.</div>' : '<button type="button" class="btn-line btn-sm" onclick="editPinOnMap()">' + ic('pin-full') + ' Move pin on map</button>') : ''}
+      ${s ? (!isPhoneLayout() ? '<div class="hint" style="margin:0">' + ic('droppin') + ' Drag the pin on the map to move this spot.</div>' : '<button type="button" class="btn-line btn-sm" onclick="editPinOnMap()">' + ic('pin-full') + ' Move pin on map</button>') : ''}
       ${s ? '<div id="f_pin_moved" class="pin-moved" style="display:none"><b>' + ic('pin-full') + ' Pin moved</b><button type="button" onclick="undoEditPin()">Undo</button><button type="button" onclick="updateAddressFromPin()">Update address from pin</button></div>' : ''}
       <div id="f_pin_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">${ic('warning-full')} Pin required${s ? '' : '. Use the ' + ic('pin-full') + ' Change location button above.'}</div>
       <details id="f_coords" class="form-coords">
@@ -5114,7 +5143,7 @@ function restoreAddDraft(d) {
     return;
   }
   // Only the desktop form can move the pin by clicking the map behind it.
-  adding = innerWidth > 680;
+  adding = !isPhoneLayout();
   window._addDraftCoords = d.pin ? [d.pin.lat, d.pin.lng] : null;
   navPush('add');
   openSidebar();
@@ -5134,7 +5163,7 @@ function startAdd(editId) {
   }
   adding = !editId;
   if (!editId) window._pinChecked = false;
-  if (!editId && innerWidth <= 680) {
+  if (!editId && isPhoneLayout()) {
     if (window._addDraftCoords) {
       window._pinChecked = true;
       navPush('add');
@@ -5199,7 +5228,7 @@ function startEditPin(id) {
   if (!s) return;
   window._editPin = { lat: s.lat, lng: s.lng };
   placeAddPin(s.lat, s.lng);
-  if (innerWidth > 680) map.setView([s.lat, s.lng], Math.max(map.getZoom(), 16));
+  if (!isPhoneLayout()) map.setView([s.lat, s.lng], Math.max(map.getZoom(), 16));
 }
 function clearEditPin() {
   if (!window._editPin) return;
@@ -6503,13 +6532,8 @@ async function showProfile(uid) {
   const isOwn = cur && cur.id === uid;
   const isNewcomer = u.role === 'newcomer';
   const hasTitle = !!u.title;
-  const avClass = hasTitle ? ' class="gold-anim"' : '';
-  const avBorder = hasTitle ? '' : 'border:2px solid var(--gold);';
-  const profileThumb = u.avatar_url
-    ? `<img src="${esc(u.avatar_url)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;${avBorder}flex-shrink:0"${avClass} alt="">`
-    : added.length && added[0].photos && added[0].photos.length
-      ? `<img src="${esc(added[0].photos[0].url)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;${avBorder}flex-shrink:0"${avClass} alt="">`
-      : `<div style="width:54px;height:54px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0"${avClass}>${ic('profile', 'ic-av-lg')}</div>`;
+  // Their photo, else their picture from the set (the same one shown everywhere).
+  const profileThumb = avatarHTML(u, 'av-prof' + (hasTitle ? ' gold-anim' : ''));
   const profileLists = await fetchListsFor(uid, isOwn);
   const profileInvites = isOwn ? await referralCount(uid) : 0;
   document.getElementById('sidebarBody').innerHTML = `<div class="panel">
@@ -7356,11 +7380,68 @@ async function logout() {
    The avatar (top right) opens one menu for everything, grouped as You, Explore,
    Bác Hơi and Settings. The app slides left, shrinks and tilts to reveal it on
    the right. Back, Escape, ✕ or a tap on the app closes it. */
+/* Members without a photo get one of these pictures instead of their initial
+   (an initial in a circle could read as a button: an X looked like Close).
+   Picked from their user id, so it's the same everywhere and never changes,
+   with nothing stored. 'light' backgrounds take dark lines and a cream beer. */
+const AVATAR_SET = [
+  ['glass', '#11706c'],
+  ['stool', '#b3452f'],
+  ['nonla', '#3d7a57'],
+  ['cap', '#2f5b8c'],
+  ['tap', '#6a3f8f'],
+  ['peanuts', '#c9602a'],
+  ['icebucket', '#2e2f5c'],
+  ['cards', '#7b4b2a'],
+  ['squid', '#1d1a16'],
+  ['toothpicks', '#6f6c66'],
+  ['pitcher', '#f5b301', 'light'],
+  ['bowl', '#c4844d', 'light'],
+];
+function avFail(img) {
+  const cls = img.className.replace(/\s*av-img/, '');
+  img.outerHTML = avatarHTML({ id: img.getAttribute('data-av') || '' }, cls);
+}
+function avatarPick(id) {
+  // FNV-1a: small and stable across browsers.
+  let h = 2166136261;
+  const str = String(id || '');
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return AVATAR_SET[(h >>> 0) % AVATAR_SET.length];
+}
+// u: a profile ({ id, avatar_url }) or just an id. No id (a former member, or
+// Anonymous) gets a plain grey figure.
 function avatarHTML(u, cls) {
+  if (typeof u === 'string') u = profilesCache[u] || { id: u };
+  // A photo that fails to load (deleted, or a broken link) swaps itself for the
+  // member's picture from the set, so there's never an empty gap.
   if (u && u.avatar_url)
-    return '<img class="' + cls + '" src="' + esc(u.avatar_url) + '" alt="">';
-  const n = ((u && u.name) || '').trim();
-  return '<span class="' + cls + ' av-initial" aria-hidden="true">' + (n ? esc(Array.from(n)[0].toUpperCase()) : ic('profile')) + '</span>';
+    return (
+      '<img class="' +
+      cls +
+      ' av-img" src="' +
+      esc(u.avatar_url) +
+      '" alt="" data-av="' +
+      esc(u.id || '') +
+      '" onerror="avFail(this)">'
+    );
+  if (!u || !isPerson(u.id))
+    return '<span class="' + cls + ' av-gen av-none" aria-hidden="true">' + ic('profile') + '</span>';
+  const a = avatarPick(u.id);
+  return (
+    '<span class="' +
+    cls +
+    ' av-gen' +
+    (a[2] ? ' av-light' : '') +
+    '" style="--av-bg:' +
+    a[1] +
+    '" aria-hidden="true">' +
+    ic(a[0]) +
+    '</span>'
+  );
 }
 function setUserLabel() {
   checkBackupReminder();
@@ -7387,8 +7468,8 @@ function setUserLabel() {
       ? ' <span class="flair" title="' + esc(_flairB.name) + '">' + _flairIcon + '</span>'
       : ' ' + rolePill(cur.role)) +
     '</span>' +
-    '<span class="hdr-av">' +
-    avatarHTML(cur, 'hdr-av-img') +
+    '<span class="hdr-round hdr-menu">' +
+    ic('menu') +
     '<span id="avNotifDot" class="av-dot" style="display:none"></span></span>' +
     '</button>';
   renderDrawerIfOpen();
@@ -7399,7 +7480,10 @@ function drawerItem(icon, label, action, extra) {
     '<button type="button" class="dr-item" onclick="drawerGo(function(){' +
     action +
     '})">' +
-    ic(icon) +
+    // Help, About and Blocked people hold a "?", an "i" or a slash inside a full
+    // glass. Lines are gold in the menu, so the mark is drawn in the menu colour,
+    // cut out of the beer.
+    ic(icon, ['help', 'info', 'blocked'].includes(icon) ? 'ic-cut' : '') +
     '<span class="dr-lbl">' +
     label +
     '</span>' +
@@ -7470,6 +7554,7 @@ function renderDrawer() {
       (dark ? ' on' : '') +
       '" id="dmSwitch" aria-hidden="true"></span></button>';
     h += motionMenuHTML().replace('class="user-menu-row"', 'class="user-menu-row dr-row"');
+    h += layoutMenuHTML();
     if (cur) {
       const sug = distSuggestOn();
       h +=
@@ -7547,7 +7632,7 @@ function drawerGo(fn) {
 // Closes the modal and drops its history entry, then runs fn (a modal button
 // that opens another view, so Back doesn't land on the closed modal).
 function modalGo(fn) {
-  closeModal();
+  modalRemove();
   navLeave('modal', fn);
 }
 // Drops the history entry for sig (if it's on top), then runs fn once it's gone.
@@ -8346,13 +8431,7 @@ function fiNav(tab) {
 // Drops the history entry a view pushed, when it closes some other way than Back.
 function navDrop(sig) {
   if (_navSig !== sig || !_navStack.length) return;
-  _navStack.pop();
-  _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
-  window._navSkipPop = true;
-  setTimeout(() => {
-    window._navSkipPop = false;
-  }, 1000);
-  history.back();
+  navTrim(1);
 }
 
 /* The bar shrinks to an icons-only pill while the map is dragged or a list
@@ -8465,7 +8544,7 @@ function openSearchTab() {
 }
 // Older code paths (and the desktop) still call this.
 function openExplore() {
-  if (innerWidth <= 600) return openSearchTab();
+  if (isCompactLayout()) return openSearchTab();
   navPush('list');
   openSidebar();
   renderList();
@@ -8490,7 +8569,7 @@ function searchQuery() {
 }
 function searchModeOn() {
   const sb = document.getElementById('sidebar');
-  return !!sb && sb.classList.contains('search-mode') && innerWidth <= 680;
+  return !!sb && sb.classList.contains('search-mode') && isPhoneLayout();
 }
 function recentSearches() {
   try {
@@ -8688,7 +8767,7 @@ function placePick(i) {
   setTimeout(() => {
     if (!window._placeOrigin) return;
     const pt = map.latLngToContainerPoint([it.lat, it.lng]);
-    const ty = innerWidth <= 680 ? window.innerHeight * 0.14 : pt.y;
+    const ty = isPhoneLayout() ? window.innerHeight * 0.14 : pt.y;
     if (Math.abs(pt.y - ty) > 20) map.panBy([0, pt.y - ty], { animate: !motionReduced(), duration: 0.3 });
   }, motionReduced() ? 0 : 300);
   renderList();
@@ -8709,7 +8788,7 @@ function placeClear(noRender) {
    Arcs are used only here. On the spot page the bar is hidden, so it rises
    briefly to catch the spot. No motion with Animations off. */
 function saveFly(fromEl) {
-  if (!fromEl || motionReduced() || innerWidth > 600 || !Element.prototype.animate) return;
+  if (!fromEl || motionReduced() || !isCompactLayout() || !Element.prototype.animate) return;
   const isl = document.getElementById('floatingIsland');
   const tab = document.getElementById('fi-saved');
   if (!isl || !tab) return;
@@ -8940,12 +9019,7 @@ function followSuggestHTML() {
       .map((id) => {
         const u = profilesCache[id];
         const nm = u ? esc(u.name) : 'Member';
-        const av =
-          u && u.avatar_url
-            ? '<img class="list-thumb" src="' +
-              esc(u.avatar_url) +
-              '" style="border-radius:50%" alt="">'
-            : '<div class="list-thumb-ph">' + ic('profile-full') + '</div>';
+        const av = avatarHTML(u || id, 'list-thumb av-thumb');
         return (
           '<div class="list-item"><div onclick="showProfile(\'' +
           id +
@@ -9071,7 +9145,7 @@ function nearCircle() {
 }
 function nearFit() {
   if (!window._meCircle) return;
-  const mob = innerWidth <= 600;
+  const mob = isCompactLayout();
   map.fitBounds(window._meCircle.getBounds(), {
     paddingTopLeft: [16, mob ? 70 : 60],
     paddingBottomRight: [16, mob ? 170 : 30],
@@ -9095,7 +9169,7 @@ function nearListRefresh() {
   const body = document.getElementById('sidebarBody');
   if (!sb || !body) return;
   if (body.querySelector('.panel') || sb.classList.contains('spot') || adding) return;
-  if (innerWidth <= 680 && !sb.classList.contains('open')) return;
+  if (isPhoneLayout() && !sb.classList.contains('open')) return;
   renderListBody();
 }
 function nearUI(state) {
@@ -9164,7 +9238,7 @@ function nearRefresh() {
 function nearCardTap() {
   const id = window._nearBest;
   if (!id) return;
-  if (innerWidth <= 680) peekDetail(id);
+  if (isPhoneLayout()) peekDetail(id);
   else showDetail(id);
 }
 
@@ -9585,6 +9659,18 @@ const LayersCtl = L.Control.extend({
   },
 });
 map.addControl(new LayersCtl());
+// Desktop layout: hide or show the side panel (below the layers button).
+const SideCtl = L.Control.extend({
+  options: { position: 'topright' },
+  onAdd() {
+    const el = L.DomUtil.create('div', 'side-ctl');
+    el.innerHTML = '<button type="button" class="layers-btn" id="sideToggle" onclick="toggleSidebarHidden()"></button>';
+    L.DomEvent.disableClickPropagation(el);
+    return el;
+  },
+});
+map.addControl(new SideCtl());
+sideToggleSync();
 function markLayersBtn() {
   const b = document.getElementById('layersBtn');
   if (b) b.classList.toggle('on', !!_distOn);
@@ -9668,7 +9754,7 @@ function distHintMaybe(tries) {
     document.getElementById('modal') ||
     adding ||
     drawerIsOpen() ||
-    (innerWidth <= 680 && svShown(document.getElementById('sidebar')));
+    (isPhoneLayout() && svShown(document.getElementById('sidebar')));
   if (busy) {
     if (tries < 12) setTimeout(() => distHintMaybe(tries + 1), 5000);
     return;
@@ -9903,7 +9989,7 @@ function distFrame(name, pts) {
   map.invalidateSize();
   map.fitBounds(b, {
     paddingTopLeft: [28, 64],
-    paddingBottomRight: [28, innerWidth <= 680 ? 110 : 28],
+    paddingBottomRight: [28, isPhoneLayout() ? 110 : 28],
     maxZoom: 16,
     animate: !motionReduced(),
   });
@@ -10137,7 +10223,7 @@ function distSuggestHide(never) {
    MODAL / SIDEBAR — UI overlay helpers
    ============================================================ */
 function modal(html) {
-  closeModal();
+  modalRemove(); // one pop-up replacing another keeps its Back entry
   navPush('modal');
   window._modalReturnFocus = document.activeElement;
   const bg = document.createElement('div');
@@ -10154,7 +10240,13 @@ function modal(html) {
   const _mc = bg.querySelector('.modal');
   if (_mc) _mc.focus();
 }
+// Closing a pop-up with its own button (X, Close, Cancel, or after an action)
+// also removes the Back entry it added. Back itself uses modalRemove().
 function closeModal() {
+  modalRemove();
+  if (_navSig === 'modal' || _navSig === 'admin') navTrim(1);
+}
+function modalRemove() {
   const m = document.getElementById('modal');
   if (m) m.remove();
   if (window._modalReturnFocus && window._modalReturnFocus.focus) {
@@ -10218,6 +10310,112 @@ function motionMenuHTML() {
     '</div></div>'
   );
 }
+/* ── Layout setting: Auto (default), Phone, Desktop ──
+   Remembered on this device, like Animations. index.html applies it before the
+   page draws (window.bhLayoutApply); this re-applies it on a change, a resize or
+   a rotation, and tidies up when the layout switches. */
+const LAYOUT_KEY = 'bhLayout';
+const LAYOUT_MODES = [
+  ['auto', 'Auto'],
+  ['phone', 'Phone'],
+  ['desktop', 'Desktop'],
+];
+function getLayoutPref() {
+  let m = 'auto';
+  try {
+    m = localStorage.getItem(LAYOUT_KEY) || 'auto';
+  } catch (e) {}
+  return LAYOUT_MODES.some((x) => x[0] === m) ? m : 'auto';
+}
+function layoutMenuHTML() {
+  const m = getLayoutPref();
+  return (
+    '<div class="user-menu-row dr-row" role="group" aria-labelledby="layoutLbl"><span id="layoutLbl" class="dr-row-lbl">' +
+    ic('layout') +
+    ' Layout</span>' +
+    '<div class="motion-seg" id="layoutSeg">' +
+    LAYOUT_MODES.map(
+      (x) =>
+        `<button type="button" data-layout="${x[0]}" data-on="${x[0] === m ? 1 : 0}" aria-pressed="${x[0] === m}" onclick="setLayoutPref('${x[0]}')">${x[1]}</button>`,
+    ).join('') +
+    '</div></div>'
+  );
+}
+function setLayoutPref(m) {
+  if (!LAYOUT_MODES.some((x) => x[0] === m)) return;
+  try {
+    localStorage.setItem(LAYOUT_KEY, m);
+  } catch (e) {}
+  document.querySelectorAll('#layoutSeg [data-layout]').forEach((b) => {
+    const on = b.getAttribute('data-layout') === m;
+    b.setAttribute('data-on', on ? '1' : '0');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  layoutRefresh();
+  // On a narrow screen Desktop has no room, so say why nothing changed.
+  if (m === 'desktop' && isPhoneLayout())
+    showToast('This screen is too narrow for the desktop layout.');
+}
+let _layoutWas = null;
+function layoutRefresh() {
+  const was = _layoutWas;
+  const phone = window.bhLayoutApply ? window.bhLayoutApply() : isPhoneLayout();
+  _layoutWas = phone;
+  if (was === null || was === phone) {
+    if (typeof map !== 'undefined') map.invalidateSize();
+    return;
+  }
+  // Switched: reset the panel to a state that makes sense in the new layout.
+  const sb = document.getElementById('sidebar');
+  if (sb) {
+    sb.classList.remove('peek');
+    sb.style.height = '';
+    sb.style.transition = '';
+  }
+  setSheetDim(null);
+  if (!phone && sb) sb.classList.add('open');
+  if (phone && sb) sb.classList.remove('open');
+  const isl = document.getElementById('floatingIsland');
+  if (isl) isl.style.display = '';
+  setTimeout(() => map.invalidateSize(), 50);
+  sideToggleSync();
+}
+(function () {
+  let t = null;
+  const later = () => {
+    clearTimeout(t);
+    t = setTimeout(layoutRefresh, 150);
+  };
+  window.addEventListener('resize', later);
+  window.addEventListener('orientationchange', later);
+  try {
+    // A keyboard or trackpad attached to a tablet, or taken off.
+    matchMedia('(hover: none) and (pointer: coarse)').addEventListener('change', later);
+  } catch (e) {}
+  _layoutWas = isPhoneLayout();
+  layoutRefresh(); // in case the width wasn't known yet when index.html chose
+})();
+// Desktop: hide the side panel for a full-screen map, and bring it back.
+function toggleSidebarHidden(force) {
+  const h = document.documentElement;
+  const hide = typeof force === 'boolean' ? force : !h.classList.contains('side-hidden');
+  try {
+    localStorage.setItem('bhSideHidden', hide ? '1' : '');
+  } catch (e) {}
+  h.classList.toggle('side-hidden', hide && !isPhoneLayout());
+  sideToggleSync();
+  setTimeout(() => map.invalidateSize(), 30);
+  setTimeout(() => map.invalidateSize(), 320);
+}
+function sideToggleSync() {
+  const b = document.getElementById('sideToggle');
+  if (!b) return;
+  const hidden = document.documentElement.classList.contains('side-hidden');
+  b.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+  b.setAttribute('aria-label', hidden ? 'Show the side panel' : 'Hide the side panel for a full-screen map');
+  b.title = hidden ? 'Show the side panel' : 'Full-screen map';
+  b.innerHTML = ic(hidden ? 'sidebar-show' : 'sidebar-hide');
+}
 function toggleDark() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
@@ -10252,7 +10450,7 @@ function hideSplash() {
 }
 window.hideSplash = hideSplash;
 function goHome() {
-  closeSidebar();
+  closeSheet();
   try {
     clearFilters();
   } catch (e) {}
@@ -10262,7 +10460,7 @@ function goHome() {
 // Opens the list sheet on phones. The tab bar stays up over lists (it hides for a
 // spot or the add-a-spot form); rows fade in one after another on first open.
 function openSidebar() {
-  if (innerWidth <= 680) {
+  if (isPhoneLayout()) {
     const _os = document.getElementById('sidebar');
     if (!_os.classList.contains('open')) window._staggerNext = true;
     window._fiQuietUntil = Date.now() + 400;
@@ -10318,17 +10516,17 @@ document.addEventListener('keydown', (e) => {
   }
   const _esb = document.getElementById('sidebar');
   const _esv = document.querySelector('#sidebarBody .sv');
-  if (innerWidth <= 680 && _esv && _esb.classList.contains('spot')) {
+  if (isPhoneLayout() && _esv && _esb.classList.contains('spot')) {
     if (_esb.classList.contains('peek') || _esb.classList.contains('open'))
       svX(_esv.dataset.spot);
     return;
   }
-  if (innerWidth <= 680 && _esb.classList.contains('open')) closeSidebar();
+  if (isPhoneLayout() && _esb.classList.contains('open')) closeSheet();
 });
 function closeSidebar() {
   const _cs = document.getElementById('sidebar');
   // The spot sheet keeps its height while it slides away.
-  if (innerWidth <= 680 && _cs.classList.contains('spot') && svShown(_cs)) {
+  if (isPhoneLayout() && _cs.classList.contains('spot') && svShown(_cs)) {
     clearTimeout(window._svMotionT);
     _cs.style.height = _cs.getBoundingClientRect().height + 'px';
     _cs.style.transition = 'transform var(--t-exit) var(--ease-in)';
@@ -11019,7 +11217,7 @@ function adminUserRowHTML(u) {
   const uSpots = d.spots.filter((s) => s.created_by === u.id).length;
   const uRevs = d.reviews.filter((r) => r.user_id === u.id).length;
   return `<tr>
-  <td><b>${esc(u.name)}</b></td>
+  <td><span class="who-link">${avatarHTML(u, 'av-rv')}<b>${esc(u.name)}</b></span></td>
   <td>${rolePill(u.role)}</td>
   <td style="color:var(--muted);font-size:12px">${u.since || '–'}</td>
   <td>${uSpots}</td><td>${uRevs}</td>
@@ -11664,7 +11862,7 @@ const DETAIL_SKELETON_HTML =
   '</div></div>';
 function showDetailSkeleton() {
   document.getElementById('sidebarBody').innerHTML = DETAIL_SKELETON_HTML;
-  if (innerWidth <= 680) {
+  if (isPhoneLayout()) {
     const sb = document.getElementById('sidebar');
     sb.classList.remove('peek');
     sb.classList.add('open', 'spot');
@@ -11843,7 +12041,7 @@ async function init() {
   // Keep the detail skeleton up until the spot opens; an unknown spot gets
   // the list instead.
   if (deepSpot && byId(deepSpot)) showDetailSkeleton();
-  else if (deepSpot && innerWidth <= 680) closeSidebar();
+  else if (deepSpot && isPhoneLayout()) closeSidebar();
   if (deepSpot) {
     // Wait a tick for markers to render, then open
     setTimeout(() => {
@@ -12927,7 +13125,7 @@ async function showLeaderboard(tab = 'spots') {
       const badges = inlineBadges(u.id);
       return `<tr onclick="showProfile('${u.id}')">
       <td class="lb-rank">${rankIcon(i)}</td>
-      <td><a style="color:var(--ink);font-weight:600;cursor:pointer">${name}</a>${badges}${profile ? ` ${rolePill(profile.role)}` : ''}</td>
+      <td><a class="who-link" style="color:var(--ink);font-weight:600;cursor:pointer">${avatarHTML(u.id, 'av-rv')}${name}</a>${badges}${profile ? ` ${rolePill(profile.role)}` : ''}</td>
       <td class="lb-score">${u[key]}</td>
     </tr>`;
     })
@@ -13680,9 +13878,54 @@ var _navStack = [];
 // no push happens during the back event). Re-render-safe: same view won't stack entries.
 function navPush(sig) {
   if (sig === _navSig) return;
-  history.pushState({ bhNav: 1 }, '');
+  if (_navPendingBack > 0) {
+    // Something just closed and its entry hasn't been removed yet: reuse it
+    // instead of racing the browser's (async) Back.
+    _navPendingBack--;
+  } else if (_navTraversing) {
+    _navDeferredPush++;
+  } else {
+    history.pushState({ bhNav: 1 }, '');
+  }
   _navStack.push(sig);
   _navSig = sig;
+}
+// Removes the last n history entries we pushed, for things closed with their
+// own button (X, Close, Cancel, the sheet handle) rather than Back, so the next
+// Back isn't spent on something already gone. The browser's Back runs once,
+// after the current task, so a view opened straight after reuses an entry.
+var _navPendingBack = 0;
+var _navTraversing = false;
+var _navDeferredPush = 0;
+function navTrim(n) {
+  n = Math.min(n, _navStack.length);
+  if (n <= 0) return;
+  _navStack.length -= n;
+  _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+  const first = !_navPendingBack;
+  _navPendingBack += n;
+  if (first) setTimeout(navFlush, 0);
+}
+function navFlush() {
+  const n = _navPendingBack;
+  _navPendingBack = 0;
+  if (n <= 0) return;
+  _navTraversing = true;
+  window._navSkipPop = true;
+  history.go(-n);
+  setTimeout(navTraverseDone, 1000); // in case no popstate arrives
+}
+function navTraverseDone() {
+  if (!_navTraversing) return;
+  _navTraversing = false;
+  window._navSkipPop = false;
+  for (; _navDeferredPush > 0; _navDeferredPush--) history.pushState({ bhNav: 1 }, '');
+}
+// The phone sheet closed by its handle, its X, a tap outside or a swipe: every
+// view it held goes, and so do their Back entries.
+function closeSheet() {
+  closeSidebar();
+  if (isPhoneLayout()) navTrim(_navStack.length);
 }
 // In-app back (← links) route through history so the browser stack stays in sync.
 function bhBack() {
@@ -13695,16 +13938,18 @@ function bhBack() {
 // Reset to the map/home view — the ONE stable base a further Back is allowed to exit from.
 function _navHome() {
   clearResume();
-  if (document.getElementById('modal')) closeModal();
-  if (innerWidth <= 680) closeSidebar();
+  if (document.getElementById('modal')) modalRemove();
+  if (isPhoneLayout()) closeSidebar();
   renderList();
   _navSig = '';
   _navStack = [];
+  _navPendingBack = 0;
 }
 window.addEventListener('popstate', function () {
   // closeSpotSheet() already trimmed _navStack for this jump.
   if (window._navSkipPop) {
     window._navSkipPop = false;
+    navTraverseDone();
     return;
   }
   var _popped = _navStack.pop();
@@ -13716,14 +13961,14 @@ window.addEventListener('popstate', function () {
   var modalEl = document.getElementById('modal');
   if (modalEl) {
     // Only the modal goes away — whatever view was open underneath is untouched.
-    closeModal();
+    modalRemove();
     _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
     return;
   }
   // Back from a spot's full view to the peek it was opened from.
   var _top = _navStack[_navStack.length - 1] || '';
   if (
-    innerWidth <= 680 &&
+    isPhoneLayout() &&
     _top.indexOf('peek:') === 0 &&
     _popped === 'detail:' + _top.slice(5) &&
     byId(_top.slice(5))
@@ -13735,7 +13980,7 @@ window.addEventListener('popstate', function () {
   // Back from a peek closes the sheet rather than drawing a list into it.
   var _psb = document.getElementById('sidebar');
   if (
-    innerWidth <= 680 &&
+    isPhoneLayout() &&
     _popped &&
     /^(peek|dist):/.test(_popped) &&
     _psb.classList.contains('peek')
@@ -13752,7 +13997,7 @@ window.addEventListener('popstate', function () {
   }
   clearResume(); // the user chose to leave; the draft stays for when they return
   if (!_navStack.length) {
-    if (innerWidth <= 680) closeSidebar();
+    if (isPhoneLayout()) closeSidebar();
     renderList();
     _navSig = '';
     return;
