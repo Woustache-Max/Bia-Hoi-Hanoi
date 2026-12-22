@@ -1223,7 +1223,7 @@ form textarea {
 }
 .seg button.on {
   background: var(--gold);
-  color: var(--ink);
+  color: var(--nav-bg); /* dark on gold in both themes */
 }
 .pill {
   font-size: 11px;
@@ -1231,7 +1231,7 @@ form textarea {
   border-radius: var(--r-pill);
   font-weight: 700;
   background: var(--gold);
-  color: var(--ink);
+  color: var(--nav-bg); /* dark on gold in both themes */
 }
 .badge-grid {
   display: flex;
@@ -1518,8 +1518,8 @@ form textarea {
   box-shadow: var(--sh-gold);
 }
 .welcome-card .btn-welcome:hover {
-  background: var(--gold-dark);
-  color: #fff;
+  background: #ffc41f; /* like .btn-gold:hover; white on gold was hard to read */
+  color: #000;
 }
 .welcome-card .btn-welcome-2 {
   width: 100%;
@@ -2721,7 +2721,7 @@ input.field-bad {
 }
 .pcb-confirm {
   background: var(--gold);
-  color: var(--ink);
+  color: var(--nav-bg); /* dark on gold in both themes */
 }
 .pcb-move {
   background: var(--line);
@@ -2755,7 +2755,7 @@ input.field-bad {
 }
 .pdb-use-loc {
   background: var(--gold);
-  color: var(--ink);
+  color: var(--nav-bg); /* dark on gold in both themes */
 }
 .pdb-cancel {
   background: rgba(255, 255, 255, 0.15);
@@ -3626,6 +3626,9 @@ details[open] .quest-box {
 }
 .sv-thumb-ph {
   cursor: default;
+}
+.sv-thumb-ph .ic {
+  color: var(--nav-bg); /* sits on the gold gradient: dark lines, not gold on gold */
 }
 #sidebar:not(.peek) .sv-thumb {
   display: none;
@@ -5665,6 +5668,12 @@ html.drawer-on .drawer .dr-foot {
   font-size: 12px;
   font-weight: 800;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+}
+/* A light district colour (Hoàn Kiếm's gold) takes dark text instead of white */
+.dpin-n.on-light,
+.dpin-mark.on-light {
+  color: var(--nav-bg);
+  text-shadow: none;
 }
 .dpin-mark .ic {
   width: 14px;

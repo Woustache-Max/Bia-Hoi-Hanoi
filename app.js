@@ -1971,7 +1971,7 @@ function drawMarkers() {
           : '';
     const popAvg = spotAvg(s);
     m.bindPopup(
-      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(spotTitle(s))}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span class="rate-pill">${scoreGlass(popAvg)}</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();isPhoneLayout()?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--ink);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details ${ic('next')}</button></div>`,
+      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(spotTitle(s))}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span class="rate-pill">${scoreGlass(popAvg)}</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();isPhoneLayout()?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--nav-bg);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details ${ic('next')}</button></div>`,
       {
         maxWidth: 220,
         autoPanPaddingBottomRight: L.point(0, 80),
@@ -7162,7 +7162,7 @@ async function showProfile(uid) {
               s.id +
               "')\"><div style='position:relative;flex-shrink:0'>" +
               (s.verified
-                ? "<span style='position:absolute;top:2px;left:2px;font-size:10px;background:var(--gold);border-radius:3px;padding:0 3px;font-weight:700'>" + ic('confirm') + "</span>"
+                ? "<span style='position:absolute;top:2px;left:2px;font-size:10px;background:var(--gold);color:var(--nav-bg);border-radius:3px;padding:0 3px;font-weight:700'>" + ic('confirm') + "</span>"
                 : '') +
               th +
               '</div><div class="list-text"><h3>' +
@@ -9266,11 +9266,11 @@ async function showWhatsNew() {
   const seg =
     '<div style="display:flex;gap:6px;padding:8px 14px 6px">' +
     '<button onclick="setFeedTab(\'everyone\')" style="flex:1;padding:6px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:' +
-    (tab === 'everyone' ? 'var(--gold)' : 'transparent') +
-    ';color:var(--ink)">Everyone</button>' +
+    (tab === 'everyone' ? 'var(--gold);color:var(--nav-bg)' : 'transparent;color:var(--ink)') +
+    '">Everyone</button>' +
     '<button onclick="setFeedTab(\'following\')" style="flex:1;padding:6px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:' +
-    (tab === 'following' ? 'var(--gold)' : 'transparent') +
-    ';color:var(--ink)">Following</button>' +
+    (tab === 'following' ? 'var(--gold);color:var(--nav-bg)' : 'transparent;color:var(--ink)') +
+    '">Following</button>' +
     '</div>';
   const head =
     '<div style="padding:12px 14px 2px;text-align:center">' +
@@ -9638,6 +9638,8 @@ const DISTRICT_COLORS = {
   'Tây Hồ': '#3d8eb9',
   'Thanh Xuân': '#6d9dc5',
 };
+// District colours too light for white text on them (gold): their pins use dark text.
+const DISTRICT_LIGHT = new Set(['Hoàn Kiếm']);
 // From this zoom (street level) the district pins give way to the spots.
 const DIST_ZOOM = 14;
 const AREA_BADGES = ['district_explorer', 'all_districts'];
@@ -9894,11 +9896,12 @@ function distPinHTML(name, st) {
   const look = distLook(name, st);
   const n = st.shown[name].length;
   const visited = look === 'been' && st.been;
+  const light = DISTRICT_LIGHT.has(name) ? ' on-light' : '';
   const mark = visited
-    ? '<span class="dpin-mark" aria-hidden="true">' + ic('confirm') + '</span>'
+    ? '<span class="dpin-mark' + light + '" aria-hidden="true">' + ic('confirm') + '</span>'
     : look === 'empty'
       ? ''
-      : '<span class="dpin-n">' + n + '</span>';
+      : '<span class="dpin-n' + light + '">' + n + '</span>';
   const sub = visited
     ? 'Visited · ' + nSpots(n)
     : look === 'empty'
@@ -13524,8 +13527,8 @@ async function showLeaderboard(tab = 'spots') {
     ${
       cur
         ? `<div style="display:flex;gap:6px;margin:8px 0 4px">
-      <button onclick="setLbScope('all')" style="flex:1;padding:5px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:${scope === 'all' ? 'var(--gold)' : 'transparent'};color:var(--ink)">Everyone</button>
-      <button onclick="setLbScope('following')" style="flex:1;padding:5px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:${scope === 'following' ? 'var(--gold)' : 'transparent'};color:var(--ink)">Following</button>
+      <button onclick="setLbScope('all')" style="flex:1;padding:5px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:${scope === 'all' ? 'var(--gold);color:var(--nav-bg)' : 'transparent;color:var(--ink)'}">Everyone</button>
+      <button onclick="setLbScope('following')" style="flex:1;padding:5px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:${scope === 'following' ? 'var(--gold);color:var(--nav-bg)' : 'transparent;color:var(--ink)'}">Following</button>
     </div>`
         : ''
     }
