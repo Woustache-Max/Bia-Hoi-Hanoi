@@ -1665,6 +1665,39 @@ input.field-bad {
   display: flex;
   justify-content: space-between;
 }
+/* Dark basemap: CARTO Voyager turned dark (see BASEMAPS in app.js). The base is tuned
+   so the land lands on --paper's warm grey; the names get their own filter so they
+   come out cream on a dark halo. These classes only exist while dark mode is on. */
+.bm-dark-base {
+  filter: invert(1) hue-rotate(180deg) contrast(0.8) brightness(1.05) sepia(0.3);
+}
+.bm-dark-labels {
+  /* grayscale first, so house numbers come out cream like the names, not gold like a pin */
+  filter: invert(1) hue-rotate(180deg) grayscale(1) brightness(2) sepia(0.35) contrast(1.15);
+}
+[data-theme='dark'] .leaflet-container {
+  background: var(--paper);
+}
+/* Dark zoom buttons, styled like the layers button */
+[data-theme='dark'] .leaflet-bar {
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-md);
+  overflow: hidden;
+}
+[data-theme='dark'] .leaflet-bar a {
+  background: var(--card);
+  color: var(--ink);
+  border-bottom-color: var(--line-2);
+}
+[data-theme='dark'] .leaflet-bar a:hover {
+  background: var(--accent-soft);
+}
+[data-theme='dark'] .leaflet-bar a.leaflet-disabled {
+  background: var(--card);
+  color: var(--muted);
+  opacity: 0.6;
+}
 .leaflet-popup-content {
   font-family: inherit;
   margin: 10px 12px;

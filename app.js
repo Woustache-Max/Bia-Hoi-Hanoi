@@ -1349,17 +1349,45 @@ const map = L.map('map').setView(HANOI, 13);
 // It then asks about the marker's missing parent, and the throw stops spots opening.
 const _mapHasLayer = map.hasLayer;
 map.hasLayer = (layer) => !!layer && _mapHasLayer.call(map, layer);
+/* Basemap. Every tile setting lives in BASEMAPS, so the map style can be changed in
+   one place. Light is CARTO Voyager as it comes. Dark is the same Voyager split into
+   its base and label layers, each darkened by its own CSS filter (.bm-dark-base and
+   .bm-dark-labels in styles.css), so the land matches the app's warm grey and the
+   street names stay bright. The filters only exist in dark mode. */
 const CARTO_ATTR =
   '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/">CARTO</a>';
-const tileLight = L.tileLayer(
-  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_4g01_1_a710462f6b36314120ec668e',
-  { maxZoom: 20, maxNativeZoom: 18, attribution: CARTO_ATTR },
-);
-const tileDark = L.tileLayer(
-  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_4g01_1_a710462f6b36314120ec668e',
-  { maxZoom: 20, maxNativeZoom: 18, attribution: CARTO_ATTR },
-);
-(localStorage.getItem('theme') === 'dark' ? tileDark : tileLight).addTo(map);
+const cartoTiles = (style) =>
+  'https://{s}.basemaps.cartocdn.com/rastertiles/' +
+  style +
+  '/{z}/{x}/{y}{r}.png?key=cb1_4g01_1_a710462f6b36314120ec668e';
+const TILE_OPTS = { maxZoom: 20, maxNativeZoom: 18, attribution: CARTO_ATTR };
+// Map names sit over the districts tints (350) and under circles and pins (400+).
+const _labelPane = map.createPane('mapLabels');
+_labelPane.style.zIndex = 360;
+_labelPane.style.pointerEvents = 'none';
+const BASEMAPS = {
+  light: () => L.tileLayer(cartoTiles('voyager'), TILE_OPTS),
+  dark: () =>
+    L.layerGroup([
+      L.tileLayer(cartoTiles('voyager_nolabels'), { ...TILE_OPTS, className: 'bm-dark-base' }),
+      L.tileLayer(cartoTiles('voyager_only_labels'), {
+        ...TILE_OPTS,
+        pane: 'mapLabels',
+        className: 'bm-dark-labels',
+      }),
+    ]),
+};
+const _basemaps = {};
+let _basemapOn = null;
+function setBasemap(theme) {
+  const key = theme === 'dark' ? 'dark' : 'light';
+  const next = _basemaps[key] || (_basemaps[key] = BASEMAPS[key]());
+  if (_basemapOn === next) return;
+  if (_basemapOn) map.removeLayer(_basemapOn);
+  next.addTo(map);
+  _basemapOn = next;
+}
+setBasemap(localStorage.getItem('theme'));
 const cluster = L.markerClusterGroup({
   maxClusterRadius: 45,
   iconCreateFunction(c) {
@@ -10416,13 +10444,7 @@ function toggleDark() {
   const _dm = document.getElementById('dmSwitch');
   if (_dm) _dm.classList.toggle('on', !dark);
   localStorage.setItem('theme', dark ? 'light' : 'dark');
-  if (dark) {
-    map.removeLayer(tileDark);
-    tileLight.addTo(map);
-  } else {
-    map.removeLayer(tileLight);
-    tileDark.addTo(map);
-  }
+  setBasemap(dark ? 'light' : 'dark');
   if (_distShapes) distRender();
 }
 (function () {
