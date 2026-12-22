@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.36.0';
+const APP_VERSION = '0.37.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -759,7 +759,8 @@ async function checkIn(spotId) {
 function dbToReview(r) {
   return {
     id: r.id,
-    userId: r.user_id || 'anon',
+    // A deleted account's reviews share a tag, so the score rules still apply.
+    userId: r.user_id || (r.former_key ? 'former:' + r.former_key : 'anon'),
     who: r.who || 'Anonymous',
     ratings: r.ratings || {},
     txt: r.txt || '',
@@ -1003,7 +1004,8 @@ async function loadNotifs() {
     .eq('user_id', cur.id)
     .order('created_at', { ascending: false })
     .limit(50);
-  notifs = data || [];
+  // Nothing caused by someone you've blocked (older ones, from before the block).
+  notifs = (data || []).filter((n) => !isBlocked(n.actor_id));
   updateBell();
   celebrateVerified();
 }
@@ -1605,8 +1607,8 @@ function svGalleryHTML(s) {
     return '<div class="sv-hero sv-hero-empty"><div class="sv-hero-ph"><span class="sv-hero-ph-icon" aria-hidden="true">' + ic('glass') + '</span><span>No photos yet</span></div></div>';
   // Cover first; each slide keeps its index in s.photos for the photo viewer.
   const order = photos.map((p, i) => i);
-  const ci = s.cover_photo_url
-    ? photos.findIndex((p) => p.url === s.cover_photo_url)
+  const ci = coverUrl(s)
+    ? photos.findIndex((p) => p.url === coverUrl(s))
     : -1;
   if (ci > 0) order.unshift(order.splice(ci, 1)[0]);
   const n = order.length;
@@ -1684,7 +1686,7 @@ function spotViewHTML(s) {
     .filter(Boolean)
     .join(' · ');
   const cover =
-    s.cover_photo_url || (s.photos && s.photos.length ? s.photos[0].url : '');
+    coverUrl(s) || (s.photos && s.photos.length ? s.photos[0].url : '');
   const coverIdx = s.photos
     ? Math.max(
         0,
@@ -1718,10 +1720,15 @@ function spotViewHTML(s) {
     distStr ? ['Distance', distStr] : null,
   ].filter(Boolean);
   const addedBy =
-    s.createdBy && s.createdBy !== 'anon' && s.createdBy !== 'seed'
-      ? userById(s.createdBy)
-      : null;
-  const namedBy = s.nickname && s.nicknameBy ? userById(s.nicknameBy) : null;
+    isPerson(s.createdBy) && !isBlocked(s.createdBy) ? userById(s.createdBy) : null;
+  const addedPlain = isFormer(s.createdBy)
+    ? FORMER_MEMBER
+    : isBlocked(s.createdBy)
+      ? 'A member'
+      : 'Anonymous';
+  const namedBy =
+    s.nickname && s.nicknameBy && !isBlocked(s.nicknameBy) ? userById(s.nicknameBy) : null;
+  const namedPlain = s.nickname && s.nicknameBy && isBlocked(s.nicknameBy) ? 'A member' : '';
   const fa = s.lastCheckinAt ? checkinAgo(s.lastCheckinAt) : '';
   const bookmarked = cur && (cur.bookmarks || []).includes(id);
   const photoBtn = (() => {
@@ -1733,8 +1740,11 @@ function spotViewHTML(s) {
     }
     return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo of this spot">${ic('photos')} Add photo</button>`;
   })();
+  // The list leaves out blocked people's reviews, so its heading counts only the
+  // ones shown (their ratings still count in the score above).
+  const nShown = countedReviews(s).filter((r) => !isBlocked(r.userId)).length;
   const sortBtns =
-    s.reviews.length > 1
+    s.reviews.filter((r) => !isBlocked(r.userId)).length > 1
       ? `<div style="display:flex;gap:4px" id="sortBtns">
           <button class="sort-btn on" data-sort="newest" onclick="sortReviews('${id}','newest',this)">Newest</button>
           <button class="sort-btn" data-sort="top" onclick="sortReviews('${id}','top',this)">Top rated</button>
@@ -1773,8 +1783,8 @@ function spotViewHTML(s) {
         <section class="sv-sec"><h3 class="sv-stitle">Ratings</h3>${svRatingsHTML(s)}</section>
         <section class="sv-sec"><h3 class="sv-stitle">Good to know</h3>
           <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}${f[2] || ''}</div></div>`).join('')}</div>
-          <div class="sv-added">Added by ${addedBy ? `<a onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a>` : 'Anonymous'}</div>
-          ${namedBy ? `<div class="sv-added">Named by <a onclick="showProfile('${namedBy.id}')">${crownFor(namedBy.id)}${esc(namedBy.name)}</a></div>` : ''}
+          <div class="sv-added">Added by ${addedBy ? `<a onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a>` : addedPlain}</div>
+          ${namedBy ? `<div class="sv-added">Named by <a onclick="showProfile('${namedBy.id}')">${crownFor(namedBy.id)}${esc(namedBy.name)}</a></div>` : namedPlain ? `<div class="sv-added">Named by ${namedPlain}</div>` : ''}
           ${nicknameRowHTML(s)}
         </section>
         ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${vibeHTML(v)}</span>`).join('')}</div></section>` : ''}
@@ -1786,9 +1796,9 @@ function spotViewHTML(s) {
           <div class="photos" id="spotPhotos">${photoStripHTML(s)}</div>
         </section>
         <section class="sv-sec">
-          <div class="sv-sec-row"><h3 class="sv-stitle">Reviews${n ? ' · ' + n : ''}</h3>${sortBtns}</div>
+          <div class="sv-sec-row"><h3 class="sv-stitle">Reviews${nShown ? ' · ' + nShown : ''}</h3>${sortBtns}</div>
           <div id="reviewList">${
-            s.reviews.length
+            s.reviews.some((r) => !isBlocked(r.userId))
               ? sortedReviews(s, 'newest')
                   .map((r) => reviewHTML(s, r))
                   .join('')
@@ -1918,7 +1928,7 @@ function drawMarkers() {
       alt: spotTitle(s),
     });
     const _ptu =
-      s.cover_photo_url || (s.photos && s.photos.length ? s.photos[0].url : '');
+      coverUrl(s) || (s.photos && s.photos.length ? s.photos[0].url : '');
     const popPhoto = _ptu
       ? `<img class="popup-thumb" src="${esc(_ptu)}" onclick="map.closePopup();innerWidth<=680?peekDetail('${s.id}'):showDetail('${s.id}')" alt="">`
       : '';
@@ -2718,7 +2728,8 @@ function toggleMore(id) {
   b.textContent = open ? 'Read more' : 'Show less';
 }
 function sortedReviews(s, mode) {
-  const rs = [...s.reviews];
+  // Blocked people's reviews are hidden here only; they still count in scores.
+  const rs = s.reviews.filter((r) => !isBlocked(r.userId));
   if (mode === 'top')
     rs.sort((a, b) => {
       const avg = (r) => {
@@ -3237,21 +3248,23 @@ function reviewHTML(s, r) {
   const admin = cur && cur.role === 'admin';
   const helped = r.helpful ? r.helpful.length : 0;
   const didI = cur && r.helpful && r.helpful.includes(cur.id);
-  const isAnon = !r.userId || r.userId === 'anon';
+  const isAnon = !isPerson(r.userId);
   const whoLink = isAnon
-    ? `<span style="color:var(--muted)">Anonymous</span>`
+    ? `<span style="color:var(--muted)">${isFormer(r.userId) ? FORMER_MEMBER : 'Anonymous'}</span>`
     : `<a style="color:inherit;cursor:pointer" onclick="showProfile('${r.userId}')">${crownFor(r.userId)}${esc(r.who)}</a>${inlineBadges(r.userId)}`;
   const avg = revAvg(r);
   const avgBadge = avg
     ? `<span class="rate-pill">${scoreGlass(avg)}</span>`
     : '';
-  const _reps = repliesCache[r.id] || [];
+  const _reps = (repliesCache[r.id] || []).filter((rep) => !isBlocked(rep.user_id));
   const repliesHtml = _reps.length
     ? `<div class="reply-list">${_reps
         .map((rep) => {
-          const rn = esc((profilesCache[rep.user_id] || {}).name || 'User');
+          const rn = rep.user_id
+            ? esc((profilesCache[rep.user_id] || {}).name || 'User')
+            : FORMER_MEMBER;
           const own = cur && cur.id === rep.user_id;
-          return `<div class="reply-item"><span class="reply-who">${rn}:</span> ${esc(rep.body)}${own ? ` <button class="vote" style="color:var(--red)" onclick="deleteReply('${rep.id}','${r.id}','${s.id}')">delete</button>` : ''}${!own && cur ? ` <button class="vote" onclick="reportContent('reply','${rep.id}','reply')">${ic('report-full')} Report</button>` : ''}</div>`;
+          return `<div class="reply-item"><span class="reply-who">${rn}:</span> ${esc(rep.body)}${own ? ` <button class="vote" style="color:var(--red)" onclick="deleteReply('${rep.id}','${r.id}','${s.id}')">delete</button>` : ''}${!own && cur ? ` <button class="vote vote-more" aria-label="More options for this reply" onclick="contentMenu('reply','${rep.id}','${jsStr(rep.user_id || '')}')">${ic('more')}</button>` : ''}</div>`;
         })
         .join('')}</div>`
     : '';
@@ -3263,7 +3276,7 @@ function reviewHTML(s, r) {
     ? `<div id="rf_${r.id}" style="display:none;margin-top:6px"><textarea class="reply-textarea" id="rt_${r.id}" placeholder="Write a reply…"></textarea><div style="display:flex;gap:6px;margin-top:4px"><button class="btn-gold btn-sm" style="font-size:12px" onclick="submitReply('${r.id}','${s.id}')">Post</button><button class="btn-line btn-sm" style="font-size:12px" onclick="toggleReplyForm('${r.id}')">Cancel</button></div></div>`
     : '';
   const reportBtn = cur && r.userId !== cur.id
-    ? ` · <button class="vote" onclick="reportContent('review','${r.id}','review')">${ic('report-full')} Report</button>`
+    ? ` · <button class="vote vote-more" aria-label="More options for this review" onclick="contentMenu('review','${r.id}','${jsStr(r.userId)}','${jsStr(r.who)}')">${ic('more')}</button>`
     : '';
   return `<div class="review" id="rv-${r.id}">
     <div class="who"><span>${whoLink}${avgBadge}${countedReviews(s).includes(r) ? '' : ' <small style="color:var(--muted);font-weight:400">Earlier review, not counted</small>'}</span>
@@ -3297,7 +3310,9 @@ async function submitReply(rid, sid) {
     .single();
   if (error) {
     el.disabled = false;
-    return showToast('Error: ' + error.message);
+    return showToast(
+      blockedError(error) ? 'You can’t reply to this review.' : 'Error: ' + error.message,
+    );
   }
   if (!repliesCache[rid]) repliesCache[rid] = [];
   repliesCache[rid].push(data);
@@ -3545,7 +3560,9 @@ async function voteHelpful(sid, rid) {
       const j = r.helpful.indexOf(cur.id);
       if (j >= 0) r.helpful.splice(j, 1);
     }
-    showToast('Vote failed: ' + error.message);
+    showToast(
+      blockedError(error) ? 'You can’t vote on this review.' : 'Vote failed: ' + error.message,
+    );
     showDetail(sid);
   }
 }
@@ -3728,7 +3745,12 @@ async function likePhoto(photoId, spotId) {
       .eq('user_id', cur.id);
   } else {
     p.likes.push(cur.id);
-    await db.from('photo_likes').insert({ photo_id: photoId, user_id: cur.id });
+    const { error } = await db.from('photo_likes').insert({ photo_id: photoId, user_id: cur.id });
+    if (error) {
+      p.likes = p.likes.filter((x) => x !== cur.id);
+      showDetail(spotId);
+      return showToast(blockedError(error) ? 'You can’t like this photo.' : 'Couldn’t like this photo.');
+    }
   }
   const shown = showDetail(spotId);
   if (i < 0)
@@ -6437,6 +6459,14 @@ async function showProfile(uid) {
     }
   } catch (e) {}
   if (!u) return;
+  if (isBlocked(uid)) {
+    openSidebar();
+    const _tbb = document.querySelector('.toolbar');
+    if (_tbb) _tbb.style.display = 'none';
+    document.getElementById('sidebarBody').innerHTML = blockedProfileHTML(u);
+    document.getElementById('sidebar').scrollTop = 0;
+    return;
+  }
   await ensureFollowing();
   await loadBadgeData(uid);
   let _followers = 0,
@@ -6493,7 +6523,7 @@ async function showProfile(uid) {
         <h2 style="margin:0 0 2px">${u.title ? '<span style="color:var(--gold-dark)">' + titleIconFor(u) + '</span> ' : ''}${esc(u.name)} ${rolePill(u.role)}</h2>
         ${u.title ? '<div style="font-size:12px;color:var(--gold-dark);font-weight:700;margin-bottom:2px">' + esc(titleText(u.title)) + '</div>' : ''}<div style="font-size:12px;color:var(--muted)">Member since ${u.since || '–'}</div>
         <div style="font-size:12px;color:var(--muted);margin-top:2px"><b style="color:var(--ink)">${_followers}</b> followers · <b style="color:var(--ink)">${_flwing}</b> following</div>
-        ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:4px" onclick="editUsername()">' + ic('edit') + ' Edit name</button>' : '<button class="' + (_isF ? 'btn-line' : 'btn-gold') + ' btn-sm" style="margin-top:6px" onclick="toggleFollow(\'' + uid + '\')">' + (_isF ? ic('confirm') + ' Following' : ic('invite') + ' Follow') + '</button>'}
+        ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:4px" onclick="editUsername()">' + ic('edit') + ' Edit name</button>' : '<div class="prof-acts"><button class="' + (_isF ? 'btn-line' : 'btn-gold') + ' btn-sm" onclick="toggleFollow(\'' + uid + '\')">' + (_isF ? ic('confirm') + ' Following' : ic('invite') + ' Follow') + '</button><button class="btn-line btn-sm prof-more" aria-label="More options" onclick="profileMoreMenu(\'' + uid + '\')">' + ic('more') + '</button></div>'}
       </div>
     </div>
     ${u.bio || isOwn ? `<div style="margin:0 0 8px;font-size:13px;line-height:1.5">${u.bio ? esc(u.bio) : '<span style="color:var(--muted)">No bio yet.</span>'}${isOwn ? ' <button class="vote" style="font-size:11px" onclick="editBio()" aria-label="Edit bio">' + ic('edit') + '</button>' : ''}</div>` : ''}
@@ -7316,6 +7346,8 @@ async function logout() {
   await db.auth.signOut();
   cur = null;
   window._following = null;
+  blockedIds = new Set();
+  applyBlockedPhotos();
   setUserLabel();
   renderList();
 }
@@ -7448,6 +7480,10 @@ function renderDrawer() {
         '<span class="dr-lbl">District suggestions</span><span class="dm-switch' +
         (sug ? ' on' : '') +
         '" aria-hidden="true"></span></button>';
+    }
+    if (cur) {
+      h += drawerItem('blocked', 'Blocked people', 'showBlocked()');
+      h += drawerItem('delete', 'Delete account', 'showDeleteAccount()');
     }
     if (admin) h += drawerItem('admin', 'Admin panel', 'openAdmin()');
     if (cur) h += drawerItem('signout', 'Sign out', 'logout()');
@@ -7638,7 +7674,7 @@ function showLostSpots() {
     html += lost
       .map((s) => {
         const th = esc(
-          s.cover_photo_url ||
+          coverUrl(s) ||
             (s.photos && s.photos.length ? s.photos[0].url : ''),
         );
         const thumb = th
@@ -8748,7 +8784,7 @@ async function showWhatsNew() {
       });
     (s.reviews || []).forEach((r) => {
       const d = r.createdAt || r.when;
-      if (d)
+      if (d && !isBlocked(r.userId))
         evts.push({
           t: ts(d),
           icon: ic('review-full'),
@@ -8816,7 +8852,7 @@ async function showWhatsNew() {
     ...new Set(
       top
         .map((e) => e.author)
-        .filter((a) => a && a !== 'anon' && a !== 'seed' && !profilesCache[a]),
+        .filter((a) => isPerson(a) && !profilesCache[a]),
     ),
   ];
   if (_miss.length) {
@@ -8841,12 +8877,15 @@ async function showWhatsNew() {
             '" alt="" loading="lazy">'
           : '<div class="list-thumb-ph">' + ev.icon + '</div>';
         const ago = ev.t ? timeAgo(new Date(ev.t).toISOString()) : '';
-        const au =
-          ev.author && profilesCache[ev.author] && profilesCache[ev.author].name
-            ? esc(profilesCache[ev.author].name)
-            : ev.author && ev.author !== 'anon' && ev.author !== 'seed'
-              ? 'a member'
-              : '';
+        const au = isFormer(ev.author)
+          ? 'a former member'
+          : isBlocked(ev.author)
+            ? 'a member'
+            : ev.author && profilesCache[ev.author] && profilesCache[ev.author].name
+              ? esc(profilesCache[ev.author].name)
+              : isPerson(ev.author)
+                ? 'a member'
+                : '';
         return (
           '<div class="list-item" onclick="showDetail(\'' +
           ev.id +
@@ -8880,10 +8919,10 @@ function setFeedTab(t) {
 function followSuggestHTML() {
   const cnt = {};
   spots.forEach((s) => {
-    if (s.createdBy && s.createdBy !== 'anon' && s.createdBy !== 'seed')
+    if (isPerson(s.createdBy) && !isBlocked(s.createdBy))
       cnt[s.createdBy] = (cnt[s.createdBy] || 0) + 2;
     (s.reviews || []).forEach((r) => {
-      if (r.userId && r.userId !== 'anon')
+      if (isPerson(r.userId) && !isBlocked(r.userId))
         cnt[r.userId] = (cnt[r.userId] || 0) + 1;
     });
   });
@@ -10962,6 +11001,7 @@ function renderAdminSpotTable(list) {
 
 // "Added by" in admin tables: the creator's display name, linking to their profile.
 function adminAddedBy(uid) {
+  if (isFormer(uid)) return FORMER_MEMBER;
   if (!uid || uid === 'anon' || uid === 'seed') return 'Anonymous';
   const u = (adminData.users || []).find((x) => x.id === uid) || userById(uid);
   if (!u || !u.name) return 'Unknown member';
@@ -11259,10 +11299,18 @@ async function adminRecalcAllBadges() {
 async function adminRemoveUser(uid, name) {
   if (
     !confirm(
-      `Remove ${name}? Their spots and reviews will remain but their profile and login privileges will be deleted. They can re-register.`,
+      `Remove ${name}? Their spots, reviews and replies stay as by "A former member". Their profile, sign-in, photos, lists and everything else tied to them are deleted. They can sign up again.`,
     )
   )
     return;
+  // Photo files first: deleting database rows alone would leave them in storage.
+  const files = await db.rpc('account_file_paths', { p_target: uid });
+  if (files.error) return alert('Error: ' + files.error.message);
+  const paths = (files.data || []).map((x) => (typeof x === 'string' ? x : Object.values(x)[0]));
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error: stErr } = await db.storage.from('spot-photos').remove(paths.slice(i, i + 100));
+    if (stErr) return alert('Could not remove their photo files: ' + stErr.message);
+  }
   const { data, error } = await db.rpc('admin_remove_user', { p_target: uid });
   if (error) {
     alert('Error: ' + error.message);
@@ -11664,6 +11712,7 @@ async function init() {
     if (profile) {
       cur = { ...profile, email: session.user.email };
       profilesCache[profile.id] = cur;
+      await loadBlocks();
       checkBadges();
       redeemPendingInvite(session.user);
     }
@@ -11698,6 +11747,7 @@ async function init() {
       cur = null;
       notifs = [];
     }
+    if ((cur ? cur.id : null) !== prevUserId) await loadBlocks();
     setUserLabel();
     // Supabase re-sends SIGNED_IN when the page wakes up and on token refreshes.
     // Only rebuild for a real sign-in or sign-out, or the open panel gets wiped.
@@ -11707,6 +11757,7 @@ async function init() {
       checkBadges();
       // Outside this callback: auth calls made from inside it can hang.
       setTimeout(() => redeemPendingInvite(session.user), 0);
+      afterSignInGo();
     }
   });
   setUserLabel();
@@ -11753,6 +11804,7 @@ async function init() {
     reviews: reviewsBySpot[s.id] || [],
     photos: photosBySpot[s.id] || [],
   }));
+  applyBlockedPhotos();
   {
     const { data: awardsData } = await db.from('monthly_awards').select('*');
     monthlyAwards = awardsData || [];
@@ -11761,7 +11813,7 @@ async function init() {
     ...new Set(
       spots
         .map((s) => s.createdBy)
-        .filter((id) => id && id !== 'anon' && id !== 'seed'),
+        .filter(isPerson),
     ),
   ];
   if (pids.length) {
@@ -11805,6 +11857,21 @@ async function init() {
   // Deep-link: ?list=ID opens that list on load
   const deepList = params.get('list');
   if (deepList) setTimeout(() => showListDetail(deepList), 600);
+  // From bachoi.app/delete-account/: the delete screen (after sign-in if needed),
+  // or the password reset form. After a deletion: the goodbye message.
+  const acct = params.get('account');
+  if (acct === 'delete' || acct === 'reset' || params.has('goodbye')) {
+    const go = params.has('goodbye')
+      ? showGoodbye
+      : acct === 'reset'
+        ? forgotPasswordModal
+        : showDeleteAccount;
+    params.delete('account');
+    params.delete('goodbye');
+    const q = params.toString();
+    history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
+    setTimeout(go, 700);
+  }
   if (!deepSpot && !deepList) resumeWork();
 }
 
@@ -12815,7 +12882,7 @@ async function showLeaderboard(tab = 'spots') {
   // Compute stats for every known user
   const stats = {};
   const addUser = (id) => {
-    if (id && id !== 'anon' && id !== 'seed' && !stats[id])
+    if (isPerson(id) && !stats[id])
       stats[id] = { spotsAdded: 0, reviews: 0, helpful: 0 };
   };
   spots.forEach((s) => {
@@ -12899,6 +12966,373 @@ async function showLeaderboard(tab = 'spots') {
 function setLbScope(s) {
   window._lbScope = s;
   showLeaderboard(window._lbTab || 'spots');
+}
+
+/* ============================================================
+   SAFETY — block a member, delete your account
+   ============================================================ */
+// People the signed-in person has blocked. Their reviews, replies and photos are
+// hidden from this person only; their ratings still count in scores, and spots
+// they added stay. The database refuses replies, helpful votes, photo likes and
+// follows between a blocked pair, and drops notifications between them.
+let blockedIds = new Set();
+const FORMER_MEMBER = 'A former member';
+// A deleted account's reviews and spots carry 'former:<tag>' instead of a person.
+const isFormer = (id) => /^former:/.test(String(id || ''));
+// An id that belongs to a real member's profile.
+const isPerson = (id) => !!id && id !== 'anon' && id !== 'seed' && !isFormer(id);
+const isBlocked = (id) => !!id && blockedIds.has(String(id));
+async function loadBlocks() {
+  const next = new Set();
+  if (cur) {
+    try {
+      const { data } = await db.from('blocks').select('blocked').eq('blocker', cur.id);
+      (data || []).forEach((r) => next.add(r.blocked));
+    } catch (e) {}
+  }
+  blockedIds = next;
+  applyBlockedPhotos();
+}
+// Photos by blocked people move aside (s.hiddenPhotos), so every gallery,
+// thumbnail and the photo viewer skip them. Unblocking brings them back.
+function applyBlockedPhotos() {
+  spots.forEach((s) => {
+    const hid = s.hiddenPhotos || [];
+    const all = [...(s.photos || []), ...hid];
+    if (hid.length)
+      all.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    s.photos = all.filter((p) => !isBlocked(p.uploaded_by));
+    s.hiddenPhotos = all.filter((p) => isBlocked(p.uploaded_by));
+  });
+}
+// A spot's cover, unless a blocked person took it.
+function coverUrl(s) {
+  const c = s && s.cover_photo_url;
+  if (!c || (s.hiddenPhotos || []).some((p) => p.url === c)) return '';
+  return c;
+}
+// The name to show for whoever added or named a spot.
+function memberName(id) {
+  if (isFormer(id)) return FORMER_MEMBER;
+  if (isBlocked(id)) return 'A member';
+  const u = userById(id);
+  return u && u.name ? u.name : '';
+}
+// After a block or unblock: redraw whatever is open.
+function refreshAfterBlock(uid) {
+  if (_navSig === 'profile:' + uid) return showProfile(uid);
+  if (_navSig === 'blocked') return showBlocked();
+  const m = /^detail:(.+)$/.exec(_navSig || '');
+  if (m && byId(m[1])) return showDetail(m[1]);
+  if (_navSig === 'new') return showWhatsNew();
+  renderList();
+}
+// The ⋯ menu on a review or a reply: Report and Block, as two separate items.
+function contentMenu(type, id, uid, label) {
+  if (!cur) return authModal(false);
+  const name = (profilesCache[uid] || {}).name || label || 'this member';
+  let btns =
+    '<button class="btn-line" style="width:100%;margin-bottom:8px" onclick="modalGo(function(){reportContent(\'' +
+    type +
+    "','" +
+    jsStr(id) +
+    "','" +
+    type +
+    '\')})">' +
+    ic('report-full') +
+    ' Report this ' +
+    type +
+    '</button>';
+  if (isPerson(uid) && uid !== cur.id)
+    btns +=
+      '<button class="btn-line" style="width:100%;margin-bottom:8px" onclick="modalGo(function(){blockUser(\'' +
+      jsStr(uid) +
+      '\')})">' +
+      ic('blocked-full') +
+      ' Block ' +
+      esc(name) +
+      '</button>';
+  modal(
+    '<h2 style="margin:0 0 12px;font-size:18px">Options</h2>' +
+      btns +
+      '<button class="btn-gold" style="width:100%;margin-top:2px" onclick="closeModal()">Close</button>',
+  );
+}
+// The ⋯ menu on someone else's profile.
+function profileMoreMenu(uid) {
+  if (!cur || uid === cur.id) return;
+  const name = (profilesCache[uid] || {}).name || 'this member';
+  const btn = isBlocked(uid)
+    ? '<button class="btn-line" style="width:100%;margin-bottom:8px" onclick="modalGo(function(){unblockUser(\'' +
+      jsStr(uid) +
+      '\')})">' +
+      ic('undo') +
+      ' Unblock ' +
+      esc(name) +
+      '</button>'
+    : '<button class="btn-line" style="width:100%;margin-bottom:8px" onclick="modalGo(function(){blockUser(\'' +
+      jsStr(uid) +
+      '\')})">' +
+      ic('blocked-full') +
+      ' Block ' +
+      esc(name) +
+      '</button>';
+  modal(
+    '<h2 style="margin:0 0 12px;font-size:18px">Options</h2>' +
+      btn +
+      '<button class="btn-gold" style="width:100%;margin-top:2px" onclick="closeModal()">Close</button>',
+  );
+}
+function blockUser(uid) {
+  if (!cur) return authModal(false);
+  if (!isPerson(uid) || uid === cur.id) return;
+  const name = esc((profilesCache[uid] || {}).name || 'this member');
+  modal(
+    '<div class="es-ico" style="margin-bottom:6px">' +
+      ic('blocked-full') +
+      '</div><h2 style="margin:0 0 8px;font-size:18px">Block ' +
+      name +
+      '?</h2><p style="font-size:14px;line-height:1.5;color:var(--muted);margin:0 0 16px">You won’t see their reviews, replies or photos, and they can’t reply to or react to yours. They won’t be told.</p>' +
+      '<button id="blockGo" class="btn-gold" style="width:100%;margin-bottom:8px" onclick="confirmBlock(\'' +
+      jsStr(uid) +
+      '\')">Block</button><button class="btn-line" style="width:100%" onclick="closeModal()">Cancel</button>',
+  );
+}
+async function confirmBlock(uid) {
+  const btn = document.getElementById('blockGo');
+  if (btn) btn.disabled = true;
+  const { error } = await db.from('blocks').insert({ blocker: cur.id, blocked: uid });
+  // Already blocked (a second tap, or another tab) counts as done.
+  if (error && error.code !== '23505') {
+    if (btn) btn.disabled = false;
+    return showToast("Couldn't block. Please try again.");
+  }
+  blockedIds.add(uid);
+  if (window._following) window._following.delete(uid);
+  applyBlockedPhotos();
+  notifs = notifs.filter((n) => !isBlocked(n.actor_id));
+  updateBell();
+  const name = esc((profilesCache[uid] || {}).name || 'They');
+  showToast(ic('blocked-full') + ' ' + name + ' is blocked. You can undo this in Settings.');
+  // Close the dialog (and its Back entry) first, so the view underneath redraws.
+  modalGo(() => refreshAfterBlock(uid));
+}
+async function unblockUser(uid) {
+  if (!cur) return;
+  const { error } = await db.from('blocks').delete().eq('blocker', cur.id).eq('blocked', uid);
+  if (error) return showToast("Couldn't unblock. Please try again.");
+  blockedIds.delete(uid);
+  applyBlockedPhotos();
+  const name = esc((profilesCache[uid] || {}).name || 'They');
+  showToast(ic('success-full') + ' ' + name + ' is unblocked.');
+  refreshAfterBlock(uid);
+}
+// The readable message when the database refuses something between a blocked pair.
+// It doesn't say who blocked whom.
+function blockedError(error) {
+  return !!error && /blocked/i.test(error.message || '');
+}
+// Opens a settings screen in the side panel, like a profile.
+function settingsPanel(sig, html) {
+  navPush(sig);
+  openSidebar();
+  const tb = document.querySelector('.toolbar');
+  if (tb) tb.style.display = 'none';
+  document.getElementById('sidebarBody').innerHTML =
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' Back</span>' + html + '</div>';
+  document.getElementById('sidebar').scrollTop = 0;
+}
+// Settings → Blocked people.
+async function showBlocked() {
+  if (!cur) return authModal(false);
+  settingsPanel('blocked', '<h2 class="set-title">Blocked people</h2><div class="txt-muted">Loading…</div>');
+  await loadBlocks();
+  const ids = [...blockedIds];
+  const miss = ids.filter((id) => !profilesCache[id]);
+  if (miss.length) {
+    try {
+      const { data } = await db.from('profiles').select('id,name,avatar_url').in('id', miss);
+      (data || []).forEach((p) => (profilesCache[p.id] = Object.assign(profilesCache[p.id] || {}, p)));
+    } catch (e) {}
+  }
+  if (_navSig !== 'blocked') return;
+  const rows = ids
+    .map((id) => {
+      const u = profilesCache[id] || { name: 'A member' };
+      return (
+        '<div class="blk-row">' +
+        avatarHTML(u, 'blk-av') +
+        '<span class="blk-name">' +
+        esc(u.name) +
+        '</span><button class="btn-line btn-sm" onclick="unblockUser(\'' +
+        jsStr(id) +
+        '\')">Unblock</button></div>'
+      );
+    })
+    .join('');
+  document.getElementById('sidebarBody').innerHTML =
+    '<div class="panel"><span class="back" onclick="bhBack()">' +
+    ic('back') +
+    ' Back</span><h2 class="set-title">Blocked people</h2>' +
+    '<p class="set-note">People you block can’t reply to or react to your posts, and you won’t see theirs. They aren’t told.</p>' +
+    (rows ||
+      emptyStateHTML({
+        icon: ic('blocked'),
+        title: 'You haven’t blocked anyone.',
+        text: 'To block someone, tap ' + ic('more') + ' on their profile or on one of their reviews.',
+      })) +
+    '</div>';
+}
+// What a blocked person's profile shows: just enough to unblock them.
+function blockedProfileHTML(u) {
+  return (
+    '<div class="panel"><span class="back" onclick="bhBack()">' +
+    ic('back') +
+    ' All spots</span><div style="text-align:center;padding:36px 16px"><div class="es-ico" style="margin-bottom:10px">' +
+    ic('blocked-full') +
+    '</div><h2 style="margin:0 0 8px">' +
+    esc(u.name) +
+    '</h2><p style="color:var(--muted);font-size:14px;margin:0 0 18px">You blocked this member. You won’t see their reviews, replies or photos.</p><button class="btn-line" onclick="unblockUser(\'' +
+    jsStr(u.id) +
+    '\')">Unblock</button></div></div>'
+  );
+}
+
+// Settings → Delete account. The password is confirmed with the normal sign-in
+// (behind the security check); the database then does the deleting. Photo files
+// are removed through storage first, because deleting database rows alone would
+// leave the files behind.
+function showDeleteAccount() {
+  if (!cur) {
+    try {
+      sessionStorage.setItem('bhAfterSignIn', 'delete-account');
+    } catch (e) {}
+    return authModal(false);
+  }
+  settingsPanel(
+    'delete-account',
+    '<form class="acct-del" novalidate onsubmit="submitDeleteAccount();return false">' +
+      '<div class="es-ico">' +
+      ic('warning-full') +
+      '</div><h2 class="set-title">Delete your account?</h2>' +
+      '<p><b>What goes.</b> Your profile, photos, lists, saved spots, check-ins, badges and everything else tied to you will be deleted. This can’t be undone.</p>' +
+      '<p><b>What stays.</b> Your reviews and ratings stay, and so do spots you added, shown as by “a former member”. Tick “Also delete my reviews” to remove your reviews too.</p>' +
+      '<label class="acct-tick"><input type="checkbox" id="delReviews"> <span>Also delete my reviews</span></label>' +
+      // Browsers fill the text box before a password with the saved email unless
+      // the form names its username; this hidden one takes that place.
+      '<input type="email" name="username" autocomplete="username" value="' +
+      esc(cur.email || '') +
+      '" readonly hidden tabindex="-1" aria-hidden="true">' +
+      '<label class="acct-lbl" for="delWord">Type DELETE to confirm</label>' +
+      '<input id="delWord" name="confirm-word" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE">' +
+      '<label class="acct-lbl" for="delPw">Enter your password</label>' +
+      pwField('delPw', 'Password', '6px', 'current-password') +
+      '<div id="cfTurnstile" class="acct-captcha"></div>' +
+      '<div class="acct-err" id="delErr" role="alert"></div>' +
+      '<button id="delGo" type="submit" class="btn-danger">Delete my account</button>' +
+      '<button type="button" class="btn-line acct-cancel" onclick="bhBack()">Cancel</button>' +
+      '<p class="set-note" style="margin-top:14px">Forgot your password? <a onclick="delResetPassword()">Reset it</a>, then come back here.</p>' +
+      '</form>',
+  );
+  renderCaptcha();
+}
+// The reset form has its own security check, so this screen's one goes first
+// (two on the page would share an id).
+function delResetPassword() {
+  const el = document.getElementById('cfTurnstile');
+  if (el && el.closest('.acct-del')) el.remove();
+  forgotPasswordModal();
+}
+function delErr(msg) {
+  const el = document.getElementById('delErr');
+  if (el) el.textContent = msg || '';
+}
+async function submitDeleteAccount() {
+  if (!cur) return;
+  const word = val('delWord').normalize('NFC').toUpperCase();
+  const pw = (document.getElementById('delPw') || {}).value || '';
+  const alsoReviews = !!(document.getElementById('delReviews') || {}).checked;
+  delErr('');
+  if (word !== 'DELETE' && word !== 'XÓA' && word !== 'XOA')
+    return delErr('Type DELETE in the box to confirm.');
+  if (!pw) return delErr('Enter your password.');
+  const btn = document.getElementById('delGo');
+  const busy = (on) => {
+    if (!btn) return;
+    btn.disabled = on;
+    btn.textContent = on ? 'Deleting…' : 'Delete my account';
+  };
+  const said = {
+    'not signed in': 'You’ve been signed out. Sign in again to delete your account.',
+    'sign in again': 'Please enter your password again.',
+    'last admin': 'You’re the only admin. Make someone else an admin first.',
+  };
+  if (captchaPending()) return delErr(CAPTCHA_PENDING_MSG);
+  busy(true);
+  // 1. The password, with the normal sign-in, before anything is removed.
+  const { error: pwErr } = await db.auth.signInWithPassword({
+    email: cur.email,
+    password: pw,
+    options: { captchaToken: getCaptchaToken() },
+  });
+  resetCaptcha();
+  if (pwErr) {
+    busy(false);
+    const wrong =
+      pwErr.code === 'invalid_credentials' ||
+      /invalid login credentials/i.test(pwErr.message || '');
+    return delErr(
+      wrong ? 'That password isn’t right.' : authErrorMessage(pwErr, 'Something went wrong. Please try again.'),
+    );
+  }
+  // 2. Photo files and profile pictures, through storage.
+  const files = await db.rpc('account_file_paths');
+  if (files.error) {
+    busy(false);
+    return delErr('Something went wrong. Please try again.');
+  }
+  const paths = (files.data || []).map((x) => (typeof x === 'string' ? x : Object.values(x)[0]));
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await db.storage.from('spot-photos').remove(paths.slice(i, i + 100));
+    if (error) {
+      busy(false);
+      return delErr('Couldn’t remove your photos. Please try again.');
+    }
+  }
+  // 3. Everything else, in the database.
+  const res = await db.rpc('delete_my_account', { p_delete_reviews: alsoReviews });
+  if (res.error || res.data !== 'ok') {
+    busy(false);
+    return delErr(said[res.data] || 'Something went wrong. Please try again.');
+  }
+  // Signed out on this device only: the account no longer exists to sign out of.
+  try {
+    await db.auth.signOut({ scope: 'local' });
+  } catch (e) {}
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.includes(cur.id))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch (e) {}
+  // A fresh start, so nothing of theirs is left on screen.
+  location.replace('/?goodbye=1');
+}
+function showGoodbye() {
+  modal(
+    '<div style="text-align:center"><div class="es-ico" style="margin-bottom:8px">' +
+      ic('glass-full') +
+      '</div><h2 style="margin:0 0 8px;font-size:18px">Goodbye</h2><p style="font-size:14px;line-height:1.5;margin:0 0 16px">Your account has been deleted. Thanks for every glass you shared.</p><button class="btn-gold" style="width:100%" onclick="closeModal()">Close</button></div>',
+  );
+}
+// After sign-in: open the screen that asked for it (the delete-account web page
+// links to /?account=delete).
+function afterSignInGo() {
+  let go = '';
+  try {
+    go = sessionStorage.getItem('bhAfterSignIn') || '';
+    sessionStorage.removeItem('bhAfterSignIn');
+  } catch (e) {}
+  if (go === 'delete-account' && cur) setTimeout(showDeleteAccount, 300);
 }
 
 /* ============================================================
@@ -13021,7 +13455,8 @@ function showHelp() {
       '</div>',
   );
 }
-function policyModal(title, updated, bodyHtml) {
+// webPath: the same text as a public web page (bachoi.app/terms/, /privacy/).
+function policyModal(title, updated, bodyHtml, webPath) {
   modal(
     '<div class="scroll-fade" style="max-height:76vh;overflow-y:auto;text-align:left;padding-right:4px">' +
       '<h2 style="margin:0 0 2px">' +
@@ -13029,6 +13464,9 @@ function policyModal(title, updated, bodyHtml) {
       '</h2>' +
       '<div style="font-size:12px;color:var(--muted);margin-bottom:12px">Last updated: ' +
       updated +
+      (webPath
+        ? ' · <a class="policy-web" href="' + webPath + '" target="_blank" rel="noopener">' + ic('link') + ' Open as a web page</a>'
+        : '') +
       '</div>' +
       bodyHtml +
       '<div style="margin-top:16px;text-align:right"><button class="btn-gold btn-sm" onclick="closeModal()">Close</button></div>' +
@@ -13046,7 +13484,7 @@ function _ph(t) {
 function showPrivacy() {
   policyModal(
     'Privacy Policy',
-    '18 December 2026',
+    '22 December 2026',
     _pp(
       'Bác Hơi ("we", "us") is a free, community-run, crowdsourced map of bia hơi and draft-beer spots. This policy explains what we collect and how we use it.',
     ) +
@@ -13091,7 +13529,10 @@ function showPrivacy() {
       ) +
       _ph('Your choices') +
       _pp(
-        'You can edit or delete the reviews, photos and spots you add. To request deletion of your account and associated data, contact us using the details below.',
+        'You can edit or delete the reviews, photos and spots you add. You can delete your account and its data at any time in Settings → Delete account, or at <a href="/delete-account/" target="_blank" rel="noopener">bachoi.app/delete-account</a>. Your reviews and ratings stay, shown as by "a former member", unless you choose to delete them too, and spots you added stay on the map. Your photos and everything else tied to you are deleted. Copies in our backups are gone within 90 days.',
+      ) +
+      _pp(
+        'You can block other members. Blocks are private: the other person isn’t told.',
       ) +
       _ph('Age') +
       _pp(
@@ -13105,51 +13546,79 @@ function showPrivacy() {
       _pp(
         'Questions about privacy? Email us at <a href="mailto:contact@bachoi.app">contact@bachoi.app</a>.',
       ),
+    '/privacy/',
   );
 }
+// The same text is on bachoi.app/terms/ (terms/index.html). Change both together.
 function showTerms() {
   policyModal(
     'Terms of Use',
-    '31 October 2026',
+    TERMS_UPDATED,
     _pp(
-      'By using Bác Hơi you agree to these Terms. If you do not agree, please do not use the app.',
+      'By using Bác Hơi you agree to these Terms. If you don’t agree, please don’t use the app.',
     ) +
-      _ph('1. Eligibility (18+)') +
-      _pp(
-        'You must be 18 years or older, and of legal drinking age where you live, to use Bác Hơi.',
-      ) +
+      _ph('1. Who can use Bác Hơi') +
+      _pp('You must be 18 or older, and of legal drinking age where you live.') +
       _ph('2. The service') +
       _pp(
-        'Bác Hơi is a free, community-run guide. All spot information is submitted by users and may be inaccurate, incomplete or out of date. We do not guarantee the accuracy, availability, prices or opening hours of any venue. Please verify details yourself before relying on them.',
+        'Bác Hơi is a free, community-run map of bia hơi spots. Spots, ratings, photos, prices and hours are added by members and may be wrong, incomplete or out of date. Check details yourself before relying on them.',
       ) +
-      _ph('3. Your content') +
+      _ph('3. Your account') +
       _pp(
-        'You keep ownership of the content you post, and grant us a non-exclusive, worldwide, royalty-free licence to display and distribute it within the app. You are responsible for what you post and must not post content that is illegal, infringing, false, misleading or offensive.',
+        'One account per person. Keep your password to yourself; you’re responsible for what happens on your account. You can delete your account at any time in Settings → Delete account, or at <a href="/delete-account/" target="_blank" rel="noopener">bachoi.app/delete-account</a>.',
       ) +
-      _ph('4. Acceptable use') +
+      _ph('4. Your content') +
       _pp(
-        'Do not spam, harass others, create fake listings, scrape the service, or otherwise misuse it. We may remove content or suspend accounts at our discretion.',
+        'You keep ownership of what you post. You give us a free, worldwide, non-exclusive licence to show it in Bác Hơi and on its public pages, and to keep showing it as long as it stays up. If you delete your account, your reviews and ratings stay, shown as by “a former member”, unless you choose to delete them too. Your photos are deleted. Spots you added stay on the map.',
       ) +
-      _ph('5. Alcohol and responsibility') +
+      _ph('5. What you can’t post') +
+      _pp('Swearing is fine. These aren’t:') +
+      '<ul class="policy-list">' +
+      [
+        'Anything illegal, or that helps someone break the law',
+        'Hate or harassment aimed at a person or group, or threats',
+        'Sexual content',
+        'Someone else’s personal details, such as a phone number, address or plate number',
+        'Photos you didn’t take, or photos that single out people who clearly didn’t want to be photographed',
+        'Fake spots, fake reviews, or reviews of a spot you own or work for',
+        'Ads, spam or links to sell things',
+        'Pretending to be someone else',
+        'Content that makes drink-driving or heavy drinking look good',
+      ]
+        .map((t) => '<li>' + t + '</li>')
+        .join('') +
+      '</ul>' +
+      _ph('6. Reporting and blocking') +
       _pp(
-        'Bác Hơi provides information about venues that serve alcohol. It does not encourage excessive or irresponsible drinking. Please drink responsibly, follow local laws, and never drink and drive.',
+        'Use Report on any spot, review, reply or photo that breaks these Terms. The people who run Bác Hơi review every report and remove what breaks them. You can also block another member: you’ll stop seeing their reviews, replies and photos, and they can’t reply to or react to yours. They aren’t told.',
       ) +
-      _ph('6. Disclaimer and liability') +
+      _ph('7. Moderation') +
       _pp(
-        'The app is provided "as is", without warranties of any kind. To the maximum extent permitted by law, we are not liable for any loss or harm arising from your use of the app, your reliance on its content, or your visit to any listed venue.',
+        'We may remove content or suspend accounts that break these Terms, or that harm Bác Hơi or its members. If you think we got it wrong, email us and we’ll look again.',
       ) +
-      _ph('7. Third-party services') +
+      _ph('8. Alcohol') +
       _pp(
-        'Directions and links may open third-party services (such as map providers) that are governed by their own terms.',
+        'Bác Hơi lists places that serve alcohol. It doesn’t encourage heavy or fast drinking, and its table games never ask anyone to drink. Drink responsibly, follow local laws, and never drink and ride.',
       ) +
-      _ph('8. Changes and governing law') +
+      _ph('9. No guarantees') +
       _pp(
-        'We may update these Terms; continued use means you accept the changes. These Terms are governed by the laws of Vietnam.',
+        'The app is provided “as is”. As far as the law allows, we aren’t liable for any loss or harm from using the app, relying on its content, or visiting a listed spot.',
       ) +
-      _ph('9. Contact') +
-      _pp('Email us at <a href="mailto:contact@bachoi.app">contact@bachoi.app</a>.'),
+      _ph('10. Other services') +
+      _pp(
+        'Directions, maps and links may open other services, such as Google Maps, under their own terms.',
+      ) +
+      _ph('11. Changes and law') +
+      _pp(
+        'We may update these Terms and will change the date above when we do. Using the app after a change means you accept it. These Terms are governed by the laws of Vietnam.',
+      ) +
+      _ph('12. Contact') +
+      _pp('<a href="mailto:contact@bachoi.app">contact@bachoi.app</a>'),
+    '/terms/',
   );
 }
+// The release date of the Terms refresh (the safety batch).
+const TERMS_UPDATED = '22 December 2026';
 // One card does the age check and the welcome. Deep links and returning visitors
 // who never confirmed get a short version; visitors who already confirmed but
 // were never welcomed get the card without the age wording.
@@ -13164,7 +13633,7 @@ function showWelcomeGate() {
     return;
   }
   const params = new URLSearchParams(window.location.search);
-  const deepLink = !!(params.get('spot') || params.get('list'));
+  const deepLink = !!(params.get('spot') || params.get('list') || params.get('account'));
   const full = !welcomed && !deepLink;
   if (ageOk && !full) {
     maybeShowEmailVerified();

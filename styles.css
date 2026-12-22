@@ -6399,3 +6399,203 @@ html.drawer-on .drawer .dr-foot {
   margin-top: 1px;
   color: var(--tone-gold);
 }
+
+/* ── Safety: block a member, delete your account ─────────────────────── */
+/* The ⋯ button beside Follow on a profile, and on a review or reply. */
+.prof-acts {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.prof-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+}
+.prof-more .ic,
+.vote-more .ic {
+  width: 18px;
+  height: 18px;
+}
+.vote.vote-more {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  color: var(--muted);
+  padding: 2px 4px;
+  border-radius: var(--r-sm);
+}
+.vote.vote-more:hover,
+.vote.vote-more:focus-visible {
+  color: var(--ink);
+  background: var(--line);
+}
+/* Settings screens in the side panel (Blocked people, Delete account). */
+.set-title {
+  margin: 4px 0 6px;
+  font-size: 20px;
+}
+.set-note {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.set-note a {
+  color: var(--tone-gold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.blk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+  border-top: 1px solid var(--line);
+}
+.blk-row:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+.blk-av {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: var(--tone-gold);
+  background: var(--tint-gold);
+  border: 1.5px solid var(--line-2);
+  box-sizing: border-box;
+}
+.blk-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct-del {
+  padding: 4px 0 24px;
+}
+.acct-del .es-ico {
+  color: var(--tone-red);
+  margin: 6px 0 8px;
+}
+.acct-del .es-ico .ic {
+  width: 40px;
+  height: 40px;
+}
+.acct-del > p {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+form .acct-tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 16px;
+  padding: 11px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+form .acct-tick input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--red);
+}
+form .acct-lbl {
+  margin-top: 4px;
+}
+.acct-del #delWord {
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.acct-captcha {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0;
+}
+.acct-captcha:empty {
+  margin: 0;
+}
+.acct-err {
+  color: var(--tone-red);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 4px 0 10px;
+}
+.acct-err:empty {
+  display: none;
+}
+.btn-danger {
+  display: block;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--red);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--sh-sm);
+  transition: transform var(--t-tap) var(--ease), background-color var(--t-state) var(--ease),
+    opacity var(--t-state) var(--ease);
+}
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--red) 88%, #000);
+}
+.btn-danger:active {
+  transform: scale(0.96);
+}
+.btn-danger:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+[data-theme='dark'] .btn-danger {
+  background: #b23a2e;
+}
+.acct-cancel {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 14px;
+}
+/* Terms and Privacy pop-ups: the list of what you can't post, and the link to
+   the same text as a web page. */
+.policy-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.policy-list li {
+  margin-bottom: 2px;
+}
+.policy-web {
+  color: var(--tone-gold);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.policy-web .ic {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}

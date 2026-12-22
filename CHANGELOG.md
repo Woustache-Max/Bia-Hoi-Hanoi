@@ -8,6 +8,22 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.37.0 (2026-12-22, cache v136)
+
+**Added**
+- **Block a member:** tap ⋯ on someone's profile, review or reply and choose Block. Their reviews, replies and photos disappear for you everywhere, and they can't reply to, vote on or like your posts, or follow you (and you can't do those to theirs). Any follow between you ends. They aren't told. Their ratings still count in spot scores, and spots they added stay on the map, shown as added by "A member". Report and Block are separate items in the ⋯ menu.
+- **Blocked people** in the menu's Settings lists everyone you've blocked, each with Unblock.
+- **Delete account** in the menu's Settings: a screen that says what goes and what stays, then deletes your account at once after you type DELETE (or XÓA) and enter your password again. Your profile, photos, lists, saved spots, check-ins, follows, badges and notifications are deleted. Your reviews, ratings and replies stay, shown as by "A former member", so spot scores don't change, unless you tick "Also delete my reviews". Spots you added stay on the map.
+- **Public pages:** bachoi.app/terms/ and bachoi.app/privacy/ (English, with Vietnamese below), and bachoi.app/delete-account/, which explains deleting an account and opens the app on the delete screen after sign-in. Terms and Privacy are in the sitemap.
+
+**Changed**
+- **Terms of Use refreshed:** your account, what happens to your posts if you delete your account, a clear list of what you can't post (swearing is fine), how Report and Block work, how to ask us to look again at a moderation decision, and that the table games never ask anyone to drink.
+- **Privacy Policy:** how to delete your account, that copies in backups are gone within 90 days, and that blocks are private.
+- The Terms and Privacy pop-ups link to the same text as a web page.
+- Admin: Remove user now also deletes the person's photo files, and keeps their reviews and replies as "A former member".
+
+---
+
 ## v0.36.0 (2026-12-19, cache v135)
 
 **Changed**
