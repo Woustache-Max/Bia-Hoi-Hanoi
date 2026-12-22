@@ -5664,16 +5664,11 @@ html.drawer-on .drawer .dr-foot {
   justify-content: center;
   border-radius: var(--r-pill);
   background: var(--dc);
-  color: #fff;
+  /* Near-black, as on the clusters: white measured 2.0 to 4.1:1 on the district
+     colours; this is at least 4.8:1 on all twelve. */
+  color: #0a0800;
   font-size: 12px;
   font-weight: 800;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
-}
-/* A light district colour (Hoàn Kiếm's gold) takes dark text instead of white */
-.dpin-n.on-light,
-.dpin-mark.on-light {
-  color: var(--nav-bg);
-  text-shadow: none;
 }
 .dpin-mark .ic {
   width: 14px;

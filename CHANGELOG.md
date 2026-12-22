@@ -8,6 +8,27 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.40.0 (2026-12-22, cache v139)
+
+**Added**
+- **Share to Bác Hơi:** on Android, with Bác Hơi installed, open a place in Google Maps, tap Share and pick Bác Hơi. The app opens at that place: the spot if it's already on the map (within about 50 m), or Add a spot with the pin, name and address filled in, ready to drag if it needs adjusting.
+  - Reads Google Maps, Apple Maps and OpenStreetMap links, plain coordinates, and degrees/minutes/seconds. Google's short links (maps.app.goo.gl) are opened on our server just to read the location.
+  - With no location in the share, it searches the name and address and asks "Is this the place?".
+  - Not signed in: you're asked to sign in, and the place is kept for you. A first visit gets the age check first.
+- **Short links in "Where is it?":** Add a spot now takes Google Maps short links too, so on iPhone you can copy the link in Google Maps and paste it there.
+- Help has a new section, "Add a spot from Google Maps".
+
+**Changed**
+- **Dark map:** street names are much easier to read. The dark map is now the Voyager map darkened to the app's warm grey, with cream names on their own layer (house numbers too, so they don't look like pins). Names sit above the districts colours. Light mode is unchanged.
+- The map's zoom buttons match dark mode, styled like the layers button.
+- Privacy Policy: shared and pasted map links are only read for the location and are not stored.
+
+**Fixed**
+- **Readable gold buttons:** text and icons on gold now use dark text everywhere, at least 4.5:1 in light and dark mode. This covers "Use my location" and "Confirm location" on Drop a pin, the role pill, selected Everyone/Following toggles and filter segments, the map popup's View details, the welcome button on hover, the verified tick on photo thumbnails and the no-photo glass in the spot peek.
+- District pin numbers are near-black instead of white, readable on all twelve district colours.
+
+---
+
 ## v0.39.0 (2026-12-22, cache v138)
 
 **Changed**

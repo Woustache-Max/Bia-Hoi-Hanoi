@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.39.0';
+const APP_VERSION = '0.40.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -9638,8 +9638,6 @@ const DISTRICT_COLORS = {
   'Tây Hồ': '#3d8eb9',
   'Thanh Xuân': '#6d9dc5',
 };
-// District colours too light for white text on them (gold): their pins use dark text.
-const DISTRICT_LIGHT = new Set(['Hoàn Kiếm']);
 // From this zoom (street level) the district pins give way to the spots.
 const DIST_ZOOM = 14;
 const AREA_BADGES = ['district_explorer', 'all_districts'];
@@ -9896,12 +9894,11 @@ function distPinHTML(name, st) {
   const look = distLook(name, st);
   const n = st.shown[name].length;
   const visited = look === 'been' && st.been;
-  const light = DISTRICT_LIGHT.has(name) ? ' on-light' : '';
   const mark = visited
-    ? '<span class="dpin-mark' + light + '" aria-hidden="true">' + ic('confirm') + '</span>'
+    ? '<span class="dpin-mark" aria-hidden="true">' + ic('confirm') + '</span>'
     : look === 'empty'
       ? ''
-      : '<span class="dpin-n' + light + '">' + n + '</span>';
+      : '<span class="dpin-n">' + n + '</span>';
   const sub = visited
     ? 'Visited · ' + nSpots(n)
     : look === 'empty'
