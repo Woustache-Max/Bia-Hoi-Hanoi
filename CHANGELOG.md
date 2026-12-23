@@ -11,7 +11,7 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 ## v0.42.3 (2026-12-23, cache v147)
 
 **Added**
-- **Swipe down to close.** On a phone, drag a sheet down by its top, or from anywhere in it once it's scrolled to the top: it follows your finger and closes when you let go past about a third of the way, or with a quick flick. A short drag springs back. A full spot drops to its small view first, then closes. It does exactly what the close button does, so Back works as before.
+- **Swipe down to close.** On a phone, drag a sheet down by its top, or from anywhere in it once it's scrolled to the top: it follows your finger and closes when you let go past about a third of the way, or with a quick flick. A short drag springs back. A full spot drops to its small view first, then closes. Add a spot only closes from its top bar or heading, never from inside the form, so filling it in can't close it. It does exactly what the close button does, so Back works as before.
 - **Swipe right to close the menu.** The app slides back with your finger. A swipe down in the menu just scrolls it.
 
 **Fixed**

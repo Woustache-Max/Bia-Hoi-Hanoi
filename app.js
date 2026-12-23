@@ -2005,6 +2005,10 @@ function swipePast(g, size) {
 function sheetCanDrag(sb, el) {
   if (!el || !el.closest) return false;
   if (el.closest('input, textarea, select, [contenteditable="true"], .leaflet-container')) return false;
+  // Add a spot (and Edit spot): only from the sheet's handle or the form's
+  // header, never from the form itself, so filling it in can't close it.
+  const form = el.closest('.spot-form');
+  if (form && !el.closest('.sf-head')) return false;
   for (let n = el; n; n = n.parentElement) {
     if (n.scrollTop > 0) return false;
     if (n === sb) break;
@@ -5173,9 +5177,11 @@ function renderAddForm(editId, lat, lng) {
   const _fd = window._addFormData || {};
   const body = document.getElementById('sidebarBody');
   body.innerHTML = `<div class="panel spot-form" style="padding-bottom:28px"><form ${s ? '' : 'id="addSpotForm" oninput="saveAddDraft()" onchange="saveAddDraft()"'} onsubmit="return false">
+    <div class="sf-head">
     <span class="back" onclick="${s ? 'cancelEdit()' : 'cancelAdd()'}">${ic('back')} Cancel</span>
     <h2 style="font-size:20px;margin:4px 0 2px;font-weight:800">${s ? 'Edit spot' : 'Add a spot'}</h2>
     <p style="font-size:13px;color:var(--muted);margin:0 0 4px">${s ? 'Update the details below.' : 'Fill in what you know. Every field helps!'}</p>
+    </div>
     ${!s && !isPhoneLayout() ? '<div class="hint" style="margin:8px 0 2px">' + ic('droppin') + ' Drag the pin or click the map to move it.</div>' : ''}
 
     ${s ? '' : whereSearchHTML()}
