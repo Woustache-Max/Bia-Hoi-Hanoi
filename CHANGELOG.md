@@ -8,6 +8,21 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.41.0 (2026-12-23, cache v143)
+
+**Added**
+- **Dark mode at the top of the menu:** a full-width switch right under your picture (or Sign in), above every section. It changes the theme straight away and shows a moon when on, a sun when off.
+- **Menu sections fold open and shut:** tap You, Explore, Bác Hơi or Settings to open or close it. A closed section shows how many items it holds. You and Explore start open, Bác Hơi and Settings closed, and the app remembers your choice on this device. Closed items are skipped by Tab, and the chevron turns with a short animation (none when animations are off).
+- A red dot on a closed section's heading when something inside is new: unread notifications (You), or a spot added to Lost spots since you last looked (Explore).
+
+**Changed**
+- **Shorter Settings:** Appearance (one screen with Animations and Layout), District suggestions, Privacy & account (one screen with Blocked people and Delete account) and Sign out. Back from Blocked people or Delete account returns to Privacy & account.
+- For admins, Admin panel sits at the top of the menu, under Dark mode, instead of inside Settings.
+- Notifications in the menu says "2 new" instead of a bare number.
+- Help, the Privacy Policy, the Terms and the delete-account page now say Settings → Privacy & account → Delete account.
+
+---
+
 ## v0.40.3 (2026-12-23, cache v142)
 
 **Fixed**

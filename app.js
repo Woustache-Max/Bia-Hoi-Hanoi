@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.40.3';
+const APP_VERSION = '0.41.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -1090,9 +1090,10 @@ function updateBell() {
   if (dot) dot.style.display = n ? 'block' : 'none';
   const mc = document.getElementById('menuNotifCount');
   if (mc) {
-    mc.textContent = n > 9 ? '9+' : n || '';
+    mc.textContent = n ? (n > 9 ? '9+' : n) + ' new' : '';
     mc.style.display = n ? 'inline-flex' : 'none';
   }
+  menuDots();
 }
 function notifIcon(t) {
   const name =
@@ -8307,12 +8308,105 @@ function drawerItem(icon, label, action, extra) {
     '</button>'
   );
 }
+/* ── Menu sections ──
+   Each heading (You, Explore, Bác Hơi, Settings) opens and closes its section.
+   You and Explore start open, Bác Hơi and Settings closed; each person's choice
+   is remembered on this device, like Animations. A closed section shows how many
+   items it holds, and a dot when something inside is new. Closed items are
+   hidden, so Tab skips them. */
+const MENU_SECS_KEY = 'bhMenuSecs';
+const MENU_SECS_DEFAULT = { you: true, explore: true, bachoi: false, settings: false };
+function menuSecsSaved() {
+  try {
+    const v = JSON.parse(localStorage.getItem(MENU_SECS_KEY) || '{}');
+    return v && typeof v === 'object' ? v : {};
+  } catch (e) {
+    return {};
+  }
+}
+function menuSecOpen(k) {
+  const v = menuSecsSaved();
+  return typeof v[k] === 'boolean' ? v[k] : MENU_SECS_DEFAULT[k];
+}
+function toggleMenuSec(k) {
+  const open = !menuSecOpen(k);
+  const v = menuSecsSaved();
+  v[k] = open;
+  try {
+    localStorage.setItem(MENU_SECS_KEY, JSON.stringify(v));
+  } catch (e) {}
+  const b = document.getElementById('drSec_' + k),
+    g = document.getElementById('drGrp_' + k);
+  if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (g) g.hidden = !open;
+  menuDots();
+}
+// A section heading and its items; nothing when it has no items.
+function drawerSection(k, title, items) {
+  if (!items.length) return '';
+  const open = menuSecOpen(k);
+  return (
+    '<button type="button" class="dr-sec" id="drSec_' + k + '" aria-expanded="' + open + '" aria-controls="drGrp_' + k + '" onclick="toggleMenuSec(\'' + k + '\')">' +
+    '<span class="dr-sec-t">' + title + '</span>' +
+    '<span class="dr-sec-n" aria-hidden="true">' + items.length + '</span>' +
+    '<span class="dr-sec-dot" aria-hidden="true"></span><span class="dr-sec-new">, new</span>' +
+    ic('down', 'dr-chev') +
+    '</button><div class="dr-grp" id="drGrp_' + k + '" role="group" aria-labelledby="drSec_' + k + '"' + (open ? '' : ' hidden') + '>' +
+    items.join('') +
+    '</div>'
+  );
+}
+// The dot on a closed section's heading: unread notifications (You), and lost
+// spots added since you last opened Lost spots (Explore).
+function menuDots() {
+  const set = (k, on) => {
+    const b = document.getElementById('drSec_' + k);
+    if (b) b.classList.toggle('has-new', !!on);
+  };
+  set('you', cur && unreadCount() > 0);
+  set('explore', lostNewCount() > 0);
+}
+const LOST_SEEN_KEY = 'bhLostSeen';
+function lostIds() {
+  return spots.filter((s) => s.status === 'perm_closed').map((s) => String(s.id));
+}
+// Lost spots not seen yet. The first time, everything already lost counts as seen.
+function lostNewCount() {
+  if (!spots.length) return 0;
+  const ids = lostIds();
+  let seen = null;
+  try {
+    seen = JSON.parse(localStorage.getItem(LOST_SEEN_KEY) || 'null');
+  } catch (e) {}
+  if (!Array.isArray(seen)) {
+    lostMarkSeen();
+    return 0;
+  }
+  const s = new Set(seen);
+  return ids.filter((id) => !s.has(id)).length;
+}
+function lostMarkSeen() {
+  if (!spots.length) return;
+  try {
+    localStorage.setItem(LOST_SEEN_KEY, JSON.stringify(lostIds()));
+  } catch (e) {}
+}
+// The Dark mode switch at the top of the menu: changes the theme at once and
+// keeps focus on the switch.
+function menuDarkToggle() {
+  toggleDark();
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const b = document.getElementById('drDark');
+  if (!b) return;
+  b.setAttribute('aria-checked', dark ? 'true' : 'false');
+  const old = b.querySelector('.ic');
+  if (old) old.outerHTML = ic(dark ? 'dark' : 'light');
+}
 function renderDrawer() {
   const d = document.getElementById('drawer');
   if (!d) return;
   const admin = cur && cur.role === 'admin';
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const sec = (t) => '<div class="dr-sec">' + t + '</div>';
   let h =
     '<button type="button" class="dr-close" onclick="closeDrawer()" aria-label="Close menu">' +
     ic('close') +
@@ -8330,65 +8424,58 @@ function renderDrawer() {
     h +=
       '<div class="dr-head dr-head-out"><div class="dr-who"><div class="dr-name">Bác Hơi</div><div class="dr-note">Sign in to add spots, write reviews and save your favourites.</div>' +
       '<button type="button" class="btn-gold btn-sm dr-signin" onclick="drawerGo(function(){authModal(false)})">Sign in</button></div></div>';
+  // Dark mode first, above every section; then Admin, for admins.
+  h +=
+    '<button type="button" class="dr-item dr-dark" id="drDark" onclick="menuDarkToggle()" role="switch" aria-checked="' +
+    dark +
+    '">' +
+    ic(dark ? 'dark' : 'light') +
+    '<span class="dr-lbl">Dark mode</span><span class="dm-switch' +
+    (dark ? ' on' : '') +
+    '" id="dmSwitch" aria-hidden="true"></span></button>';
+  if (admin) h += drawerItem('admin', 'Admin panel', 'openAdmin()');
+  const you = [],
+    explore = [],
+    bachoi = [],
+    settings = [];
   if (cur) {
-    h += sec('You');
-    h += drawerItem(
-      'bell',
-      'Notifications',
-      'openInbox()',
-      '<span class="dr-count" id="menuNotifCount" style="display:none"></span>',
+    you.push(
+      drawerItem('bell', 'Notifications', 'openInbox()', '<span class="dr-count" id="menuNotifCount" style="display:none"></span>'),
+      drawerItem('profile', 'Profile', 'showProfile(cur.id)'),
+      drawerItem('cap', 'Badges &amp; quests', 'showQuests()'),
+      drawerItem('lists', 'My lists', 'showLists(cur.id)'),
+      drawerItem('wrapped', 'Bia Hơi Wrapped', 'showWrapped()'),
     );
-    h += drawerItem('profile', 'Profile', 'showProfile(cur.id)');
-    h += drawerItem('cap', 'Badges &amp; quests', 'showQuests()');
-    h += drawerItem('lists', 'My lists', 'showLists(cur.id)');
-    h += drawerItem('wrapped', 'Bia Hơi Wrapped', 'showWrapped()');
   }
-  h += sec('Explore');
-  h += drawerItem('home', 'Home', 'goHome()');
-  h += drawerItem('featured', 'Featured lists', 'showFeaturedLists()');
-  if (cur) h += drawerItem('leaderboard', 'Leaderboard', 'showLeaderboard()');
-  h += drawerItem('candle', 'Lost spots', 'showLostSpots()', '<span class="dr-meta" id="archiveStat"></span>');
-  h += drawerItem('games', 'Games', 'openGames()');
-  h += sec('Bác Hơi');
+  explore.push(drawerItem('home', 'Home', 'goHome()'), drawerItem('featured', 'Featured lists', 'showFeaturedLists()'));
+  if (cur) explore.push(drawerItem('leaderboard', 'Leaderboard', 'showLeaderboard()'));
+  explore.push(
+    drawerItem('candle', 'Lost spots', 'showLostSpots()', '<span class="dr-meta" id="archiveStat"></span>'),
+    drawerItem('games', 'Games', 'openGames()'),
+  );
+  if (cur) bachoi.push(drawerItem('invite', 'Invite a friend', 'showInvite()'), drawerItem('share', 'Share Bác Hơi', 'openShare()'));
+  if (window.bhCanInstall && window.bhCanInstall()) bachoi.push(drawerItem('install', itx('menu'), 'bhInstall()'));
+  bachoi.push(drawerItem('help', 'Help &amp; FAQ', 'showHelp()'), drawerItem('info', 'About', 'showAbout()'));
+  settings.push(drawerItem('motion', 'Appearance', 'showAppearance()'));
   if (cur) {
-    h += drawerItem('invite', 'Invite a friend', 'showInvite()');
-    h += drawerItem('share', 'Share Bác Hơi', 'openShare()');
-  }
-  if (window.bhCanInstall && window.bhCanInstall())
-    h += drawerItem('install', itx('menu'), 'bhInstall()');
-  h += drawerItem('help', 'Help &amp; FAQ', 'showHelp()');
-  h += drawerItem('info', 'About', 'showAbout()');
-  // Settings for everyone; Admin and Sign out only when signed in.
-  {
-    h += sec('Settings');
-    h +=
-      '<button type="button" class="dr-item" onclick="toggleDark();renderDrawer()" role="switch" aria-checked="' +
-      dark +
-      '">' +
-      ic(dark ? 'dark-full' : 'dark') +
-      '<span class="dr-lbl">Dark mode</span><span class="dm-switch' +
-      (dark ? ' on' : '') +
-      '" id="dmSwitch" aria-hidden="true"></span></button>';
-    h += motionMenuHTML().replace('class="user-menu-row"', 'class="user-menu-row dr-row"');
-    h += layoutMenuHTML();
-    if (cur) {
-      const sug = distSuggestOn();
-      h +=
-        '<button type="button" class="dr-item" onclick="toggleDistSuggest()" role="switch" aria-checked="' +
+    const sug = distSuggestOn();
+    settings.push(
+      '<button type="button" class="dr-item" onclick="toggleDistSuggest()" role="switch" aria-checked="' +
         sug +
         '">' +
         ic('areas') +
         '<span class="dr-lbl">District suggestions</span><span class="dm-switch' +
         (sug ? ' on' : '') +
-        '" aria-hidden="true"></span></button>';
-    }
-    if (cur) {
-      h += drawerItem('blocked', 'Blocked people', 'showBlocked()');
-      h += drawerItem('delete', 'Delete account', 'showDeleteAccount()');
-    }
-    if (admin) h += drawerItem('admin', 'Admin panel', 'openAdmin()');
-    if (cur) h += drawerItem('signout', 'Sign out', 'logout()');
+        '" aria-hidden="true"></span></button>',
+      drawerItem('private', 'Privacy &amp; account', 'showPrivacyAccount()'),
+      drawerItem('signout', 'Sign out', 'logout()'),
+    );
   }
+  h +=
+    drawerSection('you', 'You', you) +
+    drawerSection('explore', 'Explore', explore) +
+    drawerSection('bachoi', 'Bác Hơi', bachoi) +
+    drawerSection('settings', 'Settings', settings);
   h +=
     '<div class="dr-foot"><a onclick="drawerGo(showPrivacy)">Privacy</a><a onclick="drawerGo(showTerms)">Terms</a><span>Bác Hơi v' +
     APP_VERSION +
@@ -8400,6 +8487,41 @@ function renderDrawer() {
   );
   updateArchiveStat();
   updateBell();
+}
+// Settings → Appearance: Animations and Layout, both kept on this device.
+function showAppearance() {
+  settingsPanel(
+    'appearance',
+    '<h2 class="set-title">Appearance</h2>' +
+      '<p class="set-note">Dark mode is at the top of the menu. These are saved on this device.</p>' +
+      '<div class="set-rows">' +
+      motionMenuHTML() +
+      layoutMenuHTML() +
+      '</div>',
+  );
+}
+// Settings → Privacy & account: Blocked people and Delete account.
+function showPrivacyAccount() {
+  if (!cur) return authModal(false);
+  const row = (icon, label, sub, action) =>
+    '<button type="button" class="set-item" onclick="' +
+    action +
+    '">' +
+    ic(icon) +
+    '<span class="set-item-txt"><b>' +
+    label +
+    '</b><span>' +
+    sub +
+    '</span></span>' +
+    ic('next', 'set-item-go') +
+    '</button>';
+  settingsPanel(
+    'privacy-account',
+    '<h2 class="set-title">Privacy &amp; account</h2><div class="set-list">' +
+      row('blocked', 'Blocked people', 'See who you’ve blocked, and unblock them', 'showBlocked()') +
+      row('delete', 'Delete account', 'Delete your account and your data', 'showDeleteAccount()') +
+      '</div><p class="set-note">How we use your data: <a onclick="showPrivacy()">Privacy Policy</a></p>',
+  );
 }
 function drawerIsOpen() {
   return document.documentElement.classList.contains('drawer-on');
@@ -8523,6 +8645,7 @@ function updateArchiveStat() {
   if (!el) return;
   const lost = spots.filter((s) => s.status === 'perm_closed').length;
   el.textContent = lost + ' lost';
+  menuDots();
 }
 function toggleGhosts() {
   window._showGhosts = !window._showGhosts;
@@ -8549,6 +8672,7 @@ function ghostIcon() {
   });
 }
 function showLostSpots() {
+  lostMarkSeen(); // clears the dot on the menu's Explore heading
   navPush('lost');
   openSidebar();
   {
@@ -14208,7 +14332,7 @@ function blockedProfileHTML(u) {
   );
 }
 
-// Settings → Delete account. The password is confirmed with the normal sign-in
+// Settings → Privacy & account → Delete account. The password is confirmed with the normal sign-in
 // (behind the security check); the database then does the deleting. Photo files
 // are removed through storage first, because deleting database rows alone would
 // leave the files behind.
@@ -14483,7 +14607,7 @@ function showHelp() {
       s(ic('bell-full') + ' Notifications', 'The ' + ic('bell-full') + ' bell lights up when someone likes your photo, marks your review helpful, replies to you, verifies your spot, or follows you.') +
       s(ic('candle-full') + ' Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the menu: tap your picture or ' + ic('menu') + ' at the top right) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ' + ic('more') + ' More ' + ic('next') + ' Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
       s(ic('games-full') + ' Games & sharing', 'The menu (top right) has table games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use ' + ic('install-full') + ' Share, or a spot’s Share button, to send friends a link or QR code.') +
-      s(ic('dark-full') + ' Dark mode', 'Switch between light and dark themes any time from the menu (tap your picture or ' + ic('menu') + ' at the top right, then Settings ' + ic('next') + ' Dark mode).') +
+      s(ic('dark-full') + ' Dark mode', 'Open the menu (tap your picture or ' + ic('menu') + ' at the top right) and use the <b>Dark mode</b> switch at the top. Animations and Layout are in Settings ' + ic('next') + ' Appearance.') +
       s(ic('report-full') + ' Reporting & safety', 'See something wrong, like a closed spot, wrong location, or bad content? Open the spot ' + ic('next') + ' ' + ic('more') + ' More ' + ic('next') + ' Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
       s(ic('private-full') + ' Privacy', 'We only collect what’s needed to run the app, and we never sell your data. Read the full <a onclick="showPrivacy()" style="color:var(--gold-dark);cursor:pointer">Privacy Policy</a> and <a onclick="showTerms()" style="color:var(--gold-dark);cursor:pointer">Terms of Use</a>.') +
       '<div style="margin-top:14px;text-align:right"><button class="btn-gold btn-sm" onclick="closeModal()">Close</button></div>' +
@@ -14565,7 +14689,7 @@ function showPrivacy() {
       ) +
       _ph('Your choices') +
       _pp(
-        'You can edit or delete the reviews, photos and spots you add. You can delete your account and its data at any time in Settings → Delete account, or at <a href="/delete-account/" target="_blank" rel="noopener">bachoi.app/delete-account</a>. Your reviews and ratings stay, shown as by "a former member", unless you choose to delete them too, and spots you added stay on the map. Your photos and everything else tied to you are deleted. Copies in our backups are gone within 90 days.',
+        'You can edit or delete the reviews, photos and spots you add. You can delete your account and its data at any time in Settings → Privacy &amp; account → Delete account, or at <a href="/delete-account/" target="_blank" rel="noopener">bachoi.app/delete-account</a>. Your reviews and ratings stay, shown as by "a former member", unless you choose to delete them too, and spots you added stay on the map. Your photos and everything else tied to you are deleted. Copies in our backups are gone within 90 days.',
       ) +
       _pp(
         'You can block other members. Blocks are private: the other person isn’t told.',
@@ -14601,7 +14725,7 @@ function showTerms() {
       ) +
       _ph('3. Your account') +
       _pp(
-        'One account per person. Keep your password to yourself; you’re responsible for what happens on your account. You can delete your account at any time in Settings → Delete account, or at <a href="/delete-account/" target="_blank" rel="noopener">bachoi.app/delete-account</a>.',
+        'One account per person. Keep your password to yourself; you’re responsible for what happens on your account. You can delete your account at any time in Settings → Privacy &amp; account → Delete account, or at <a href="/delete-account/" target="_blank" rel="noopener">bachoi.app/delete-account</a>.',
       ) +
       _ph('4. Your content') +
       _pp(
@@ -14830,6 +14954,12 @@ window.addEventListener('popstate', function () {
   ) {
     closeSidebar();
     _navSig = _top;
+    return;
+  }
+  // Back from Blocked people or Delete account to Privacy & account.
+  if (_top === 'privacy-account' && cur) {
+    _navSig = _top;
+    showPrivacyAccount();
     return;
   }
   // Back from a game's page to the Games list.

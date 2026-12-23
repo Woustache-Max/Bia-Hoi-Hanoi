@@ -7149,3 +7149,193 @@ img.av-img {
 .inst-pick-btn .ic {
   color: var(--muted);
 }
+
+/* ── Menu: Dark mode at the top, and sections that fold ──
+   The menu is dark in both themes, so colours are for a dark background. */
+.dr-item.dr-dark {
+  margin: 2px 0 4px;
+  padding: 10px 10px 10px 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.dr-item.dr-dark:hover,
+.dr-item.dr-dark:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+}
+button.dr-sec {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  margin: 10px 0 0;
+  padding: 8px 6px;
+  background: none;
+  border: none;
+  border-radius: var(--r-sm);
+  box-shadow: none;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+button.dr-sec:hover,
+button.dr-sec:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.78);
+}
+.dr-sec-n {
+  display: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 10.5px;
+  letter-spacing: 0;
+}
+.dr-sec[aria-expanded='false'] .dr-sec-n {
+  display: inline-flex;
+}
+.dr-sec-dot {
+  display: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.dr-sec-new {
+  display: none;
+}
+.dr-sec.has-new[aria-expanded='false'] .dr-sec-dot {
+  display: inline-block;
+}
+/* "new", read out by screen readers only */
+.dr-sec.has-new[aria-expanded='false'] .dr-sec-new {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dr-sec .dr-chev {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.55);
+  transition: transform var(--t-state) var(--ease);
+}
+.dr-sec[aria-expanded='false'] .dr-chev {
+  transform: rotate(-90deg);
+}
+.dr-grp[hidden] {
+  display: none;
+}
+
+/* Settings screens (Appearance, Privacy & account) in the side panel */
+.set-rows,
+.set-list {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card);
+  overflow: hidden;
+}
+.set-rows .user-menu-row {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  white-space: normal;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+.set-rows .user-menu-row:last-child {
+  border-bottom: none;
+}
+.set-rows #motionLbl,
+.set-rows .dr-row-lbl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.set-rows #motionLbl .ic,
+.set-rows .dr-row-lbl .ic {
+  width: 20px;
+  height: 20px;
+  color: var(--tone-gold);
+}
+.set-rows .motion-seg {
+  border-color: var(--line-2);
+}
+.set-rows .motion-seg button {
+  padding: 6px 11px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.set-rows .motion-seg button:hover {
+  color: var(--ink);
+}
+.set-rows .motion-seg button[data-on='1'] {
+  background: var(--tint-gold);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+.set-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  text-align: left;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+.set-item:last-child {
+  border-bottom: none;
+}
+.set-item:hover,
+.set-item:focus-visible {
+  background: var(--tint-gold);
+}
+.set-item > .ic {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  color: var(--tone-gold);
+}
+.set-item-txt {
+  flex: 1;
+  min-width: 0;
+}
+.set-item-txt b {
+  display: block;
+  font-size: 15px;
+}
+.set-item-txt span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.set-item > .set-item-go {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.set-list + .set-note {
+  margin-top: 12px;
+}

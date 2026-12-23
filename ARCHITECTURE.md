@@ -32,7 +32,7 @@ Data mapping: DB rows are converted to client shape by `dbToSpot()` and `dbToRev
 - **Badges / quests:** `badgesFor`, `badgeProgressList`, `showQuests`, `checkBadges`, `showBadgeToast`, monthly awards.
 - **Auth:** `authModal`, `doSignup`, `doLogin`, `logout`, `nameIssue` (unique display names).
 - **Admin:** the admin panel, `setStatus`, moderation, backups.
-- **Menus / chrome:** header (shuffle = `surpriseSpot`, avatar opens the menu), the push-over menu (`openDrawer`, `renderDrawer`, `drawerGo`: You / Explore / Bác Hơi / Settings), `showAbout`, `showPrivacy`, `showTerms`, `showWelcomeGate`.
+- **Menus / chrome:** header (shuffle = `surpriseSpot`, avatar opens the menu), the push-over menu (`openDrawer`, `renderDrawer`, `drawerGo`: Dark mode and, for admins, Admin at the top, then You / Explore / Bác Hơi / Settings sections that fold open and shut, `toggleMenuSec`, remembered on the device), the Settings screens `showAppearance` and `showPrivacyAccount`, `showAbout`, `showPrivacy`, `showTerms`, `showWelcomeGate`.
 - **Tab bar (phones):** `fiNav`, `setTabActive`, `fiBusy` (shrinks while the map or a list moves), `updateLatestDot`, `saveFly` (the Save arc).
 - **Search tab:** `openSearchTab`, `searchExtrasHTML` (chips, recent searches), Places (`placesSchedule`, `photonPlaces` shared with the add form's "Where is it?", `nominatimPlaces` on Enter only), `placePick` (nearest spots to a place).
 - **Near me:** `nearMe`, `nearStart`, `nearOff`, `nearCircle`, `nearRefresh` (chip count, closest-spot card). Nothing is hidden: spots beyond the circle fade and lists sort by distance.
