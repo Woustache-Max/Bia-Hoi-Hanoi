@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.40.2';
+const APP_VERSION = '0.40.3';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -5477,7 +5477,8 @@ let _whereTimer = null,
   _whereItems = [],
   _whereActive = -1,
   _whereQuery = '',
-  _whereEmpty = false;
+  _whereEmpty = false,
+  _whereLink = false; // the results are for a link's address: "Is this the place?"
 function whereSearchHTML() {
   return `<div class="where">
     <label for="f_where">Where is it?</label>
@@ -5641,16 +5642,50 @@ function placeFromShare(title, text, url) {
       out.addr = parts.slice(1).join(', ');
     }
   }
-  // "…, Hà Nội 100000, Vietnam" reads better without the postcode and country
-  out.addr = out.addr
-    .replace(/,?\s*(Vietnam|Việt Nam|Viet Nam)\s*$/i, '')
-    .replace(/\s+\d{5,6}\s*$/, '')
-    .trim()
-    .slice(0, 200);
-  out.name = (out.name || slug).slice(0, 80);
+  // A Google place link without coordinates still names the place:
+  // /maps/place/<Name>,<Address>/. The name is before the first comma.
+  const comma = slug.indexOf(',');
+  if (comma > 0) {
+    if (!out.name) out.name = slug.slice(0, comma).trim();
+    if (!out.addr) out.addr = slug.slice(comma + 1).trim();
+  } else if (!out.name) out.name = slug;
+  out.placeLink = !!slug;
+  // "…, Hà Nội 100000, Vietnam" reads better without the postcode and country;
+  // addrFull keeps the postcode, for the first search.
+  out.addrFull = out.addr.replace(/,?\s*(Vietnam|Việt Nam|Viet Nam)\s*$/i, '').trim().slice(0, 200);
+  out.addr = out.addrFull.replace(/\s+\d{5,6}\s*$/, '').trim();
+  out.name = out.name.slice(0, 80);
   if (!out.query) out.query = [out.name, out.addr].filter(Boolean).join(', ');
   return out;
 }
+// What to search for a place that a link names but doesn't locate: its address
+// as given, then without the postcode, then only the ward and district (the two
+// parts before the city). The name only when there's no address.
+function placeSearchTries(info) {
+  const full = (info.addrFull || info.addr || '').trim();
+  const bare = full.replace(/\s+\d{5,6}\s*$/, '').trim();
+  const parts = bare.split(',').map((x) => x.trim()).filter(Boolean);
+  const area =
+    parts.length >= 4 ? parts.slice(-3, -1).join(', ') : parts.length === 3 ? parts.slice(-2).join(', ') : '';
+  const tries = full ? [full, bare, area] : [info.query || info.name];
+  return tries.filter((q, i, a) => q && q.length >= 3 && a.indexOf(q) === i);
+}
+// The first of those searches with results, as { q, items }, or null. A
+// cancelled search throws; a failed one moves on to the next (failed is then set).
+async function placeSearch(info, c, signal) {
+  let failed = false;
+  for (const q of placeSearchTries(info)) {
+    try {
+      const items = await photonPlaces(q, c, signal);
+      if (items.length) return { q, items };
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      failed = true;
+    }
+  }
+  return failed ? { failed } : null;
+}
+const AREA_NOTE = 'Found the area. Drag the pin to the exact spot.';
 function inVietnam(lat, lng) {
   return lat > 8 && lat < 23.5 && lng > 102 && lng < 110;
 }
@@ -5660,6 +5695,7 @@ function whereInput() {
   clearTimeout(_whereTimer);
   if (_whereCtl) _whereCtl.abort();
   _whereEmpty = false;
+  _whereLink = false;
   whereNote('');
   const short = (q.match(/https?:\/\/[^\s<>"']+/g) || []).find(isShortMapLink);
   if (short && !coordsFromLink(q)) {
@@ -5680,6 +5716,8 @@ function whereInput() {
   }
   if (/^https?:\/\//i.test(q)) {
     whereClose();
+    const info = placeFromShare('', q, '');
+    if (info.placeLink && info.query) return whereLinkPlace(q, info);
     whereNote("We couldn't find a place in that link. Try typing the address.");
     return;
   }
@@ -5688,6 +5726,33 @@ function whereInput() {
     return;
   }
   _whereTimer = setTimeout(() => wherePhoton(q), 300);
+}
+// A link that names a place but has no coordinates: fill in the name, then
+// search its address and ask "Is this the place?".
+async function whereLinkPlace(q, info) {
+  const still = () => (document.getElementById('f_where') || {}).value?.trim() === q;
+  const nm = document.getElementById('f_name');
+  if (nm && !nm.value.trim() && info.name) {
+    nm.value = info.name;
+    checkNickField();
+    saveAddDraft();
+  }
+  whereNote('Looking up the address…');
+  let found = null;
+  try {
+    found = navigator.onLine ? await placeSearch(info, map.getCenter()) : null;
+  } catch (e) {}
+  if (!still()) return;
+  if (found && found.items) {
+    _whereQuery = found.q;
+    _whereLink = true;
+    return whereShow(found.items);
+  }
+  whereNote(
+    found && found.failed
+      ? "Search isn't working right now. Try again, or drag the pin."
+      : "We couldn't find that address on the map. Try typing the street, or drag the pin.",
+  );
 }
 // A pasted short link (maps.app.goo.gl): open it on our server, then read the
 // place from the full link, or search for its name when it has no coordinates.
@@ -5706,17 +5771,7 @@ async function whereShortLink(q, short) {
     whereNote('Pin placed from the link. Drag it if it needs adjusting.');
     return;
   }
-  if (info && info.query && info.query.length >= 3) {
-    try {
-      const items = await photonPlaces(info.query, map.getCenter());
-      if (!still()) return;
-      if (items.length) {
-        _whereQuery = info.query;
-        whereShow(items);
-        return;
-      }
-    } catch (e) {}
-  }
+  if (info && info.query) return whereLinkPlace(q, info);
   whereNote(
     full
       ? "We couldn't find a place in that link. Try typing the address."
@@ -5802,7 +5857,9 @@ function whereShow(items) {
   if (!list || !inp) return;
   _whereItems = items;
   _whereActive = -1;
-  list.innerHTML = items
+  list.innerHTML =
+    (_whereLink ? '<li class="where-ask" role="presentation">Is this the place?</li>' : '') +
+    items
     .map(
       (it, i) =>
         `<li id="where_${i}" role="option" aria-selected="false" class="where-item" onmousedown="event.preventDefault()" onclick="wherePick(${i})"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</li>`,
@@ -5811,7 +5868,10 @@ function whereShow(items) {
     '<li class="where-credit" role="presentation">© OpenStreetMap contributors</li>';
   list.hidden = false;
   inp.setAttribute('aria-expanded', 'true');
-  whereNote(items.length + ' place' + (items.length === 1 ? '' : 's') + ' found. Use the arrow keys to choose.');
+  whereNote(
+    (_whereLink ? 'Is this the place? ' : '') +
+      items.length + ' place' + (items.length === 1 ? '' : 's') + ' found. Use the arrow keys to choose.',
+  );
 }
 function whereKey(e) {
   const n = _whereItems.length;
@@ -5883,10 +5943,13 @@ function wherePick(i) {
   whereClose();
   wherePickPoint(it.lat, it.lng);
   whereNote(
-    it.street && typedNumber
-      ? 'We found the street, not the number. Drag the pin to the exact spot.'
-      : 'Pin moved. Drag it if it needs adjusting.',
+    _whereLink
+      ? AREA_NOTE
+      : it.street && typedNumber
+        ? 'We found the street, not the number. Drag the pin to the exact spot.'
+        : 'Pin moved. Drag it if it needs adjusting.',
   );
+  _whereLink = false;
 }
 function wherePickPoint(lat, lng) {
   placeAddPin(lat, lng);
@@ -5911,7 +5974,8 @@ let _pdsTimer = null,
   _pdsItems = [],
   _pdsActive = -1,
   _pdsQuery = '',
-  _pdsEmpty = false;
+  _pdsEmpty = false,
+  _pdsLink = false; // the results are for a link's address: "Is this the place?"
 const PDS_ICONS = { place: 'pin', street: 'directions', area: 'areas' };
 function pdsHTML() {
   return `<div class="pds">
@@ -5943,6 +6007,7 @@ function pdsInput() {
   clearTimeout(_pdsTimer);
   if (_pdsCtl) _pdsCtl.abort();
   _pdsEmpty = false;
+  _pdsLink = false;
   pdsNote('');
   const c = coordsFromLink(q);
   const short = (q.match(/https?:\/\/[^\s<>"']+/g) || []).find(isShortMapLink);
@@ -5957,6 +6022,8 @@ function pdsInput() {
   }
   if (/^https?:\/\//i.test(q)) {
     pdsClose();
+    const info = placeFromShare('', q, '');
+    if (info.placeLink && info.query) return pdsLinkPlace(q, info);
     return pdsNote("We couldn't find a place in that link. Try typing the address.");
   }
   if (q.length < 3) return pdsClose();
@@ -5976,11 +6043,35 @@ async function pdsShortLink(q, short) {
       'Pin placed from the link. Drag it if it needs adjusting.',
     );
   }
-  if (info && info.query && info.query.length >= 3) return pdsSearch(info.query, q);
+  if (info && info.query) return pdsLinkPlace(q, info);
   pdsNote(
     full
       ? "We couldn't find a place in that link. Try typing the address."
       : "We couldn't open that link right now. Check your connection and try again, or type the address.",
+  );
+}
+// A link that names a place but has no coordinates: keep its name for the form,
+// then search its address and ask "Is this the place?".
+async function pdsLinkPlace(q, info) {
+  const fd = window._addFormData;
+  if (info.name && !(fd && fd.name)) window._addFormData = { ...(fd || {}), name: info.name };
+  if (!navigator.onLine) return pdsNote('Search needs an internet connection.');
+  pdsNote('Looking up the address…');
+  const c = placesBias();
+  let found = null;
+  try {
+    found = await placeSearch(info, c);
+  } catch (e) {}
+  if (val('pdsInput').trim() !== q) return;
+  if (found && found.items) {
+    _pdsQuery = found.q;
+    _pdsLink = true;
+    return pdsShow(pdsSort(found.items, c));
+  }
+  pdsNote(
+    found && found.failed
+      ? "Search isn't working right now. Try again, or tap the map."
+      : "We couldn't find that address on the map. Try typing the street, or tap the map.",
   );
 }
 // Nearest to the bias point first, without repeats.
@@ -6029,6 +6120,7 @@ function pdsShow(items) {
   _pdsItems = items;
   _pdsActive = -1;
   list.innerHTML =
+    (_pdsLink ? '<li class="where-ask" role="presentation">Is this the place?</li>' : '') +
     items
       .map(
         (it, i) =>
@@ -6037,7 +6129,7 @@ function pdsShow(items) {
       .join('') + '<li class="where-credit" role="presentation">© OpenStreetMap contributors</li>';
   list.hidden = false;
   inp.setAttribute('aria-expanded', 'true');
-  pdsNote('');
+  pdsNote(_pdsLink ? 'Is this the place? Choose one, or tap the map.' : '');
 }
 function pdsKey(e) {
   const n = _pdsItems.length;
@@ -6087,8 +6179,13 @@ function pdsPick(i) {
     it.lat,
     it.lng,
     label,
-    it.kind === 'street' ? 'Found the street. Drag the pin to the exact spot.' : 'Drag the pin if it needs adjusting.',
+    _pdsLink
+      ? AREA_NOTE
+      : it.kind === 'street'
+        ? 'Found the street. Drag the pin to the exact spot.'
+        : 'Drag the pin if it needs adjusting.',
   );
+  _pdsLink = false;
 }
 // Drops the pin and moves the map there; the confirm bar shows the place's name.
 function pdsPlace(lat, lng, label, note) {
@@ -6180,7 +6277,9 @@ async function shareRun() {
       const more = placeFromShare('', '', full);
       c = more.coords;
       if (!info.name) info.name = more.name;
-      if (more.query && !more.coords) info.query = more.query;
+      if (!info.addr) [info.addr, info.addrFull] = [more.addr, more.addrFull];
+      if (!more.coords && more.query) info.query = more.query;
+      info.mapLink = true;
     }
   }
   if (!shareGet()) return; // cancelled meanwhile
@@ -6188,14 +6287,12 @@ async function shareRun() {
   // No location: search for the name and address, but only for a share that came
   // from a map or has an address ("Check this out" is not a place).
   if ((info.mapLink || info.addr) && navigator.onLine) {
-    const tries = [info.query, info.addr, info.name && info.addr ? info.name : '']
-      .filter((q, i, a) => q && q.length >= 3 && a.indexOf(q) === i);
-    for (const q of tries) {
-      try {
-        const items = await photonPlaces(q, map.getCenter());
-        if (items.length) return shareAsk(sh, { ...info, query: q }, items.slice(0, 4));
-      } catch (e) {}
-    }
+    let found = null;
+    try {
+      found = await placeSearch(info, placesBias());
+    } catch (e) {}
+    if (!shareGet()) return;
+    if (found && found.items) return shareAsk(sh, { ...info, query: found.q }, found.items.slice(0, 4));
   }
   shareClear();
   shareSay(
@@ -6233,6 +6330,7 @@ function shareChoose(i) {
     lng: it.lng,
     name: ch.info.name || it.title,
     addr: ch.info.addr || it.sub || '',
+    approx: true, // found by searching the address: the area, not the door
   });
 }
 function shareCancel() {
@@ -6247,10 +6345,14 @@ function shareGo(pl) {
   }
   // Already on Bác Hơi: the nearest spot within about 50 m (not one that has
   // closed for good, as a new place may have opened there).
+  // A pin found from the address is only the area, so there it takes a spot
+  // with the same name within about 2 km instead.
   let near = null,
-    best = 0.05;
+    best = pl.approx ? 2 : 0.05;
+  const key = pl.approx ? areaKey(pl.name) : '';
   spots.forEach((s) => {
     if (s.status === 'perm_closed') return;
+    if (pl.approx && (!key || areaKey(s.name) !== key)) return;
     const d = dist(pl.lat, pl.lng, s.lat, s.lng);
     if (d <= best) {
       best = d;
@@ -6309,6 +6411,7 @@ function shareAddSpot(pl) {
   // Phones get the Drop a pin banner, which already says to drag the pin.
   if (isPhoneLayout()) {
     startPinDrop({ lat: pl.lat, lng: pl.lng });
+    if (pl.approx) pdsNote(AREA_NOTE);
     saveAddDraft();
     return;
   }
@@ -6318,7 +6421,7 @@ function shareAddSpot(pl) {
   renderAddForm(null, pl.lat.toFixed(5), pl.lng.toFixed(5));
   saveAddDraft();
   setTimeout(() => reverseGeocode(pl.lat, pl.lng), 100);
-  showToast('Pin placed from the shared link. Drag it if it needs adjusting.');
+  showToast(pl.approx ? AREA_NOTE : 'Pin placed from the shared link. Drag it if it needs adjusting.');
 }
 // Fills the address and district from the pin, but never over what someone typed:
 // only when the field is empty or still holds the last auto-filled value.

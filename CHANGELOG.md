@@ -8,6 +8,14 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.40.3 (2026-12-23, cache v142)
+
+**Fixed**
+- **Google Maps links without coordinates:** links shared from the Google Maps app often open to a place page that names the place but has no coordinates, and those used to fail. Now the app splits the link into the name and the address, fills in the name, and searches the address (then shorter versions of it: without the postcode, then just the ward and district). It shows "Is this the place?" with what it found; picking one drops the pin there with "Found the area. Drag the pin to the exact spot." This works in the Drop a pin search box, in "Where is it?" on the form, and with Share to Bác Hơi.
+- Share to Bác Hơi: when the pin comes from an address search, a spot with the same name nearby opens instead of a new one being started.
+
+---
+
 ## v0.40.2 (2026-12-22, cache v141)
 
 **Added**

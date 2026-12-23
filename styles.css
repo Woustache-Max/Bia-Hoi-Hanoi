@@ -939,6 +939,14 @@ form textarea {
 .where-item.on {
   background: var(--tint-gold);
 }
+/* "Is this the place?" above results found from a link's address */
+.where-ask {
+  list-style: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 6px 10px 4px;
+}
 .where-credit {
   list-style: none;
   font-size: 10px;
