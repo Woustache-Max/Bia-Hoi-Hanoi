@@ -8,6 +8,20 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.42.3 (2026-12-23, cache v147)
+
+**Added**
+- **Swipe down to close.** On a phone, drag a sheet down by its top, or from anywhere in it once it's scrolled to the top: it follows your finger and closes when you let go past about a third of the way, or with a quick flick. A short drag springs back. A full spot drops to its small view first, then closes. It does exactly what the close button does, so Back works as before.
+- **Swipe right to close the menu.** The app slides back with your finger. A swipe down in the menu just scrolls it.
+
+**Fixed**
+- **No more reloading the app by accident.** While anything is open over the map (the menu, a spot, a list, a panel, a pop-up, Drop a pin or Nearby), pulling down no longer refreshes the page. On the bare map it works as before.
+
+**Changed**
+- **Spot pages:** "Open in the map" is now a bar under the map, so it never covers a pin. The whole map is still a link.
+
+---
+
 ## v0.42.2 (2026-12-23, cache v146)
 
 **Fixed**

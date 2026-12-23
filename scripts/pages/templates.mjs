@@ -294,9 +294,10 @@ ${reviews.length ? `<a class="btn btn-line" style="margin-top:14px" href="${appL
   const unaccented = plain(area) !== area ? ` (bia hoi ${plain(area)})` : '';
 
   // Where: a small map (drawn by pages.js once the card nears the screen, with
-  // the app's tiles), then the address as text and Get directions. The link over
-  // the map opens the spot in Bác Hơi; it is also the fallback when there's no
-  // map (no JavaScript, or the map or its tiles fail to load).
+  // the app's tiles) with a bar under it, then the address as text and Get
+  // directions. A link covers the map and the bar is a link too: both open the
+  // spot in Bác Hơi. The bar never covers a pin, and it's the fallback when
+  // there's no map (no JavaScript, or the map or its tiles fail to load).
   ic('glass-full'); // the map pins use this icon
   const t = ctx.TILES;
   const mapData = {
@@ -317,7 +318,10 @@ ${reviews.length ? `<a class="btn btn-line" style="margin-top:14px" href="${appL
     attr: t.attr,
   };
   const whereHTML = `<section class="card pad where" aria-labelledby="wh"><h2 class="s" id="wh">Where</h2>
-<div class="smap" role="group" aria-label="${esc('Map showing where ' + v.title + ' is')}" data-map="${esc(JSON.stringify(mapData))}"><a class="smap-go" href="${appLink}"><span class="smap-fb">${ic('areas-full')} See it on the map</span><span class="smap-lbl">${ic('areas-full')} Open in the map</span></a></div>
+<div class="smap-box" role="group" aria-label="${esc('Map showing where ' + v.title + ' is')}">
+<div class="smap" data-map="${esc(JSON.stringify(mapData))}"><a class="smap-go" href="${appLink}" tabindex="-1" aria-hidden="true">${ic('areas-full')}</a></div>
+<a class="smap-bar" href="${appLink}">${ic('areas-full')}<span class="smap-fb">See it on the map</span><span class="smap-lbl">Open in the map</span><span class="go" aria-hidden="true">${ic('next')}</span></a>
+</div>
 <div class="where-txt"><div><p class="addr">${esc(s.address || v.title)}</p>
 <p class="small muted" style="margin:0">${esc(place)}</p></div>
 ${closed ? '' : `<a class="btn btn-gold" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Get directions</a>`}</div>

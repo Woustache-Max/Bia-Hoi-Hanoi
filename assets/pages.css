@@ -521,27 +521,32 @@ h2.s {
   overflow-wrap: anywhere;
 }
 
-/* Where: the spot's map (drawn by pages.js with the app's tiles), address and
-   directions. The map's height is fixed so nothing moves when it arrives. */
+/* Where: the spot's map (drawn by pages.js with the app's tiles), a bar under
+   it, then the address and directions. The map's height is fixed so nothing
+   moves when it arrives. */
 .where {
   margin-top: 14px;
+}
+.smap-box {
+  margin: 0 0 14px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  isolation: isolate;
 }
 .smap {
   position: relative;
   height: 220px;
-  margin: 0 0 14px;
-  border-radius: var(--r-md);
-  overflow: hidden;
   background: color-mix(in srgb, var(--ink) 7%, var(--card));
-  isolation: isolate;
 }
 .smap.leaflet-container {
   background: color-mix(in srgb, var(--ink) 7%, var(--card));
   font: 12px/1.4 'Be Vietnam Pro', system-ui, sans-serif;
 }
-/* One link covers the map, so a touch never reaches the map itself: the page
-   always scrolls, and a tap opens the spot in Bác Hơi. Before the map is drawn
-   (and when it can't be) the link is a plain "See it on the map" button. */
+/* A link covers the map, so a touch never reaches the map itself: the page
+   always scrolls, and a tap anywhere on it opens the spot in Bác Hơi. It has
+   no words of its own (the bar under the map is the link people read); with
+   no map yet, or none at all, it shows a faint map icon. */
 .smap-go {
   position: absolute;
   inset: 0;
@@ -549,53 +554,54 @@ h2.s {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--ink);
-  text-decoration: none;
+  color: var(--muted);
   -webkit-tap-highlight-color: transparent;
 }
-.smap-fb {
-  display: inline-flex;
+.smap-go .ic {
+  width: 44px;
+  height: 44px;
+  opacity: 0.35;
+}
+.smap.on .smap-go .ic {
+  display: none;
+}
+/* The bar under the map: "Open in the map" once the map is drawn, "See it on
+   the map" before that or without one. It never covers a pin. */
+.smap-bar {
+  display: flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 18px;
-  border-radius: var(--r-md);
+  min-height: 44px;
+  padding: 0 14px;
+  border-top: 1px solid var(--line);
   background: var(--card);
-  border: 1.5px solid var(--line);
+  color: var(--ink);
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14px;
+  text-decoration: none;
+}
+.smap-bar .ic {
+  color: var(--tone-gold);
+}
+.smap-bar .go {
+  margin-left: auto;
+  color: var(--muted);
+}
+.smap-bar:hover {
+  background: color-mix(in srgb, var(--ink) 4%, var(--card));
+}
+.smap-bar:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
 }
 .smap-lbl {
   display: none;
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--r-pill);
-  background: var(--card);
-  color: var(--ink);
-  font-weight: 700;
-  font-size: 13px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
-.smap-fb .ic,
-.smap-lbl .ic {
-  color: var(--tone-gold);
-}
-.smap-go:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: -3px;
-  border-radius: var(--r-md);
-}
-.smap.loading .smap-fb {
-  visibility: hidden; /* the map is on its way */
-}
-.smap.on .smap-fb {
+.smap.on + .smap-bar .smap-fb {
   display: none;
 }
-.smap.on .smap-lbl {
-  display: inline-flex;
+.smap.on + .smap-bar .smap-lbl {
+  display: inline;
 }
 /* Pins: the app's own, from assets/map-pins.css (loaded with the map). */
 /* Dark tiles: the same filters as the app (.bm-dark-base and .bm-dark-labels

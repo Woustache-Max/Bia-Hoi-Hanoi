@@ -195,6 +195,25 @@ body {
   color: var(--ink);
   background: var(--paper);
 }
+/* Pull-to-refresh is off while anything is open over the map (html.no-ptr, kept
+   up to date by ptrSync in app.js), so a swipe down to close something never
+   reloads the app. On the bare map it works as before. The panels' own scroll
+   areas never hand their overscroll on to the page either. */
+html.no-ptr,
+html.no-ptr body {
+  overscroll-behavior-y: none;
+}
+#sidebar,
+.modal,
+.admin-body,
+#userMenu,
+#welcomeOverlay,
+.welcome-card,
+.where-list,
+.pds-list,
+.drawer {
+  overscroll-behavior-y: contain;
+}
 #app {
   display: flex;
   flex-direction: column;

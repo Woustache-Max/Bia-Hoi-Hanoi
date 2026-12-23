@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.42.2';
+const APP_VERSION = '0.42.3';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -1907,45 +1907,237 @@ function setupSwipe() {
       // The district sheet: same bottom sheet, sized to its content.
       sb.classList.toggle('dsheet', !!sbBody.querySelector(':scope > .dsv'));
     }).observe(sbBody, { childList: true });
-  let _sy = 0,
-    _sx = 0,
-    _st = 0;
+  // Drag down to close: the sheet follows the finger (see SWIPE TO CLOSE).
+  let g = null;
   sb.addEventListener(
     'touchstart',
     (e) => {
-      _sy = e.touches[0].clientY;
-      _sx = e.touches[0].clientX;
-      // The spot sheet scrolls inside .sv-scroll; other views scroll the sidebar.
-      const sc = svScroller();
-      _st = sc && sc.contains(e.target) ? sc.scrollTop : sb.scrollTop;
+      g = null;
+      if (!isPhoneLayout() || e.touches.length !== 1 || !svShown(sb)) return;
+      const t = e.touches[0];
+      g = swipeStart(t, e.timeStamp, sheetCanDrag(sb, e.target));
     },
     { passive: true },
   );
   sb.addEventListener(
-    'touchend',
+    'touchmove',
     (e) => {
-      const dy = e.changedTouches[0].clientY - _sy;
-      const dx = Math.abs(e.changedTouches[0].clientX - _sx);
-      if (dy < -55 && dx < 50 && sb.classList.contains('peek')) {
-        expandFromPeek();
-        return;
-      }
-      if (dy > 70 && dx < 50) {
-        if (sb.classList.contains('peek')) {
-          closeSpotSheet();
-          return;
-        }
-        // Only dismiss a full sheet if content was already at the top —
-        // otherwise a downward swipe is just the user scrolling up to read.
-        if (sb.classList.contains('open') && _st <= 0) {
-          const sv = document.querySelector('#sidebarBody .sv');
-          if (sv) collapseToPeek(sv.dataset.spot);
-          else closeSheet();
-        }
-      }
+      if (!g) return;
+      const t = e.touches[0];
+      if (!swipeDecide(g, t, 'down')) return;
+      e.preventDefault(); // the sheet moves, not the page or the list
+      const off = Math.max(0, t.clientY - g.y - g.slopY);
+      swipeSample(g, e.timeStamp, off);
+      sb.style.transition = 'none';
+      sb.style.transform = 'translateY(' + off + 'px)';
     },
-    { passive: true },
+    { passive: false },
   );
+  const end = (e) => {
+    if (!g) return;
+    const t = e.changedTouches[0];
+    const dy = t.clientY - g.y,
+      dx = Math.abs(t.clientX - g.x);
+    const was = g;
+    g = null;
+    if (was.mode === 'drag') {
+      const h = sb.getBoundingClientRect().height;
+      sheetRelease(sb, e.type === 'touchend' && swipePast(was, h), was.off);
+      return;
+    }
+    // A swipe up on a peek opens the full sheet, as before.
+    if (e.type === 'touchend' && dy < -55 && dx < 50 && sb.classList.contains('peek'))
+      expandFromPeek();
+  };
+  sb.addEventListener('touchend', end, { passive: true });
+  sb.addEventListener('touchcancel', end, { passive: true });
+}
+
+/* ============================================================
+   SWIPE TO CLOSE (phones)
+   The bottom sheet follows a finger dragging it down: from its handle or top
+   bar, or from its content once that is scrolled to the top. Past a third of
+   its height (at most 140 px), or on a quick flick, it does exactly what its
+   close button does: a full spot sheet drops to its peek, a peek or any other
+   sheet closes, with the same Back history. Otherwise it springs back. The
+   menu opens from the right, so it closes with a swipe to the right; a swipe
+   down in it just scrolls it. Text fields and the map are left alone, and a
+   sideways swipe (the photo gallery) never moves the sheet. The release
+   animates out (shorter than the way in, no bounce); Animations off and
+   reduced motion make it instant (the global rule in styles.css).
+   ============================================================ */
+const SWIPE_SLOP = 8; // px a finger moves before it counts as a drag
+const SWIPE_FLICK = 0.5; // px per ms: a quick flick closes from a short drag
+function swipeStart(t, ts, ok) {
+  return { x: t.clientX, y: t.clientY, ok, mode: '', slopX: 0, slopY: 0, off: 0, s: [[ts, 0]] };
+}
+// Decides on the first real move whether this touch drags the panel
+// ('drag') or does something else (scrolls, swipes the gallery: 'other').
+function swipeDecide(g, t, dir) {
+  if (g.mode === 'drag') return true;
+  if (g.mode) return false;
+  const dx = t.clientX - g.x,
+    dy = t.clientY - g.y;
+  if (Math.abs(dx) < SWIPE_SLOP && Math.abs(dy) < SWIPE_SLOP) return false;
+  const along = dir === 'down' ? dy : dx;
+  const across = dir === 'down' ? Math.abs(dx) : Math.abs(dy);
+  g.mode = g.ok && along > 0 && along > across ? 'drag' : 'other';
+  g.slopY = dir === 'down' ? dy : 0;
+  g.slopX = dir === 'right' ? dx : 0;
+  return g.mode === 'drag';
+}
+// Keeps the last tenth of a second of the drag, for its speed at release.
+function swipeSample(g, ts, off) {
+  g.off = off;
+  g.s.push([ts, off]);
+  while (g.s.length > 2 && ts - g.s[0][0] > 100) g.s.shift();
+}
+function swipePast(g, size) {
+  const a = g.s[0],
+    b = g.s[g.s.length - 1];
+  const v = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
+  const moved = g.off + g.slopX + g.slopY; // the whole way the finger went
+  return moved > Math.min(140, size / 3) || (v > SWIPE_FLICK && moved > 24);
+}
+// Where a drag down may move the sheet: not from a text field or a map, and
+// not while anything under the finger is scrolled down (the list, the spot's
+// content, a long field): that scrolls back up first.
+function sheetCanDrag(sb, el) {
+  if (!el || !el.closest) return false;
+  if (el.closest('input, textarea, select, [contenteditable="true"], .leaflet-container')) return false;
+  for (let n = el; n; n = n.parentElement) {
+    if (n.scrollTop > 0) return false;
+    if (n === sb) break;
+  }
+  return true;
+}
+// The close button's action for whatever the sheet holds.
+function sheetSwipeClose(sb) {
+  const sv = document.querySelector('#sidebarBody > .sv');
+  if (sv && sb.classList.contains('open')) return collapseToPeek(sv.dataset.spot); // full spot: to its peek
+  if (sb.classList.contains('spot') || sb.classList.contains('dsheet')) return closeSpotSheet();
+  closeSheet();
+}
+function sheetRelease(sb, close, off) {
+  const ease = 'var(--t-exit) var(--ease)';
+  const tidy = () =>
+    setTimeout(() => {
+      sb.style.transition = '';
+    }, 320);
+  const sv = document.querySelector('#sidebarBody > .sv');
+  if (close && sv && sb.classList.contains('open')) {
+    // Full to peek: hold the sheet where the finger left it, then let its height
+    // settle on the peek's, so it doesn't jump back up first.
+    clearTimeout(window._svMotionT);
+    sb.style.transition = 'none';
+    sb.style.height = Math.max(0, sb.getBoundingClientRect().height - off) + 'px';
+    sb.style.transform = '';
+    void sb.offsetHeight;
+    sheetSwipeClose(sb);
+    const t0 = Date.now();
+    const settle = () => {
+      if (!sb.classList.contains('peek') && Date.now() - t0 < 800) return requestAnimationFrame(settle);
+      sb.style.transition = 'height ' + ease;
+      sb.style.height = '';
+      window._svMotionT = setTimeout(() => {
+        sb.style.transition = '';
+      }, 320);
+    };
+    requestAnimationFrame(settle);
+    return;
+  }
+  sb.style.transition = 'transform ' + ease;
+  sb.style.transform = '';
+  if (close) {
+    sheetSwipeClose(sb);
+    sb.style.transition = 'transform ' + ease; // the close may set its own; release eases out
+  }
+  tidy();
+}
+
+// The menu: the app card slides back right with the finger.
+function setupDrawerSwipe() {
+  const app = document.getElementById('app');
+  let g = null;
+  const pose = (p) => {
+    const w = (document.querySelector('.dr-panel') || { offsetWidth: 240 }).offsetWidth + 22;
+    app.style.transform =
+      'translateX(' + -w * (1 - p) + 'px) scale(' + (0.84 + 0.16 * p) + ') perspective(1400px) rotateY(' + 10 * (1 - p) + 'deg)';
+    app.style.borderRadius = 26 * (1 - p) + 'px';
+    return w;
+  };
+  const start = (e) => {
+    g = null;
+    if (!drawerIsOpen() || e.touches.length !== 1) return;
+    g = swipeStart(e.touches[0], e.timeStamp, true);
+  };
+  const move = (e) => {
+    if (!g) return;
+    const t = e.touches[0];
+    if (!swipeDecide(g, t, 'right')) return;
+    e.preventDefault();
+    const dx = Math.max(0, t.clientX - g.x - g.slopX);
+    app.style.transition = 'none';
+    const w = (document.querySelector('.dr-panel') || { offsetWidth: 240 }).offsetWidth + 22;
+    swipeSample(g, e.timeStamp, dx);
+    pose(Math.min(1, dx / w));
+  };
+  const end = (e) => {
+    if (!g) return;
+    const was = g;
+    g = null;
+    if (was.mode !== 'drag') return;
+    const w = (document.querySelector('.dr-panel') || { offsetWidth: 240 }).offsetWidth + 22;
+    const close = e.type === 'touchend' && (was.off + was.slopX > w * 0.35 || swipePast(was, Infinity));
+    const ease = 'var(--t-exit) var(--ease)';
+    app.style.transition = 'transform ' + ease + ', border-radius ' + ease;
+    app.style.transform = '';
+    app.style.borderRadius = '';
+    if (close) closeDrawer(); // what its X does
+    setTimeout(() => {
+      if (!g) app.style.transition = '';
+    }, 320);
+  };
+  [document.getElementById('drawer'), document.getElementById('drawerScrim')].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end, { passive: true });
+    el.addEventListener('touchcancel', end, { passive: true });
+  });
+}
+
+// Pull-to-refresh: off while anything is open over the map, so a swipe down to
+// close something never reloads the app. On the bare map it works as before.
+function overlayOpen() {
+  const h = document.documentElement;
+  if (h.classList.contains('drawer-on')) return true;
+  if (document.getElementById('modal') || document.getElementById('pinDropBanner')) return true;
+  const lb = document.getElementById('photoLightbox');
+  if (lb && lb.classList.contains('open')) return true;
+  const w = document.getElementById('welcomeOverlay');
+  if (w && !w.classList.contains('hidden')) return true;
+  // Nearby: its chip and closest-spot card sit over the map while it's on.
+  const nc = document.getElementById('nearChip');
+  if (nc && !nc.hidden) return true;
+  const sb = document.getElementById('sidebar');
+  return !!(sb && isPhoneLayout() && svShown(sb));
+}
+function ptrSync() {
+  const on = overlayOpen();
+  const h = document.documentElement;
+  if (h.classList.contains('no-ptr') !== on) h.classList.toggle('no-ptr', on);
+}
+function setupPtrGuard() {
+  if (!window.MutationObserver) return;
+  const mo = new MutationObserver(ptrSync);
+  const watch = (el, opts) => el && mo.observe(el, opts);
+  watch(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  watch(document.body, { childList: true });
+  ['sidebar', 'photoLightbox', 'welcomeOverlay', 'nearChip'].forEach((id) =>
+    watch(document.getElementById(id), { attributes: true, attributeFilter: ['class', 'hidden'] }),
+  );
+  ptrSync();
 }
 /* ── MAP: marker rendering ── */
 function drawMarkers() {
@@ -12982,6 +13174,8 @@ async function init() {
     if (hit && sel && [...sel.options].some((o) => o.value === hit)) sel.value = hit;
   }
   setupSwipe();
+  setupDrawerSwipe();
+  setupPtrGuard();
   setTimeout(loadSpotSlugs, 2000);
   renderList();
   document.getElementById('sidebarBody').removeAttribute('aria-busy');

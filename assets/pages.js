@@ -93,8 +93,8 @@
   // way, so the app's cached copy is reused) and the tiles are only
   // fetched after the page has loaded, once the map is near the screen. The map
   // can't be dragged or zoomed: a link covers it, so the page always scrolls and
-  // a tap opens the spot in Bác Hơi. If anything fails, the link stays a plain
-  // "See it on the map" button.
+  // a tap opens the spot in Bác Hơi. The bar under the map says "Open in the
+  // map" once it's drawn; if anything fails it keeps saying "See it on the map".
   var box = document.querySelector('.smap[data-map]');
   if (box) {
     var cfg;
