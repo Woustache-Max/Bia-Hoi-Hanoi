@@ -1,0 +1,149 @@
+/* Bác Hơi map markers: the bia hơi pin (.bia-pin) and its states. ONE file for
+   the app's map and the map on the public spot pages, so they always match.
+   The app links it before styles.css (so styles.css can still adjust a pin,
+   e.g. .pin-far); the spot pages load it with the map (assets/pages.js).
+   Markup, from pinIcon() in app.js:
+     <div class="bia-pin [closed|het-bia|unverified]"><span class="pin-glyph">
+       <svg class="ic"><use href="#bh-glass-full"/></svg></span></div>
+   44 x 44, anchored at the bottom centre. */
+
+/* Dark mode: the disc is the dark card colour (warm dark grey), the gold ring
+   stays, and the glass keeps its gold beer with a softer cream foam and outline.
+   Light mode uses the fallbacks in the rules below (white disc, dark glass).
+   The app always sets data-theme; the public pages follow the phone unless a
+   theme was saved, hence the second block. Keep the two blocks the same. */
+[data-theme='dark'] {
+  --pin-disc: #2c2a26;
+  --pin-disc-on: #3a3631;
+  --pin-ink: #e3d8c3;
+  --pin-foam: #ece1cb;
+  --pin-unverified: #34312c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --pin-disc: #2c2a26;
+    --pin-disc-on: #3a3631;
+    --pin-ink: #e3d8c3;
+    --pin-foam: #ece1cb;
+    --pin-unverified: #34312c;
+  }
+}
+
+@keyframes bhSelPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.35),
+      0 0 0 3px #2e7d32,
+      0 0 0 7px rgba(46, 125, 50, 0.25);
+  }
+  50% {
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.35),
+      0 0 0 3px #2e7d32,
+      0 0 0 12px rgba(46, 125, 50, 0);
+  }
+}
+.bia-pin.selected {
+  background: var(--pin-disc-on, #fff); /* the selected pin: a touch brighter in dark mode */
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 0 0 3px #2e7d32,
+    0 0 0 7px rgba(46, 125, 50, 0.25);
+  animation: bhSelPulse 1.8s ease-in-out infinite;
+}
+.bia-pin {
+  font-size: 30px;
+  line-height: 1;
+  text-align: center;
+  background: var(--pin-disc, #fff);
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 0 0 2px var(--gold, #f5b301);
+}
+/* Pin glyph from the icon set: dark lines on the white pin (cream on the dark
+   pin in dark mode). */
+.bia-pin {
+  color: var(--pin-ink, #241d14);
+  --bh-surface: var(--pin-disc, #fff);
+  --bh-foam: var(--pin-foam, #fffaf0);
+}
+.pin-glyph {
+  display: inline-flex;
+  line-height: 0;
+}
+.pin-glyph .ic {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  vertical-align: 0;
+  overflow: visible;
+}
+.bia-pin.ghost .pin-glyph .ic {
+  width: 24px;
+  height: 24px;
+}
+.bia-pin.closed {
+  filter: grayscale(1);
+  opacity: 0.6;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.25),
+    0 0 0 2px #aaa;
+}
+.bia-pin.ghost {
+  filter: grayscale(1);
+  opacity: 0.45;
+  width: 40px;
+  height: 40px;
+  font-size: 26px;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.2),
+    0 0 0 2px #b7b0a2;
+}
+/* the pin being placed in add-a-spot: must stand out from the spots around it */
+.bia-pin.add-pin {
+  background: var(--pin-disc-on, #fff);
+  outline: 3px solid #e65100;
+  outline-offset: 1px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  cursor: grab;
+}
+/* Hết bia: the beer fades, the tag stays fully readable */
+.bia-pin.het-bia {
+  position: relative;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.25),
+    0 0 0 2px #c62828;
+}
+.bia-pin .hb-beer {
+  opacity: 0.4;
+  filter: grayscale(0.7);
+}
+.bia-pin .hb-tag {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  background: #c62828;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.bia-pin.unverified {
+  background: var(--pin-unverified, #ede9e0);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+  outline: 2.5px dashed #e65100;
+  outline-offset: 2px;
+  filter: grayscale(40%);
+  opacity: 0.8;
+}

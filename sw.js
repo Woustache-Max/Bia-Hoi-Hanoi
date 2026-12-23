@@ -1,11 +1,12 @@
 /* Bác Hơi — Service Worker */
-const SHELL_CACHE = 'biahoi-shell-v145';
+const SHELL_CACHE = 'biahoi-shell-v146';
 const CDN_CACHE   = 'biahoi-cdn-v1';
 
 const SHELL_URLS = [
   '/',
   '/index.html',
   '/styles.css',
+  '/assets/map-pins.css',
   '/app.js',
   '/manifest.json',
   '/icon-192.png',

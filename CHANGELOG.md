@@ -8,6 +8,17 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.42.2 (2026-12-23, cache v146)
+
+**Fixed**
+- **Icons on the spot, area and guide pages** were drawn wrong: the glass showed as a gold block under the foam, on the map pins and next to the rating. They now look exactly as in the app.
+- **The pins on a spot page's map are now the app's own map pins**, the same in every detail. Closed spots keep the grey pin, and an unverified spot looks as it does in the app.
+
+**Changed**
+- **Darker pins in dark mode**, in the app and on the spot pages: the pin is now the dark card colour with its gold ring, and the glass keeps its gold beer with a softer cream foam, so it no longer glares on the dark map. A selected pin is a touch brighter. Light mode is unchanged.
+
+---
+
 ## v0.42.1 (2026-12-23, cache v145)
 
 **Added**

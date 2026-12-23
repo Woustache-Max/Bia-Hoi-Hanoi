@@ -312,7 +312,7 @@ async function main() {
 
   // A preview folder also needs the files the pages use.
   if (PREVIEW)
-    for (const f of ['assets/pages.css', 'assets/pages.js', 'icon-192.png', 'og-card.png', 'favicon.ico', 'favicon-32x32.png', 'favicon-16x16.png']) {
+    for (const f of ['assets/pages.css', 'assets/pages.js', 'assets/map-pins.css', 'icon-192.png', 'og-card.png', 'favicon.ico', 'favicon-32x32.png', 'favicon-16x16.png']) {
       fs.mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true });
       fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
     }

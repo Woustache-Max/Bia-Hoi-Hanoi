@@ -111,21 +111,25 @@
       box.classList.remove('loading', 'on');
     };
     var loadLeaflet = function (ok) {
-      if (window.L && window.L.map) return ok();
-      var left = 2;
+      var left = 3;
       var one = function () {
         if (--left === 0 && !failed) ok();
       };
-      var css = document.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = LEAFLET + 'leaflet.css';
-      css.onload = one;
-      css.onerror = fail;
+      var sheet = function (href) {
+        var css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = href;
+        css.onload = one;
+        css.onerror = fail;
+        document.head.appendChild(css);
+      };
+      sheet(LEAFLET + 'leaflet.css');
+      sheet('/assets/map-pins.css'); // the app's own map pins (shared file)
+      if (window.L && window.L.map) return one();
       var js = document.createElement('script');
       js.src = LEAFLET + 'leaflet.js';
       js.onload = one;
       js.onerror = fail;
-      document.head.appendChild(css);
       document.head.appendChild(js);
     };
     var isDark = function () {
@@ -203,19 +207,23 @@
         var mq = matchMedia('(prefers-color-scheme: dark)');
         if (mq.addEventListener) mq.addEventListener('change', setTheme);
       }
-      var pin = function (cls, size, anchorY) {
+      // The app's marker, exactly: the markup, size and anchor of pinIcon() in
+      // app.js, styled by the shared assets/map-pins.css.
+      var pin = function (closed, unverified) {
+        var cls = 'bia-pin' + (closed ? ' closed' : unverified ? ' unverified' : '');
         return L.divIcon({
           className: '',
-          html: '<div class="smap-pin' + cls + '"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-glass-full"/></svg></div>',
-          iconSize: [size, size],
-          iconAnchor: [size / 2, anchorY],
+          html:
+            '<div class="' + cls + '"><span class="pin-glyph"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-glass-full"/></svg></span></div>',
+          iconSize: [44, 44],
+          iconAnchor: [22, 44],
         });
       };
       (cfg.near || []).forEach(function (p) {
-        L.marker(p, { icon: pin(' near', 28, 14), interactive: false, keyboard: false }).addTo(map);
+        L.marker([p[0], p[1]], { icon: pin(false, !!p[2]), interactive: false, keyboard: false }).addTo(map);
       });
       L.marker([cfg.lat, cfg.lng], {
-        icon: pin(cfg.closed ? ' closed' : '', 44, 44),
+        icon: pin(cfg.closed, cfg.unverified),
         interactive: false,
         keyboard: false,
         zIndexOffset: 1000,

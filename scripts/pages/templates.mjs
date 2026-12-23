@@ -65,6 +65,9 @@ const areaLabel = (a) => a; // the app's own area names
 
 // A page: head, header, body, footer.
 function layout({ title, description, canonical, image, imageAlt, jsonld, body, icons, ctx, areaLink, mapLink, noindex }) {
+  // The icon sheet is hidden by size, like the app's, never display:none: the
+  // icons clip their fill (the glass's beer), and a display:none sheet draws
+  // them unclipped (a gold block).
   const used = [...icons].map((n) => ctx.icons[n]).filter(Boolean).join('');
   const img = image || ctx.SITE + '/og-card.png';
   return `<!DOCTYPE html>
@@ -97,7 +100,7 @@ ${imageAlt ? `<meta property="og:image:alt" content="${esc(imageAlt)}">\n` : ''}
 <script src="/assets/pages.js" defer></script>
 ${jsonld ? `<script type="application/ld+json">${jsonLd(jsonld)}</script>\n` : ''}</head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none">${used}</svg>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">${used}</svg>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
 <a class="brand" href="/"><img src="/icon-192.png" alt="" width="32" height="32">Bác Hơi</a>
@@ -299,8 +302,12 @@ ${reviews.length ? `<a class="btn btn-line" style="margin-top:14px" href="${appL
   const mapData = {
     lat: +s.lat,
     lng: +s.lng,
+    // The pins follow the app's rules (pinIcon in app.js): closed, else
+    // unverified. Hết bia is left out: it passes by morning, and these pages
+    // are built once a night.
     closed,
-    near: v.near.map((n) => [+n.s.lat, +n.s.lng]),
+    unverified: !s.verified,
+    near: v.near.map((n) => [+n.s.lat, +n.s.lng, n.s.verified ? 0 : 1]),
     tiles: t.url,
     light: t.light,
     darkBase: t.darkBase,

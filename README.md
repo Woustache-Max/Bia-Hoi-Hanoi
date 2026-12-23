@@ -17,7 +17,8 @@ This README is the **start-here** for anyone (including a future developer) pick
 | File | What it is |
 |------|------------|
 | `index.html` | The single page. Small shell that loads the CSS and JS. |
-| `styles.css` | All styles. |
+| `styles.css` | All styles, except the map pins. |
+| `assets/map-pins.css` | The map pin (`.bia-pin`), shared by the app's map and the spot pages' maps. |
 | `app.js` | All application code (one classic, non-module script — see note below). |
 | `sw.js` | Service worker (offline cache). Its `SHELL_CACHE` version is bumped on every deploy. |
 | `manifest.json` | PWA manifest. |
