@@ -76,6 +76,15 @@ Roles: `newcomer` → `active` → `admin`.
 - **Encoding:** files are UTF-8 and contain Vietnamese diacritics. On Windows tooling, always read/write as UTF-8 (PowerShell’s default `Get-Content` can mangle them).
 - **Deploy base path** is the site root (`/`) on the custom domain `bachoi.app`. The service worker caches absolute paths from the root, so offline caching works the same on `localhost` as on the live site.
 
+## 7a. Public pages (SEO)
+Besides the app, every spot has its own static page at `/spot/<slug>/`, every area one at `/area/<slug>/`, plus `/spots/` and two guides under `/guide/`. `scripts/build-pages.mjs` builds them (and `sitemap.xml`) from public data, read with the same public key as the app and nothing a signed-out visitor can't already see. `.github/workflows/build-pages.yml` runs it every night at about 02:00 Hanoi time and commits to `main` only when something changed, so **`git pull` before working on `main`**. Preview a build without touching the repo: `node scripts/build-pages.mjs --out <folder>`, then serve that folder.
+
+- `data/slugs.json` maps spot ids to slugs. A slug is given once (nickname, else sign name, unaccented) and never changes, even if the spot is renamed; a deleted spot's page goes but its slug stays reserved.
+- The pages are plain HTML with `assets/pages.css` and a small `assets/pages.js` (Open now, today's hours, "2 days ago" and Share, worked out on the reader's phone in Hanoi time).
+- The service worker never caches `/spot/`, `/area/`, `/spots/` or `/guide/`.
+- In the app, Share on a spot uses the spot's page link once `data/slugs.json` has it; `?spot=ID` links keep working. `/?area=<slug>` opens the map on that area (for this visit only).
+- The rating and review rules on the pages mirror `countedReviews`, `scoredReviews` and `spotAvg` in `app.js`; change them together.
+
 ## 8. Capacity notes
 On the Supabase free tier the practical limits are **photo storage (1 GB)** and **monthly egress (5 GB)** — not the database (text data is tiny). Client-side image compression is what keeps both in check. See `STATUS-AND-ROADMAP.md` for the plan to move to a paid tier + custom domain + Cloudflare when traffic grows.
 

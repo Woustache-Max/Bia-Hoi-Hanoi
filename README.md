@@ -22,6 +22,9 @@ This README is the **start-here** for anyone (including a future developer) pick
 | `sw.js` | Service worker (offline cache). Its `SHELL_CACHE` version is bumped on every deploy. |
 | `manifest.json` | PWA manifest. |
 | `icon-192.png`, `icon-512.png`, `LOGO.png` | App icons / logo. |
+| `scripts/build-pages.mjs`, `scripts/pages/` | Builds the public pages: one per spot (`/spot/<slug>/`), per area (`/area/<slug>/`), `/spots/`, the guides (`/guide/…`) and `sitemap.xml`. Run nightly by `.github/workflows/build-pages.yml`. Area intros and guide texts are in `scripts/pages/content.mjs`. |
+| `data/slugs.json` | Spot id to page slug. Slugs never change once given. |
+| `assets/pages.css`, `assets/pages.js` | Styles and the small script for those pages. |
 | `*.sql` | Supabase setup scripts (schema, RLS, grants, RPCs). **Do not edit casually — the live database depends on them.** |
 | `*.md` | Project docs (see “Other docs” below). |
 

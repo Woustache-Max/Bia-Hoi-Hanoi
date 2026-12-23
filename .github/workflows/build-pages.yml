@@ -1,0 +1,60 @@
+# Rebuilds the public pages (/spot/, /area/, /spots/, /guide/, sitemap.xml and
+# data/slugs.json) from the live data every night at about 02:00 Hanoi time,
+# and commits them to main only if something changed. Pushing main publishes
+# the site as usual. Can also be run by hand: Actions > Build spot pages > Run workflow.
+name: Build spot pages
+
+on:
+  schedule:
+    - cron: '0 19 * * *' # 19:00 UTC = 02:00 in Hanoi
+  workflow_dispatch:
+
+permissions:
+  contents: write # to commit the rebuilt pages
+  pages: write # to ask GitHub Pages to publish them
+
+concurrency:
+  group: build-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Reads only public data, with the app's public key from app.js. If the
+      # read fails, it stops without touching the pages.
+      - name: Build the pages
+        run: node scripts/build-pages.mjs
+
+      - name: Commit if anything changed
+        id: commit
+        run: |
+          git add -A -- spot area spots guide sitemap.xml data/slugs.json
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rebuild spot pages"
+          # main may have moved while this ran; only these generated files
+          # change here, so putting this commit on top is safe.
+          git pull --rebase origin main
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # A push made by this workflow may not start the usual Pages publish on
+      # its own, so ask for one. Harmless if it was already going to happen.
+      - name: Publish
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages publish request failed; the next push will publish."

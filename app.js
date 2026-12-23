@@ -190,7 +190,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.41.0';
+const APP_VERSION = '0.42.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -4811,9 +4811,30 @@ async function submitContentReport() {
   showToast(ic('success-full') + ' Report sent. Thanks, an admin will review it.');
 }
 
+// Each spot's own page (bachoi.app/spot/<slug>/), from data/slugs.json, which the
+// nightly page build keeps. It's read once in the background, so Share can open
+// the share sheet straight away. A spot added since the last build has no page
+// yet: its link is the app's ?spot=ID, which always works.
+let _spotSlugs = null;
+function loadSpotSlugs() {
+  if (_spotSlugs) return;
+  _spotSlugs = {};
+  fetch('/data/slugs.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (j && j.spots) _spotSlugs = j.spots;
+    })
+    .catch(() => {});
+}
+function spotShareUrl(id) {
+  const slug = _spotSlugs && _spotSlugs[id];
+  return slug && /^[a-z0-9-]+$/.test(slug)
+    ? 'https://bachoi.app/spot/' + slug + '/'
+    : `https://bachoi.app/?spot=${encodeURIComponent(id)}`;
+}
 async function shareSpot(id) {
   const s = byId(id);
-  const url = `https://bachoi.app/?spot=${encodeURIComponent(id)}`;
+  const url = spotShareUrl(id);
   if (navigator.share) {
     try {
       await navigator.share({
@@ -8477,7 +8498,7 @@ function renderDrawer() {
     drawerSection('bachoi', 'Bác Hơi', bachoi) +
     drawerSection('settings', 'Settings', settings);
   h +=
-    '<div class="dr-foot"><a onclick="drawerGo(showPrivacy)">Privacy</a><a onclick="drawerGo(showTerms)">Terms</a><span>Bác Hơi v' +
+    '<div class="dr-foot"><a href="/spots/">All spots</a><a href="/guide/what-is-bia-hoi/">What is bia hơi?</a><a href="/guide/how-to-order/">How to order</a><a onclick="drawerGo(showPrivacy)">Privacy</a><a onclick="drawerGo(showTerms)">Terms</a><span>Bác Hơi v' +
     APP_VERSION +
     '</span></div></div>';
   d.innerHTML = h;
@@ -12952,7 +12973,16 @@ async function init() {
     });
   }
   loadFilters();
+  // From an area page (bachoi.app/area/<slug>/): ?area=tay-ho shows that area.
+  // It sets the area filter for this visit only (not saved).
+  {
+    const ap = new URLSearchParams(location.search).get('area');
+    const hit = ap && DISTRICTS.find((d) => areaKey(d).replace(/ /g, '-') === ap);
+    const sel = document.getElementById('fDistrict');
+    if (hit && sel && [...sel.options].some((o) => o.value === hit)) sel.value = hit;
+  }
   setupSwipe();
+  setTimeout(loadSpotSlugs, 2000);
   renderList();
   document.getElementById('sidebarBody').removeAttribute('aria-busy');
   if (!new URLSearchParams(location.search).get('spot')) {
@@ -14797,6 +14827,7 @@ function showWelcomeGate() {
     params.get('spot') ||
     params.get('list') ||
     params.get('account') ||
+    params.get('area') ||
     /(^|[?&])share(_|=|&|$)/.test(location.search)
   );
   const full = !welcomed && !deepLink;
