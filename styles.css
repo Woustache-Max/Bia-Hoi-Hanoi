@@ -5317,6 +5317,7 @@ html.drawer-on .drawer-scrim {
   color: rgba(255, 255, 255, 0.5);
 }
 .dr-foot a {
+  color: inherit; /* real links too, not the browser's blue */
   text-decoration: underline;
   cursor: pointer;
 }

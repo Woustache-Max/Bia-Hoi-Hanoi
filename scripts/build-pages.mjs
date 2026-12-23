@@ -205,7 +205,7 @@ async function main() {
       counted,
       cats: RCATS.map(([k, label]) => {
         const vals = counted.map((r) => (r.ratings || {})[k]).filter((v) => v > 0);
-        return { label, avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0, n: vals.length };
+        return { key: k, label, avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0, n: vals.length };
       }),
       addedBy: memberName(s.created_by),
       namedBy: s.nickname && s.nickname_by ? memberName(s.nickname_by) : '',

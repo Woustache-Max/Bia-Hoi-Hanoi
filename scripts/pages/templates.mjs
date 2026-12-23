@@ -1,6 +1,6 @@
 // HTML for the public pages (see build-pages.mjs). Everything stored is escaped
 // with esc(). No em dashes in any text.
-import { SHOW_CHECKS } from './content.mjs';
+import { SHOW_CHECKS, SHOW_STICKER_BOX } from './content.mjs';
 
 export const esc = (t) =>
   (t == null ? '' : String(t)).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -247,15 +247,18 @@ export function spotPage(v, ctx) {
 
   const reviews = v.counted.filter((r) => String(r.txt || '').trim()).slice(0, 3);
   const who = (r) => (r.user_id ? r.who || 'A member' : r.former_key ? 'A former member' : 'Anonymous');
+  // A category nobody has rated: no bar, just "Not rated yet". No food
+  // ratings also gets a line asking people who've eaten there.
+  const foodUnrated = v.cats.some((c) => c.key === 'food' && !c.n);
   const ratingsHTML = `<section class="card pad" aria-labelledby="rt"><h2 class="s" id="rt">Ratings</h2>
 <div class="bars">${v.cats
-    .map(
-      (c) =>
-        `<div class="bar"><span>${esc(c.label)}</span><span class="track" aria-hidden="true"><span class="fill" style="width:${Math.round((c.avg / 5) * 100)}%"></span></span>${
-          c.n ? `<b>${c.avg.toFixed(1)}</b>` : '<span class="na">None yet</span>'
-        }</div>`,
+    .map((c) =>
+      c.n
+        ? `<div class="bar"><span>${esc(c.label)}</span><span class="track" aria-hidden="true"><span class="fill" style="width:${Math.round((c.avg / 5) * 100)}%"></span></span><b>${c.avg.toFixed(1)}</b></div>`
+        : `<div class="bar"><span>${esc(c.label)}</span><span class="na">Not rated yet</span></div>`,
     )
     .join('')}</div>
+${foodUnrated ? `<p class="rate-food">Eaten here? <a href="${appLink}">Rate the food in Bác Hơi</a>.</p>` : ''}
 ${
   reviews.length
     ? reviews
@@ -265,9 +268,11 @@ ${
           return `<article class="rev"><div class="rev-h">${esc(who(r))} <span>${when ? `· <time data-rel datetime="${esc(String(when).slice(0, 10))}">${relDate(when, now)}</time>` : ''}${a ? ' · ' + a.toFixed(1) : ''}</span></div><p>${esc(String(r.txt).trim())}</p></article>`;
         })
         .join('')
-    : '<p class="muted" style="margin:0">No reviews yet. Been here? Write the first one in Bác Hơi.</p>'
+    : v.reviewCount
+      ? '<p class="muted" style="margin:0">No written reviews yet. Been here? Write one in Bác Hơi.</p>'
+      : '<p class="muted" style="margin:0">No reviews yet. Been here? Write the first one in Bác Hơi.</p>'
 }
-${v.reviewCount ? `<a class="btn btn-line" style="margin-top:14px" href="${appLink}">${v.reviewCount === 1 ? 'Read the review' : 'Read all ' + v.reviewCount + ' reviews'} in Bác Hơi</a>` : `<a class="btn btn-line" style="margin-top:14px" href="${appLink}">Rate it in Bác Hơi</a>`}
+${reviews.length ? `<a class="btn btn-line" style="margin-top:14px" href="${appLink}">${v.reviewCount === 1 ? 'Read the review' : 'Read all ' + v.reviewCount + ' reviews'} in Bác Hơi</a>` : `<a class="btn btn-line" style="margin-top:14px" href="${appLink}">Rate it in Bác Hơi</a>`}
 </section>`;
 
   const hoursHTML = closed
@@ -323,7 +328,11 @@ ${ratingsHTML}
 ${closed ? '' : `<a class="btn btn-gold btn-wide" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Get directions</a>`}
 </section>
 <section class="card pad" aria-labelledby="oh"><h2 class="s" id="oh" style="font-size:18px">Opening hours</h2>${hoursHTML}</section>
-<section class="card pad sticker"><span class="sticker-ico">${ic('glass-full')}</span><div><b>Spotted the sticker?</b><p class="small muted" style="margin:4px 0 0">Scan the Bác Hơi sticker on the table to rate this hơi in seconds.</p></div></section>
+${
+  SHOW_STICKER_BOX
+    ? `<section class="card pad sticker"><span class="sticker-ico">${ic('glass-full')}</span><div><b>Spotted the sticker?</b><p class="small muted" style="margin:4px 0 0">Scan the Bác Hơi sticker on the table to rate this hơi in seconds.</p></div></section>`
+    : ''
+}
 </aside>
 </div>
 ${nearHTML}
@@ -393,12 +402,16 @@ export function areaPage(area, list, intro, ctx) {
       .filter(Boolean)
       .join(' · ');
   const title = `Bia hơi in ${where}: ${open.length} spot${open.length === 1 ? '' : 's'} | Bác Hơi`;
-  let description = `${open.length} bia hơi spot${open.length === 1 ? '' : 's'} in ${where}${un}, with ratings, prices, hours and photos from the people who drink there. ${intro}`.replace(/\s+/g, ' ');
+  let description = (
+    open.length
+      ? `${intro} ${open.length} spot${open.length === 1 ? '' : 's'}${un}, with ratings, prices, hours and photos.`
+      : `${intro} None here yet: know one? Add it on Bác Hơi.`
+  ).replace(/\s+/g, ' ');
   if (description.length > 160) description = description.slice(0, 159).replace(/\s+\S*$/, '') + '…';
   const body = `<main id="main" class="wrap">
 <div class="page-head"><h1>Bia hơi in ${esc(area)}</h1>
 <p>${esc(intro)}</p>
-<p class="muted small">${open.length} open spot${open.length === 1 ? '' : 's'} in ${esc(where)}${esc(un)}, rated by the people who drink there.</p>
+<p class="muted small">${open.length} open spot${open.length === 1 ? '' : 's'} in ${esc(where)}${esc(un)}.</p>
 <div class="links"><a class="btn btn-gold btn-sm" href="/?area=${esc(slug)}">${ic('areas-full')} See ${esc(area)} on the map</a><a class="btn btn-line btn-sm" href="/spots/">All areas</a></div></div>
 ${
   open.length
@@ -459,7 +472,7 @@ export function guidePage(g, ctx) {
   const fill = (h) => h.replace('{PRICE_RANGE}', esc(ctx.priceRange));
   const html = g.blocks
     .map(([tag, x]) =>
-      tag === 'ul' ? '<ul>' + x.map((li) => '<li>' + fill(li) + '</li>').join('') + '</ul>' : tag === 'h2' ? '<h2>' + esc(x) + '</h2>' : '<p>' + fill(x) + '</p>',
+      tag === 'ul' || tag === 'ol' ? `<${tag}>` + x.map((li) => '<li>' + fill(li) + '</li>').join('') + `</${tag}>` : tag === 'h2' ? '<h2>' + esc(x) + '</h2>' : '<p>' + fill(x) + '</p>',
     )
     .join('\n');
   const body = checks(`<main id="main" class="wrap prose">

@@ -11,10 +11,10 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 ## v0.42.0 (2026-12-23, cache v144)
 
 **Added**
-- **Every spot has its own page** at bachoi.app/spot/<name>/, so people can find spots on Google: the cover photo, rating, Directions, Open in Bác Hơi and Share, price, hours, last check-in, the About text, photos, the five rating bars and the newest reviews, opening hours, who added and named it, and three spots nearby. A spot that has closed for good keeps its page, with a "Closed for good" banner and open spots nearby. Open now and today's hours are worked out when you read the page, in Hanoi time. Light and dark, and phone-first.
+- **Every spot has its own page** at bachoi.app/spot/<name>/, so people can find spots on Google: the cover photo, rating, Directions, Open in Bác Hơi and Share, price, hours, last check-in, the About text, photos, the five ratings (a category nobody has rated yet says so) and the newest reviews, opening hours, who added and named it, and three spots nearby. A spot that has closed for good keeps its page, with a "Closed for good" banner and open spots nearby. Open now and today's hours are worked out when you read the page, in Hanoi time. Light and dark, and phone-first.
 - **A page for every area** (like bachoi.app/area/tay-ho/), **all spots by area** at bachoi.app/spots/, and two guides: **What is bia hơi?** and **How to order bia hơi**.
 - The pages are rebuilt every night from what's on the map, and the sitemap lists them all for search engines.
-- Links to All spots and the guides in the menu, and on the welcome card.
+- Links to All spots and the guides at the foot of the menu.
 
 **Changed**
 - **Share on a spot** now shares the spot's own page (bachoi.app/spot/<name>/). Old ?spot= links keep working, and a spot added since the last nightly build shares its ?spot= link until its page exists.
