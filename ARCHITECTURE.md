@@ -81,6 +81,7 @@ Besides the app, every spot has its own static page at `/spot/<slug>/`, every ar
 
 - `data/slugs.json` maps spot ids to slugs. A slug is given once (nickname, else sign name, unaccented) and never changes, even if the spot is renamed; a deleted spot's page goes but its slug stays reserved.
 - The pages are plain HTML with `assets/pages.css` and a small `assets/pages.js` (Open now, today's hours, "2 days ago" and Share, worked out on the reader's phone in Hanoi time).
+- Spot pages have a small map in the Where card. The build copies the tile settings from the one tile block in `app.js` (`cartoTiles`, `TILE_OPTS`, `CARTO_ATTR`, `BASEMAPS`), and `assets/pages.css` repeats the two dark-tile filters from `styles.css`: change them together. `pages.js` loads Leaflet from the same URL as the app, after the page has loaded and only when the map nears the screen. A link covers the map, so it never takes over page scrolling; with no map, that link is a "See it on the map" button.
 - The service worker never caches `/spot/`, `/area/`, `/spots/` or `/guide/`.
 - In the app, Share on a spot uses the spot's page link once `data/slugs.json` has it; `?spot=ID` links keep working. `/?area=<slug>` opens the map on that area (for this visit only).
 - The rating and review rules on the pages mirror `countedReviews`, `scoredReviews` and `spotAvg` in `app.js`; change them together.

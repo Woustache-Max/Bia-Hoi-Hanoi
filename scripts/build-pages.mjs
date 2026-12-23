@@ -43,6 +43,34 @@ const OUTSIDE = pick(/const OUTSIDE_HANOI = '([^']+)'/, 'OUTSIDE_HANOI');
 const AREAS = [...URBAN, OUTER, OUTSIDE];
 const RCATS = [...pick(/const RCATS = \[([\s\S]*?)\];/, 'RCATS').matchAll(/\['(\w+)', '([^']+)'\]/g)].map((m) => [m[1], m[2]]);
 const PHOTO_BASE = SUPABASE_URL + '/storage/v1/object/public/';
+// The map on spot pages uses the app's own tiles: the one tile block in app.js
+// (cartoTiles, TILE_OPTS, CARTO_ATTR and the styles in BASEMAPS).
+const TILES = (() => {
+  const m = appSrc.match(/const cartoTiles = \(style\) =>\s*'([^']+)' \+\s*style \+\s*'([^']+)'/);
+  if (!m) throw new Error('Could not read cartoTiles from app.js');
+  const opts = appSrc.match(/const TILE_OPTS = \{ maxZoom: (\d+), maxNativeZoom: (\d+)/);
+  if (!opts) throw new Error('Could not read TILE_OPTS from app.js');
+  const bm = pick(/const BASEMAPS = \{([\s\S]*?)\n\};/, 'BASEMAPS');
+  const styles = [...bm.matchAll(/cartoTiles\('(\w+)'\)/g)].map((x) => x[1]);
+  if (styles.length !== 3) throw new Error('Expected 3 tile styles in BASEMAPS, found ' + styles.length);
+  return {
+    url: m[1] + '{style}' + m[2],
+    light: styles[0],
+    darkBase: styles[1],
+    darkLabels: styles[2],
+    maxZoom: +opts[1],
+    maxNativeZoom: +opts[2],
+    attr: pick(/const CARTO_ATTR =\s*'([^']+)'/, 'CARTO_ATTR'),
+  };
+})();
+// pages.js loads Leaflet from the same URL as the app, so a visitor who has the
+// app reuses its copy. Say so if the app has moved to another version.
+{
+  const ver = (src) => (src.match(/leaflet@([\d.]+)\/dist\//) || [])[1];
+  const app = ver(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'));
+  const pages = ver(fs.readFileSync(path.join(ROOT, 'assets', 'pages.js'), 'utf8'));
+  if (app !== pages) console.warn(`Warning: the app loads Leaflet ${app}, but assets/pages.js loads ${pages}. Use the same version in both.`);
+}
 
 // ── Reading the data (public, read-only) ──
 async function rest(pathAndQuery) {
@@ -230,7 +258,7 @@ async function main() {
   const fmtVnd = (n) => n.toLocaleString('en-US') + '₫';
   const priceRange = prices.length ? 'between ' + fmtVnd(Math.min(...prices)) + ' and ' + fmtVnd(Math.max(...prices)) : 'very little';
 
-  const ctx = { SITE, AREAS, URBAN, OUTER, OUTSIDE, areaSlug, icons: loadIcons() };
+  const ctx = { SITE, AREAS, URBAN, OUTER, OUTSIDE, TILES, areaSlug, icons: loadIcons() };
 
   // Write: clear only the folders this script owns, then write them again.
   for (const d of BUILT_DIRS) fs.rmSync(path.join(OUT, d), { recursive: true, force: true });

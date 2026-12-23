@@ -290,6 +290,32 @@ ${reviews.length ? `<a class="btn btn-line" style="margin-top:14px" href="${appL
     : '<section id="near" style="margin-top:34px">';
   const unaccented = plain(area) !== area ? ` (bia hoi ${plain(area)})` : '';
 
+  // Where: a small map (drawn by pages.js once the card nears the screen, with
+  // the app's tiles), then the address as text and Get directions. The link over
+  // the map opens the spot in Bác Hơi; it is also the fallback when there's no
+  // map (no JavaScript, or the map or its tiles fail to load).
+  ic('glass-full'); // the map pins use this icon
+  const t = ctx.TILES;
+  const mapData = {
+    lat: +s.lat,
+    lng: +s.lng,
+    closed,
+    near: v.near.map((n) => [+n.s.lat, +n.s.lng]),
+    tiles: t.url,
+    light: t.light,
+    darkBase: t.darkBase,
+    darkLabels: t.darkLabels,
+    maxZoom: t.maxZoom,
+    maxNativeZoom: t.maxNativeZoom,
+    attr: t.attr,
+  };
+  const whereHTML = `<section class="card pad where" aria-labelledby="wh"><h2 class="s" id="wh">Where</h2>
+<div class="smap" role="group" aria-label="${esc('Map showing where ' + v.title + ' is')}" data-map="${esc(JSON.stringify(mapData))}"><a class="smap-go" href="${appLink}"><span class="smap-fb">${ic('areas-full')} See it on the map</span><span class="smap-lbl">${ic('areas-full')} Open in the map</span></a></div>
+<div class="where-txt"><div><p class="addr">${esc(s.address || v.title)}</p>
+<p class="small muted" style="margin:0">${esc(place)}</p></div>
+${closed ? '' : `<a class="btn btn-gold" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Get directions</a>`}</div>
+</section>`;
+
   const body = `<main id="main">
 <section class="hero">${hero}<div class="wrap hero-txt">
 <div class="chips">${chips}</div>
@@ -313,6 +339,7 @@ ${closed ? '' : `<a class="btn btn-gold" href="${gmaps}" target="_blank" rel="no
 <div class="facts">${facts
     .map(([icon, k, val, x, raw]) => `<div class="card fact"><div class="k">${ic(icon)} ${k}</div><div class="v">${raw ? val : esc(val)}</div>${x ? `<div class="x">${esc(x)}</div>` : ''}</div>`)
     .join('')}</div>
+${whereHTML}
 <div class="cols">
 <div class="main-col" style="display:flex;flex-direction:column;gap:18px;min-width:0">
 <section class="card pad about" aria-labelledby="ab"><h2 class="s" id="ab">About</h2>${about}${
@@ -322,11 +349,6 @@ ${photosHTML}
 ${ratingsHTML}
 </div>
 <aside style="display:flex;flex-direction:column;gap:18px;min-width:0" aria-label="Where and when">
-<section class="card pad" aria-labelledby="wh"><h2 class="s" id="wh" style="font-size:18px">Where</h2>
-<p class="addr">${esc(s.address || v.title)}</p>
-<p class="small muted" style="margin:0 0 12px">${esc(place)}</p>
-${closed ? '' : `<a class="btn btn-gold btn-wide" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Get directions</a>`}
-</section>
 <section class="card pad" aria-labelledby="oh"><h2 class="s" id="oh" style="font-size:18px">Opening hours</h2>${hoursHTML}</section>
 ${
   SHOW_STICKER_BOX

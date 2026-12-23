@@ -88,4 +88,173 @@
       else window.prompt('Copy this link:', url);
     });
   });
+
+  // The spot's map. Leaflet (the same files the app loads, requested the same
+  // way, so the app's cached copy is reused) and the tiles are only
+  // fetched after the page has loaded, once the map is near the screen. The map
+  // can't be dragged or zoomed: a link covers it, so the page always scrolls and
+  // a tap opens the spot in Bác Hơi. If anything fails, the link stays a plain
+  // "See it on the map" button.
+  var box = document.querySelector('.smap[data-map]');
+  if (box) {
+    var cfg;
+    try {
+      cfg = JSON.parse(box.getAttribute('data-map'));
+    } catch (e) {
+      return;
+    }
+    var LEAFLET = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
+    var failed = false;
+    box.classList.add('loading');
+    var fail = function () {
+      failed = true;
+      box.classList.remove('loading', 'on');
+    };
+    var loadLeaflet = function (ok) {
+      if (window.L && window.L.map) return ok();
+      var left = 2;
+      var one = function () {
+        if (--left === 0 && !failed) ok();
+      };
+      var css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = LEAFLET + 'leaflet.css';
+      css.onload = one;
+      css.onerror = fail;
+      var js = document.createElement('script');
+      js.src = LEAFLET + 'leaflet.js';
+      js.onload = one;
+      js.onerror = fail;
+      document.head.appendChild(css);
+      document.head.appendChild(js);
+    };
+    var isDark = function () {
+      var t = document.documentElement.getAttribute('data-theme');
+      if (t) return t === 'dark';
+      return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    };
+    var draw = function () {
+      var L = window.L;
+      var map = L.map(box, {
+        zoomControl: false,
+        dragging: false,
+        touchZoom: false,
+        scrollWheelZoom: false,
+        doubleClickZoom: false,
+        boxZoom: false,
+        keyboard: false,
+        tap: false,
+      }).setView([cfg.lat, cfg.lng], 16);
+      // Zoom 16 shows the streets around the spot. When none of the nearby spots
+      // fits at 16 but one does a step further out, use 15. Decided before any
+      // tiles load, so none are fetched twice.
+      var nearShown = function () {
+        var b = map.getBounds().pad(-0.06);
+        return (cfg.near || []).some(function (p) {
+          return b.contains(p);
+        });
+      };
+      if (cfg.near && cfg.near.length && !nearShown()) {
+        map.setZoom(15, { animate: false });
+        if (!nearShown()) map.setZoom(16, { animate: false });
+      }
+      // Map names over the base, as in the app (dark mode only).
+      var labels = map.createPane('mapLabels');
+      labels.style.zIndex = 360;
+      labels.style.pointerEvents = 'none';
+      var url = function (style) {
+        return cfg.tiles.replace('{style}', style);
+      };
+      var opts = function (extra) {
+        var o = { maxZoom: cfg.maxZoom, maxNativeZoom: cfg.maxNativeZoom, attribution: cfg.attr };
+        for (var k in extra) o[k] = extra[k];
+        return o;
+      };
+      var layers = {};
+      var shown = null;
+      var tilesIn = false;
+      var make = function (dark) {
+        var g = dark
+          ? L.layerGroup([
+              L.tileLayer(url(cfg.darkBase), opts({ className: 'bm-dark-base' })),
+              L.tileLayer(url(cfg.darkLabels), opts({ pane: 'mapLabels', className: 'bm-dark-labels' })),
+            ])
+          : L.layerGroup([L.tileLayer(url(cfg.light), opts({}))]);
+        g.eachLayer(function (l) {
+          l.on('tileload', function () {
+            if (failed) return;
+            tilesIn = true;
+            box.classList.remove('loading');
+            box.classList.add('on');
+          });
+        });
+        return g;
+      };
+      var setTheme = function () {
+        var k = isDark() ? 'dark' : 'light';
+        var next = layers[k] || (layers[k] = make(k === 'dark'));
+        if (shown === next) return;
+        if (shown) map.removeLayer(shown);
+        next.addTo(map);
+        shown = next;
+      };
+      setTheme();
+      if (window.matchMedia) {
+        var mq = matchMedia('(prefers-color-scheme: dark)');
+        if (mq.addEventListener) mq.addEventListener('change', setTheme);
+      }
+      var pin = function (cls, size, anchorY) {
+        return L.divIcon({
+          className: '',
+          html: '<div class="smap-pin' + cls + '"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-glass-full"/></svg></div>',
+          iconSize: [size, size],
+          iconAnchor: [size / 2, anchorY],
+        });
+      };
+      (cfg.near || []).forEach(function (p) {
+        L.marker(p, { icon: pin(' near', 28, 14), interactive: false, keyboard: false }).addTo(map);
+      });
+      L.marker([cfg.lat, cfg.lng], {
+        icon: pin(cfg.closed ? ' closed' : '', 44, 44),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 1000,
+      }).addTo(map);
+      // The picture of the map says nothing a screen reader needs: the group's
+      // label, the address below and the link do.
+      ['tilePane', 'markerPane', 'shadowPane', 'mapLabels'].forEach(function (n) {
+        var p = map.getPane(n);
+        if (p) p.setAttribute('aria-hidden', 'true');
+      });
+      // No tiles after 12 seconds (offline, blocked): back to the plain button.
+      setTimeout(function () {
+        if (tilesIn || failed) return;
+        fail();
+        map.remove();
+      }, 12000);
+    };
+    var start = function () {
+      loadLeaflet(function () {
+        try {
+          draw();
+        } catch (e) {
+          fail();
+        }
+      });
+    };
+    var watch = function () {
+      if (!('IntersectionObserver' in window)) return start();
+      var io = new IntersectionObserver(
+        function (entries) {
+          if (!entries.some(function (e) { return e.isIntersecting; })) return;
+          io.disconnect();
+          start();
+        },
+        { rootMargin: '300px 0px' },
+      );
+      io.observe(box);
+    };
+    if (document.readyState === 'complete') watch();
+    else window.addEventListener('load', watch);
+  }
 })();

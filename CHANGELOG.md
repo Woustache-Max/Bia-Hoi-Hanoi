@@ -8,6 +8,16 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.42.1 (2026-12-23, cache v145)
+
+**Added**
+- **A map on every spot page.** A Where card right after the quick facts shows the spot on a small map, with the spots nearby as smaller pins, then the address and Get directions. It uses the same map as the app, in light and dark. Tapping the map opens the spot in Bác Hơi. The map never catches the page while you scroll, and it only loads when you get close to it. If it can't load, a See it on the map button takes its place.
+
+**Changed**
+- The Where card further down the spot page is gone: the new one replaces it.
+
+---
+
 ## v0.42.0 (2026-12-23, cache v144)
 
 **Added**
