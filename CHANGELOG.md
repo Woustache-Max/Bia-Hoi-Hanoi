@@ -8,6 +8,18 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.44.1 (2026-12-24, cache v150)
+
+**Added**
+- **What a badge is for.** Tap any badge, on your own profile or someone else's, for a card with the badge, what it's for and when it was earned. On your own profile, a badge you haven't got shows how far along you are ("24 of 100 done · 76 to go"), and Part of the Family shows the steps still to do.
+- **Badge tooltips on desktop.** Hover over a badge, or reach it with the keyboard, to see its name, what it's for and the date.
+- **See how** on the Badge unlocked pop-up opens the badge's card.
+
+**Changed**
+- Badges are dated from now on. Ones earned before this release just say "Earned".
+
+---
+
 ## v0.44.0 (2026-12-24, cache v149)
 
 **Added**
