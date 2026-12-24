@@ -130,14 +130,14 @@ const BADGES = [
   { id: 'first_spot', name: 'First Pour', desc: 'Added your first bia hơi spot', goal: 1, sec: 'spots' },
   { id: 'scout', name: 'Scout', desc: 'Added 10 spots to the map', goal: 10, sec: 'spots' },
   { id: 'cartographer', name: 'Cartographer', desc: 'Added 25 spots to the map', goal: 25, sec: 'spots' },
-  { id: 'completionist', name: 'Completionist', desc: 'Added 5 spots with every detail filled in (+ a photo)', goal: 5, sec: 'spots' },
+  { id: 'completionist', name: 'Completionist', desc: 'Added 5 spots with every detail filled in: address, price, hours, payment, a vibe, a description and a photo.', goal: 5, sec: 'spots' },
   { id: 'trendsetter', name: 'Trendsetter', desc: 'A spot you added drew 10 different reviewers', goal: 10, sec: 'spots' },
   /* Reviews */
   { id: 'first_review', name: 'First Words', desc: 'Wrote your first review', goal: 1, sec: 'reviews' },
   { id: 'regular', name: 'Opinionated', desc: 'Wrote 10 reviews', goal: 10, sec: 'reviews' },
   { id: 'critic', name: 'Bia Hơi Critic', desc: 'Wrote 30 reviews', goal: 30, sec: 'reviews' },
   { id: 'century_club', name: 'Century Club', desc: 'Wrote 100 reviews', goal: 100, sec: 'reviews' },
-  { id: 'pioneer', name: 'Pioneer', desc: 'First to review 5 new spots', goal: 5, sec: 'reviews' },
+  { id: 'pioneer', name: 'Pioneer', desc: 'Wrote the first review on 5 spots.', goal: 5, sec: 'reviews' },
   { id: 'wordsmith', name: 'Wordsmith', desc: 'Wrote 1,500+ words across your reviews', goal: 1500, sec: 'reviews' },
   { id: 'all_rounder', name: 'All-Rounder', desc: 'Rated all 5 categories in 20 reviews', goal: 20, sec: 'reviews' },
   { id: 'beer_sommelier', name: 'Beer Sommelier', desc: 'Rated beer quality at 10 different spots', goal: 10, sec: 'reviews' },
@@ -145,7 +145,7 @@ const BADGES = [
   /* Check-ins */
   { id: 'the_usual', name: 'The Usual', desc: 'Checked in at the same spot 5 times', goal: 5, sec: 'checkins' },
   { id: 'hoi_hopper', name: 'Hơi Hopper', desc: 'Checked in at 10 different spots', goal: 10, sec: 'checkins' },
-  { id: 'bia_crawl', name: 'Bia Crawl', desc: 'Checked in at 3 different spots in one night', goal: 3, sec: 'checkins' },
+  { id: 'bia_crawl', name: 'Bia Crawl', desc: 'Checked in at 3 different spots in one night (6am to 6am, Hanoi time).', goal: 3, sec: 'checkins' },
   /* Photos */
   { id: 'photographer', name: 'Photographer', desc: 'Uploaded your first photo', goal: 1, sec: 'photos' },
   { id: 'gallery_owner', name: 'Gallery Owner', desc: 'Uploaded 25 photos total', goal: 25, sec: 'photos' },
@@ -169,7 +169,7 @@ const BADGES = [
   { id: 'early_bird', name: 'Early Bird', desc: 'Reviewed 3 places between 9am and noon', goal: 3, sec: 'time' },
   { id: 'golden_hour', name: 'Golden Hours', desc: 'Reviewed 3 places between 5 and 7pm (golden hour)', goal: 3, sec: 'time' },
   { id: 'night_owl', name: 'Night Owl', desc: 'Reviewed 3 places between 10pm and 3am', goal: 3, sec: 'time' },
-  { id: 'plastic_stool', name: 'Plastic Stool Regular', desc: 'Reviewed 12 street-side spots', goal: 12, sec: 'time' },
+  { id: 'plastic_stool', name: 'Plastic Stool Regular', desc: 'Reviewed 12 spots tagged Street-side.', goal: 12, sec: 'time' },
   /* Referrals (worked out by referralBadgesFor) */
   { id: 'first_invite', name: 'Bring a Friend', desc: 'Invited 1 friend who joined Bác Hơi' },
   { id: 'crew', name: 'The Crew', desc: 'Invited 3 friends who joined Bác Hơi' },
@@ -178,10 +178,10 @@ const BADGES = [
   {
     id: 'family',
     name: 'Part of the Family',
-    desc: 'Completed the new-member checklist: introduced yourself, found your local, wrote a review, saved a spot, made a list, checked in, and invited a friend',
+    desc: 'Finished all 7 welcome steps.',
   },
   /* Legend */
-  { id: 'legend', name: 'Bác Hơi Legend', desc: 'Earned 25 other badges. A true bia hơi legend.', goal: 25, sec: 'legend' },
+  { id: 'legend', name: 'Bác Hơi Legend', desc: 'Earned 25 other badges.', goal: 25, sec: 'legend' },
 ];
 // Quests screen sections, in order.
 // [section, title HTML]: an icon from the set, then the name.
@@ -216,7 +216,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.44.1';
+const APP_VERSION = '0.44.2';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -7718,7 +7718,7 @@ async function showProfile(uid) {
       // Hall of Fame: a special unlock, shown only to whoever has it.
       const fame =
         u.title || hallOfFameEarned(allEarned)
-          ? item('hall_of_fame', 'Hall of Fame', 'Every badge except Keeper of the Candle', capHTML('hall_of_fame', 'earned'), true)
+          ? item('hall_of_fame', 'Hall of Fame', HALL_OF_FAME_BADGE.desc, capHTML('hall_of_fame', 'earned'), true)
           : '';
       return `<div class="sec">Badges (${earnedCount}/${BADGES.length})</div><div class="badge-grid">${fame}${BADGES.map(
         (b) => {
@@ -14151,8 +14151,8 @@ async function familyChecklist() {
     },
     {
       icon: ic('areas-full'),
-      label: 'Find your local',
-      desc: 'Open a spot via Near me or the map',
+      label: 'Open a spot from the map or Near me',
+      desc: 'Any spot, to see its page',
       done: !!localStorage.getItem('bhViewedSpot'),
     },
     {
@@ -14181,8 +14181,8 @@ async function familyChecklist() {
     },
     {
       icon: ic('email-full'),
-      label: 'Invite a friend',
-      desc: 'Share your invite link',
+      label: 'Share your invite link',
+      desc: "Your friend doesn't need to join",
       done: !!localStorage.getItem('bhInviteShared'),
     },
   ];
@@ -14801,7 +14801,7 @@ async function showQuests() {
       progressHTML +=
         '<div class="qitem done"><div class="qi-icon">' +
         capHTML('hall_of_fame', 'earned', 1, 'cap-row') +
-        '</div><div class="qi-body"><div class="qi-name">Hall of Fame</div><div class="qi-desc">Earned every badge except Keeper of the Candle</div></div><div class="qi-chk">' +
+        '</div><div class="qi-body"><div class="qi-name">Hall of Fame</div><div class="qi-desc">' + esc(HALL_OF_FAME_BADGE.desc) + '</div></div><div class="qi-chk">' +
         ic('success-full') +
         '</div></div>';
     const ac = awardCounts(uid);
@@ -15047,7 +15047,7 @@ const _badgeJustNow = {}; // id → when this session earned it (until the date 
 const HALL_OF_FAME_BADGE = {
   id: 'hall_of_fame',
   name: 'Hall of Fame',
-  desc: 'Every badge except Keeper of the Candle',
+  desc: 'Earned every badge except Keeper of the Candle, or holds a title (Bia Hơi King or Queen, Grand Uncle or Grand Auntie).',
 };
 function badgeInfo(id) {
   return id === 'hall_of_fame' ? HALL_OF_FAME_BADGE : BADGES.find((b) => b.id === id) || null;

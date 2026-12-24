@@ -8,6 +8,14 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.44.2 (2026-12-24, cache v151)
+
+**Changed**
+- **Clearer badge descriptions.** Seven badges now say exactly what earns them: Part of the Family ("Finished all 7 welcome steps."), Pioneer, Plastic Stool Regular, Bia Crawl (one night is 6am to 6am, Hanoi time), Bác Hơi Legend, Hall of Fame (which also shows for title holders) and Completionist (which details count).
+- **Part of the Family steps** now say what they check: "Open a spot from the map or Near me" and "Share your invite link" (your friend doesn't need to join).
+
+---
+
 ## v0.44.1 (2026-12-24, cache v150)
 
 **Added**
