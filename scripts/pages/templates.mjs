@@ -54,14 +54,28 @@ const checks = (html) =>
     ? html.replace(/\s*\[check(?::\s*([^\]]*))?\]/g, (m, why) => ` <mark class="check" title="${esc(why || 'Please check')}">check${why ? ': ' + esc(why) : ''}</mark>`)
     : html.replace(/\s*\[check(?::[^\]]*)?\]/g, '');
 
-// Where a spot is, in words: "Tây Hồ, Hanoi", "Outer Hanoi", a town, or Vietnam.
-function placeName(v, ctx) {
-  const a = v.s.district;
-  if (ctx.URBAN.includes(a)) return a + ', Hanoi';
-  if (a === ctx.OUTER) return 'Hanoi';
-  return v.town || 'Vietnam';
+// Where a spot is, in words: "Tây Hồ, Hanoi", "Cát Bà, Hải Phòng", a province, or
+// Vietnam (worked out in build-pages.mjs as v.where).
+const placeName = (v) => v.where;
+
+// The breadcrumb: "Bia hơi map › Northern Vietnam › Hải Phòng › Cát Bà". items are
+// [text, href]; the last one is this page (no link).
+function crumbsHTML(items) {
+  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${items
+    .map(([t, h], i) => (i < items.length - 1 && h ? `<li><a href="${esc(h)}">${esc(t)}</a></li>` : `<li aria-current="page">${esc(t)}</li>`))
+    .join('')}</ol></nav>`;
 }
-const areaLabel = (a) => a; // the app's own area names
+function crumbsLd(items, ctx) {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([t, h], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: t,
+      ...(h ? { item: ctx.SITE + h } : {}),
+    })),
+  };
+}
 
 // A page: head, header, body, footer.
 function layout({ title, description, canonical, image, imageAlt, jsonld, body, icons, ctx, areaLink, mapLink, noindex }) {
@@ -158,7 +172,7 @@ function describe(v, ctx) {
   if (v.ratingCount) bits.push(`Rated ${v.avg.toFixed(1)} from ${v.ratingCount} review${v.ratingCount === 1 ? '' : 's'}.`);
   if (hoursText(s)) bits.push(`Open ${hoursText(s)}.`);
   if (s.vibes.length) bits.push(s.vibes.slice(0, 3).join(', ') + '.');
-  bits.push('Photos, ratings and directions on Bác Hơi.', 'On Bác Hơi, Vietnam’s bia hơi map.', 'Bia hơi in ' + v.s.district + '.');
+  bits.push('Photos, ratings and directions on Bác Hơi.', 'On Bác Hơi, Vietnam’s bia hơi map.', 'Bia hơi in ' + v.placeShort + '.');
   let out = '';
   for (const b of bits) {
     const next = out ? out + ' ' + b : b;
@@ -184,13 +198,11 @@ export function spotPage(v, ctx) {
   const now = Date.now();
   const closed = s.status === 'perm_closed';
   const hrs = hoursText(s);
-  const area = s.district;
-  const areaHref = '/area/' + ctx.areaSlug(area) + '/';
-  const place = placeName(v, ctx);
+  const place = placeName(v);
   const appLink = '/?spot=' + encodeURIComponent(s.id);
   const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
   let title = `${v.title}: bia hơi in ${place} | Bác Hơi`;
-  if (title.length > 65) title = `${v.title}: bia hơi in ${place.replace(', Hanoi', '')} | Bác Hơi`;
+  if (title.length > 65) title = `${v.title}: bia hơi in ${v.placeShort} | Bác Hơi`;
   if (title.length > 70) title = `${v.title} | Bác Hơi`;
   const description = describe(v, ctx);
 
@@ -288,10 +300,10 @@ ${reviews.length ? `<a class="btn btn-line" style="margin-top:14px" href="${appL
 
   const nearHTML = v.near.length
     ? `<section id="near" style="margin-top:34px" aria-labelledby="nr"><h2 class="s" id="nr">More bia hơi near ${esc(v.title)}</h2><div class="near">${v.near
-        .map((n) => spotRow(n, ic, [n.s.nickname ? n.s.name : n.s.district, km(n.km)].filter(Boolean).join(' · ')))
+        .map((n) => spotRow(n, ic, [n.s.nickname ? n.s.name : n.whereShort, km(n.km)].filter(Boolean).join(' · ')))
         .join('')}</div>`
     : '<section id="near" style="margin-top:34px">';
-  const unaccented = plain(area) !== area ? ` (bia hoi ${plain(area)})` : '';
+  const unaccented = plain(v.placeShort) !== v.placeShort ? ` (bia hoi ${plain(v.placeShort)})` : '';
 
   // Where: a small map (drawn by pages.js once the card nears the screen, with
   // the app's tiles) with a bar under it, then the address as text and Get
@@ -328,6 +340,7 @@ ${closed ? '' : `<a class="btn btn-gold" href="${gmaps}" target="_blank" rel="no
 </section>`;
 
   const body = `<main id="main">
+<div class="wrap crumbs-top">${crumbsHTML(v.crumbs)}</div>
 <section class="hero">${hero}<div class="wrap hero-txt">
 <div class="chips">${chips}</div>
 <h1>${esc(v.title)}</h1>
@@ -369,13 +382,12 @@ ${
 </aside>
 </div>
 ${nearHTML}
-<div class="links"><a class="btn btn-line btn-sm" href="${areaHref}">All bia hơi in ${esc(areaLabel(area))}${esc(unaccented)}</a><a class="btn btn-line btn-sm" href="/guide/what-is-bia-hoi/">What is bia hơi?</a><a class="btn btn-line btn-sm" href="/guide/how-to-order/">How to order bia hơi</a></div>
+<div class="links"><a class="btn btn-line btn-sm" href="${esc(v.placeHref)}">More bia hơi in ${esc(v.placeShort)}${esc(unaccented)}</a><a class="btn btn-line btn-sm" href="/guide/what-is-bia-hoi/">What is bia hơi?</a><a class="btn btn-line btn-sm" href="/guide/how-to-order/">How to order bia hơi</a></div>
 </section>
 </div>
 </main>`;
 
-  const ld = {
-    '@context': 'https://schema.org',
+  const bar = {
     '@type': 'BarOrPub',
     name: v.title,
     ...(s.nickname ? { alternateName: s.name } : {}),
@@ -384,8 +396,11 @@ ${nearHTML}
     address: {
       '@type': 'PostalAddress',
       ...(s.address ? { streetAddress: s.address } : {}),
-      addressLocality: ctx.URBAN.includes(area) || area === ctx.OUTER ? 'Hanoi' : v.town || undefined,
-      ...(ctx.URBAN.includes(area) ? { addressRegion: area } : {}),
+      ...(v.province === 'Hanoi'
+        ? { addressLocality: 'Hanoi', ...(v.place ? { addressRegion: v.place.name } : {}) }
+        : v.province
+          ? { ...(v.place ? { addressLocality: v.place.name } : {}), addressRegion: v.province }
+          : {}),
       addressCountry: 'VN',
     },
     geo: { '@type': 'GeoCoordinates', latitude: +s.lat, longitude: +s.lng },
@@ -407,6 +422,7 @@ ${nearHTML}
       ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: +v.avg.toFixed(1), reviewCount: v.ratingCount, bestRating: 5, worstRating: 1 } }
       : {}),
   };
+  const ld = { '@context': 'https://schema.org', '@graph': [bar, crumbsLd(v.crumbs, ctx)] };
   return layout({
     title,
     description,
@@ -417,40 +433,61 @@ ${nearHTML}
     body,
     icons: used,
     ctx,
-    areaLink: { href: areaHref, text: 'Bia hơi in ' + areaLabel(area) },
+    areaLink: { href: v.placeHref, text: 'Bia hơi in ' + v.placeShort },
     mapLink: appLink,
   });
 }
 
-export function areaPage(area, list, intro, ctx) {
+// A place's or a province's page: /place/<province>/<place>/ or /place/<province>/.
+// p: { kind: 'place' | 'prov', name (short, for the heading), where (in full:
+// "Cát Bà, Hải Phòng"), path, appWhere (the map's ?place=), crumbs, intro, list
+// (its spots), groups (a province's places: [{ name, href, list }]), other (a
+// province's spots with no place yet), up ({ href, text }: the province page) }.
+const rowMeta = (v) =>
+  [v.avg ? v.ratingCount + ' rating' + (v.ratingCount === 1 ? '' : 's') : 'No ratings yet', v.s.price_per_glass, v.s.nickname ? v.s.name : '']
+    .filter(Boolean)
+    .join(' · ');
+const byRank = (a, b) => (b.s.status === 'active') - (a.s.status === 'active') || b.avg - a.avg || a.title.localeCompare(b.title);
+const nSpots = (n) => n + ' spot' + (n === 1 ? '' : 's');
+
+export function placePage(p, ctx) {
   const { ic, used } = iconKit();
-  const slug = ctx.areaSlug(area);
-  const url = ctx.SITE + '/area/' + slug + '/';
-  const open = list.filter((v) => v.s.status === 'active').sort((a, b) => b.avg - a.avg || a.title.localeCompare(b.title));
-  const gone = list.filter((v) => v.s.status !== 'active');
-  const where = ctx.URBAN.includes(area) ? area + ', Hanoi' : area;
-  const un = plain(area) !== area ? ' (bia hoi ' + plain(area) + ')' : '';
-  const meta = (v) =>
-    [v.avg ? v.ratingCount + ' rating' + (v.ratingCount === 1 ? '' : 's') : 'No ratings yet', v.s.price_per_glass, v.s.nickname ? v.s.name : '']
-      .filter(Boolean)
-      .join(' · ');
-  const title = `Bia hơi in ${where}: ${open.length} spot${open.length === 1 ? '' : 's'} | Bác Hơi`;
+  const url = ctx.SITE + p.path;
+  const open = p.list.filter((v) => v.s.status === 'active').sort(byRank);
+  const gone = p.list.filter((v) => v.s.status !== 'active');
+  const un = plain(p.name) !== p.name ? ' (bia hoi ' + plain(p.name) + ')' : '';
+  const title = `Bia hơi in ${p.where} | Bác Hơi`;
   let description = (
     open.length
-      ? `${intro} ${open.length} spot${open.length === 1 ? '' : 's'}${un}, with ratings, prices, hours and photos.`
-      : `${intro} None here yet: know one? Add it on Bác Hơi.`
+      ? `${p.intro} ${nSpots(open.length)}${un}, with ratings, prices, hours and photos.`
+      : `${p.intro} None open here yet: know one? Add it on Bác Hơi.`
   ).replace(/\s+/g, ' ');
   if (description.length > 160) description = description.slice(0, 159).replace(/\s+\S*$/, '') + '…';
+  const openIds = new Set(open.map((v) => v.s.id));
+  const groupHTML = (name, href, list) => {
+    const l = list.filter((v) => openIds.has(v.s.id)).sort(byRank);
+    if (!l.length) return '';
+    return `<section class="area-group"><h2 class="s">${href ? `<a href="${esc(href)}">${esc(name)}</a>` : esc(name)} <span>${nSpots(l.length)}</span></h2><div class="near">${l
+      .map((v) => spotRow(v, ic, rowMeta(v)))
+      .join('')}</div></section>`;
+  };
+  // A province: its places, busiest first, then spots with no place yet.
+  const listHTML =
+    p.kind === 'prov'
+      ? [...p.groups]
+          .sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name, 'vi'))
+          .map((g) => groupHTML(g.name, g.href, g.list))
+          .join('\n') + (p.other.length ? groupHTML(p.groups.length ? 'Elsewhere in ' + p.name : 'Spots', '', p.other) : '')
+      : `<div class="near" style="margin-top:18px">${open.map((v) => spotRow(v, ic, rowMeta(v))).join('')}</div>`;
   const body = `<main id="main" class="wrap">
-<div class="page-head"><h1>Bia hơi in ${esc(area)}</h1>
-<p>${esc(intro)}</p>
-<p class="muted small">${open.length} open spot${open.length === 1 ? '' : 's'} in ${esc(where)}${esc(un)}.</p>
-<div class="links"><a class="btn btn-gold btn-sm" href="/?area=${esc(slug)}">${ic('areas-full')} See ${esc(area)} on the map</a><a class="btn btn-line btn-sm" href="/spots/">All areas</a></div></div>
-${
-  open.length
-    ? `<div class="near" style="margin-top:18px">${open.map((v) => spotRow(v, ic, meta(v))).join('')}</div>`
-    : `<p class="card pad" style="margin-top:18px">No bia hơi here yet. Know one? <a href="/">Add it in Bác Hơi</a>.</p>`
-}
+${crumbsHTML(p.crumbs)}
+<div class="page-head"><h1>Bia hơi in ${esc(p.name)}</h1>
+<p>${esc(p.intro)}</p>
+<p class="muted small">${open.length} open spot${open.length === 1 ? '' : 's'} in ${esc(p.where)}${esc(un)}.</p>
+<div class="links"><a class="btn btn-gold btn-sm" href="/?place=${esc(p.appWhere)}">${ic('areas-full')} See ${esc(p.name)} on the map</a>${
+    p.up ? `<a class="btn btn-line btn-sm" href="${esc(p.up.href)}">${esc(p.up.text)}</a>` : ''
+  }<a class="btn btn-line btn-sm" href="/spots/">All spots</a></div></div>
+${open.length ? listHTML : `<p class="card pad" style="margin-top:18px">No bia hơi open here yet. Know one? <a href="/">Add it in Bác Hơi</a>.</p>`}
 ${
   gone.length
     ? `<section class="area-group"><h2 class="s">Closed for good</h2><div class="near">${gone.map((v) => spotRow(v, ic, 'Closed for good')).join('')}</div></section>`
@@ -465,39 +502,81 @@ ${
     body: checks(body),
     icons: used,
     ctx,
-    noindex: !list.length,
+    noindex: !open.length,
     jsonld: {
       '@context': 'https://schema.org',
-      '@type': 'ItemList',
-      name: 'Bia hơi in ' + where,
-      itemListElement: open.map((v, i) => ({ '@type': 'ListItem', position: i + 1, url: v.url, name: v.title })),
+      '@graph': [
+        {
+          '@type': 'ItemList',
+          name: 'Bia hơi in ' + p.where,
+          itemListElement: open.map((v, i) => ({ '@type': 'ListItem', position: i + 1, url: v.url, name: v.title })),
+        },
+        crumbsLd(p.crumbs, ctx),
+      ],
     },
   });
 }
 
-export function spotsPage(byArea, total, ctx) {
+// /spots/: every spot, by province (north first) and then place.
+// provs: [{ name, href, count, groups: [{ name, href, list }], other }].
+export function spotsPage(provs, total, ctx) {
   const { ic, used } = iconKit();
-  const groups = ctx.AREAS.filter((a) => byArea[a].length)
-    .map((a) => {
-      const list = [...byArea[a]].sort((x, y) => (y.s.status === 'active') - (x.s.status === 'active') || y.avg - x.avg || x.title.localeCompare(y.title));
-      return `<section class="area-group"><h2 class="s"><a href="/area/${ctx.areaSlug(a)}/">${esc(a)}</a> <span>${list.length} spot${list.length === 1 ? '' : 's'}</span></h2><div class="near">${list
-        .map((v) => spotRow(v, ic, v.s.status === 'active' ? [v.s.price_per_glass, v.s.nickname ? v.s.name : ''].filter(Boolean).join(' · ') || v.s.district : 'Closed for good'))
-        .join('')}</div></section>`;
+  const rows = (list) =>
+    [...list]
+      .sort(byRank)
+      .map((v) => spotRow(v, ic, v.s.status === 'active' ? [v.s.price_per_glass, v.s.nickname ? v.s.name : ''].filter(Boolean).join(' · ') || v.whereShort : 'Closed for good'))
+      .join('');
+  const sections = provs
+    .map((pr) => {
+      const groups = [...pr.groups]
+        .sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name, 'vi'))
+        .map(
+          (g) =>
+            `<h3 class="sub-h"><a href="${esc(g.href)}">${esc(g.name)}</a> <span>${nSpots(g.list.length)}</span></h3><div class="near">${rows(g.list)}</div>`,
+        )
+        .join('');
+      const other = pr.other.length
+        ? `${pr.groups.length ? `<h3 class="sub-h">Elsewhere in ${esc(pr.name)} <span>${nSpots(pr.other.length)}</span></h3>` : ''}<div class="near">${rows(pr.other)}</div>`
+        : '';
+      return `<section class="area-group" id="${esc(pr.slug)}"><h2 class="s"><a href="${esc(pr.href)}">${esc(pr.name)}</a> <span>${nSpots(pr.count)}</span></h2>${groups}${other}</section>`;
     })
     .join('\n');
+  const jump = provs.map((pr) => `<a class="btn btn-line btn-sm" href="#${esc(pr.slug)}">${esc(pr.name)} · ${pr.count}</a>`).join('');
   const body = `<main id="main" class="wrap">
-<div class="page-head"><h1>All bia hơi spots</h1><p>Every spot on Bác Hơi, by area: ${total} so far, each added by someone who drinks there.</p>
-<div class="links"><a class="btn btn-gold btn-sm" href="/">Open the map</a><a class="btn btn-line btn-sm" href="/guide/what-is-bia-hoi/">What is bia hơi?</a></div></div>
-${groups}
+${crumbsHTML([['Bia hơi map', '/'], ['All spots', '']])}
+<div class="page-head"><h1>All bia hơi spots</h1><p>Every spot on Bác Hơi, by province and place: ${total} so far, each added by someone who drinks there.</p>
+<div class="links"><a class="btn btn-gold btn-sm" href="/">Open the map</a>${jump}</div></div>
+${sections}
 </main>`;
   return layout({
-    title: `All bia hơi spots in Hanoi and Vietnam (${total}) | Bác Hơi`,
-    description: `All ${total} bia hơi spots on Bác Hơi, Vietnam's bia hơi map, by area: Hanoi's urban areas, Outer Hanoi and the rest of Vietnam, with ratings and prices.`,
+    title: `All bia hơi spots in Vietnam (${total}) | Bác Hơi`,
+    description: `All ${total} bia hơi spots on Bác Hơi, Vietnam's bia hơi map, by province and place, from Hanoi to Cát Bà, with ratings and prices.`,
     canonical: ctx.SITE + '/spots/',
     body,
     icons: used,
     ctx,
   });
+}
+
+// An old /area/<slug>/ address: a small page that sends people (and search
+// engines) on to the new one.
+export function redirectPage(to, name, ctx) {
+  const abs = ctx.SITE + to;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(name)} has moved | Bác Hơi</title>
+<link rel="canonical" href="${esc(abs)}">
+<meta http-equiv="refresh" content="0; url=${esc(to)}">
+<script>location.replace(${jsonLd(to)});</script>
+</head>
+<body style="font-family:system-ui,sans-serif;padding:24px">
+<p>This page has moved: <a href="${esc(to)}">${esc(name)}</a>.</p>
+</body>
+</html>
+`;
 }
 
 export function guidePage(g, ctx) {

@@ -5556,14 +5556,10 @@ html.drawer-on .drawer .dr-foot {
 }
 
 /* ============================================================
-   DISTRICTS — layers button and menu, district pins, district sheet,
-   passport, the New district stamp, and the Try somewhere new card.
+   PLACES MAP — the side-panel button, the places view's circles and card,
+   the passport, the New place stamp, and the Try somewhere new card.
    District colours come in as --dc; they stay the same in dark mode.
    ============================================================ */
-.leaflet-top.leaflet-right .layers-ctl {
-  position: relative;
-  margin: 12px 12px 0 0;
-}
 .layers-btn {
   width: 42px;
   height: 42px;
@@ -5583,229 +5579,6 @@ html.drawer-on .drawer .dr-foot {
   width: 24px;
   height: 24px;
 }
-.layers-btn.on {
-  border-color: var(--gold);
-  background: var(--tint-gold);
-}
-.layers-btn.hinting {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 45%, transparent), var(--sh-md);
-}
-.layers-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  min-width: 196px;
-  padding: 6px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  box-shadow: var(--sh-lg);
-  transform-origin: top right;
-  animation: popIn var(--t-enter) var(--ease);
-}
-.layers-menu[hidden] {
-  display: none;
-}
-.layers-menu.pop-out {
-  animation: popOut var(--t-exit) var(--ease-in) forwards;
-  pointer-events: none;
-}
-.lm-opt {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 12px;
-  background: none;
-  border: 0;
-  border-radius: var(--r-sm);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.lm-opt.on {
-  background: var(--tint-gold);
-  font-weight: 800;
-}
-.lm-note {
-  margin-top: 4px;
-  padding: 9px 12px 6px;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--muted);
-}
-.layers-hint {
-  position: absolute;
-  top: calc(100% + 12px);
-  right: 0;
-  width: 238px;
-  padding: 12px 14px 10px;
-  background: var(--nav-bg);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--r-md);
-  box-shadow: var(--sh-lg);
-  font-size: 13px;
-  line-height: 1.45;
-  animation: popIn var(--t-enter) var(--ease);
-  transform-origin: top right;
-}
-.layers-hint::before {
-  content: '';
-  position: absolute;
-  top: -7px;
-  right: 15px;
-  width: 12px;
-  height: 12px;
-  background: var(--nav-bg);
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  transform: rotate(45deg);
-}
-.layers-hint p {
-  margin: 0 0 4px;
-}
-.layers-hint button {
-  display: block;
-  margin-left: auto;
-  padding: 6px 2px 2px;
-  background: none;
-  border: 0;
-  color: var(--gold);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-/* District pins (zoomed out): name and count, a stamp mark once you've been. */
-.dpin-wrap {
-  background: none;
-  border: 0;
-}
-.dpin,
-.layers-ctl {
-  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
-}
-.dpin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 3px;
-  background: var(--card);
-  color: var(--ink);
-  border: 2px solid var(--dc);
-  border-radius: var(--r-pill);
-  box-shadow: var(--sh-md);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.dpin-n,
-.dpin-mark {
-  flex-shrink: 0;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-pill);
-  background: var(--dc);
-  /* Near-black, as on the clusters: white measured 2.0 to 4.1:1 on the district
-     colours; this is at least 4.8:1 on all twelve. */
-  color: #0a0800;
-  font-size: 12px;
-  font-weight: 800;
-}
-.dpin-mark .ic {
-  width: 14px;
-  height: 14px;
-}
-.dpin-t {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-.dpin-t b {
-  font-size: 12px;
-  font-weight: 800;
-}
-.dpin-t small {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.dpin-notyet {
-  border-color: color-mix(in srgb, var(--dc) 55%, var(--card));
-}
-.dpin-empty {
-  padding: 4px 12px;
-  border-style: dashed;
-  box-shadow: var(--sh-sm);
-}
-.dpin-empty .dpin-t b {
-  color: var(--muted);
-}
-/* Shrunk so it doesn't cover a busier district's pin (distDeclutter). */
-.dpin.dpin-c {
-  padding: 3px;
-}
-.dpin.dpin-c .dpin-t {
-  display: none;
-}
-.dpin-empty.dpin-c {
-  width: 14px;
-  height: 14px;
-  padding: 0;
-}
-
-/* The district sheet: the spot sheet's peek, sized to what it holds. */
-#sidebar.dsheet > .toolbar,
-#sidebar.dsheet > .filters,
-#sidebar.dsheet > .result-bar,
-#sidebar.dsheet > .sheet-handle,
-#sidebar.dsheet > .sidebar-close {
-  display: none !important;
-}
-#sidebar.dsheet #sidebarBody {
-  padding-bottom: 0;
-}
-.dsv.panel {
-  position: relative;
-  padding: 20px 16px calc(22px + env(safe-area-inset-bottom, 0px));
-}
-.dsv-x {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper);
-  color: var(--ink);
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-}
-.dsv-name {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 48px 4px 0;
-  font-size: 21px;
-  font-weight: 800;
-}
-.dsv-dot,
 .dsug-dot {
   flex-shrink: 0;
   width: 13px;
@@ -5813,52 +5586,20 @@ html.drawer-on .drawer .dr-foot {
   border-radius: 50%;
   background: var(--dc);
 }
-.dsv-meta {
-  font-size: 14px;
-  color: var(--muted);
-  margin-bottom: 14px;
-}
-.dsv-bar,
 .pp-bar {
   height: 8px;
   border-radius: var(--r-pill);
   background: var(--line);
   overflow: hidden;
 }
-.dsv-bar span,
 .pp-bar span {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--dc, var(--gold));
 }
-.dsv-prog {
-  margin: 6px 0 14px;
-  font-size: 13px;
-  font-weight: 700;
-}
-.dsv-near {
-  margin-bottom: 14px;
-  padding: 12px 14px;
-  background: var(--tint-gold);
-  border-radius: var(--r-md);
-  font-size: 14px;
-  line-height: 1.45;
-}
-.dsv-wait {
-  color: var(--muted);
-}
-.dsv-btns {
-  display: flex;
-  gap: 10px;
-}
-.dsv-btns > button {
-  flex: 1;
-  margin: 0;
-  padding: 12px 10px;
-}
 
-/* District passport, on your own profile. */
+/* The passport, on your own profile. */
 .pp-head {
   display: flex;
   justify-content: space-between;
@@ -7725,4 +7466,171 @@ div.wp-row {
 .apl-n {
   font-size: 12px;
   color: var(--muted);
+}
+
+/* The places view (map zoomed out): a gold count circle like the spot
+   clusters, its name on a pill under it; dashed "+" for places with no spots. */
+.pc-wrap {
+  background: none;
+  border: 0;
+}
+.pcirc {
+  --d: 36px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transform: translate(-50%, calc(var(--d) / -2));
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  cursor: pointer;
+}
+.pcirc.pc-md {
+  --d: 46px;
+}
+.pcirc.pc-lg {
+  --d: 58px;
+}
+.pcirc.pc-empty {
+  --d: 30px;
+}
+.pc-dot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  background: var(--gold);
+  border: 3px solid rgba(0, 0, 0, 0.18);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  color: #0a0800;
+  font-size: 14px;
+  font-weight: 800;
+  transition: transform var(--t-tap) var(--ease);
+}
+.pc-md .pc-dot {
+  font-size: 15px;
+}
+.pc-lg .pc-dot {
+  font-size: 17px;
+}
+.pcirc:hover .pc-dot {
+  transform: scale(1.08);
+}
+[data-theme='dark'] .pc-dot {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+.pc-empty .pc-dot {
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  border: 2px dashed var(--tone-gold);
+  box-shadow: var(--sh-sm);
+  color: var(--tone-gold);
+  font-size: 18px;
+  font-weight: 600;
+}
+[data-theme='dark'] .pc-empty .pc-dot {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.pc-lbl {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--card);
+  box-shadow: var(--sh-sm);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pc-empty .pc-lbl {
+  color: var(--muted);
+  font-weight: 700;
+}
+/* Would cover a busier circle: the count stays, the name goes (plDeclutter). */
+.pcirc.pc-c .pc-lbl {
+  display: none;
+}
+/* Been there (signed in): a tick, so it doesn't rely on colour alone. */
+.pc-been {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--card);
+  background: var(--green);
+  color: #fff;
+}
+.pc-been .ic {
+  width: 11px;
+  height: 11px;
+}
+/* "47 in Hanoi, 4 across the north · Tap a place to zoom in…" */
+.places-card {
+  position: absolute;
+  top: 12px;
+  left: 62px;
+  right: 12px;
+  z-index: 1400;
+  max-width: 420px;
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 6px 9px 14px;
+  border-radius: var(--r-md);
+  background: var(--nav-bg);
+  box-shadow: var(--sh-md);
+  color: #fff;
+  font-size: 12.5px;
+  line-height: 1.4;
+  animation: popIn var(--t-enter) var(--ease);
+}
+html.lay-desk .places-card {
+  right: 66px; /* clear of the side-panel button */
+}
+.places-card[hidden] {
+  display: none;
+}
+.places-card p {
+  flex: 1;
+  margin: 0;
+}
+.places-card b {
+  color: var(--gold);
+}
+.places-card-x {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  cursor: pointer;
+}
+.places-card-x .ic {
+  width: 14px;
+  height: 14px;
+}
+/* The passport's two parts: Hanoi's 12 areas, then everywhere else. */
+.pp-sub-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
 }

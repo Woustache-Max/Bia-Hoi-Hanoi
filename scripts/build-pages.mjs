@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Builds the public pages: /spot/<slug>/ for every spot, /area/<slug>/ for every
-// area, /spots/ (all spots by area), the two guides, and sitemap.xml.
+// Builds the public pages: /spot/<slug>/ for every spot, /place/<province>/ and
+// /place/<province>/<place>/ for every province and place with spots, /spots/
+// (all spots by province and place), the two guides, and sitemap.xml. The old
+// /area/<slug>/ pages become small redirects to their /place/ address.
 //
 //   node scripts/build-pages.mjs                 writes into the repo (what the nightly job runs)
 //   node scripts/build-pages.mjs --out <folder>  writes a preview copy there instead
@@ -18,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as T from './pages/templates.mjs';
-import { AREA_INTROS, GUIDES, TOWN_OVERRIDES, CONTENT_DATE } from './pages/content.mjs';
+import { PLACE_INTROS, GUIDES, CONTENT_DATE } from './pages/content.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argOut = process.argv.indexOf('--out');
@@ -26,7 +28,7 @@ const OUT = argOut > -1 ? path.resolve(process.argv[argOut + 1]) : ROOT;
 const PREVIEW = OUT !== ROOT;
 const SITE = 'https://bachoi.app';
 const SLUGS_FILE = path.join(ROOT, 'data', 'slugs.json');
-const BUILT_DIRS = ['spot', 'area', 'spots', 'guide'];
+const BUILT_DIRS = ['spot', 'area', 'place', 'spots', 'guide'];
 
 // ── The app's config: public key and area names, read from app.js ──
 const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
@@ -41,6 +43,9 @@ const URBAN = [...pick(/const URBAN_DISTRICTS = \[([^\]]+)\]/, 'URBAN_DISTRICTS'
 const OUTER = pick(/const OUTER_HANOI = '([^']+)'/, 'OUTER_HANOI');
 const OUTSIDE = pick(/const OUTSIDE_HANOI = '([^']+)'/, 'OUTSIDE_HANOI');
 const AREAS = [...URBAN, OUTER, OUTSIDE];
+// Vietnam's provinces, the northern ones first (PROVINCES in app.js).
+const PROVINCES = [...pick(/const PROVINCES = \[([\s\S]*?)\];/, 'PROVINCES').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+const NORTH = PROVINCES.slice(0, +pick(/const NORTH_PROVINCES = PROVINCES\.slice\(0, (\d+)\)/, 'NORTH_PROVINCES'));
 const RCATS = [...pick(/const RCATS = \[([\s\S]*?)\];/, 'RCATS').matchAll(/\['(\w+)', '([^']+)'\]/g)].map((m) => [m[1], m[2]]);
 const PHOTO_BASE = SUPABASE_URL + '/storage/v1/object/public/';
 // The map on spot pages uses the app's own tiles: the one tile block in app.js
@@ -160,11 +165,12 @@ function loadSlugs() {
 
 // ── Build ──
 async function main() {
-  const [spotsRaw, reviewsRaw, photosRaw, week] = await Promise.all([
-    rest('spots?select=id,name,nickname,nickname_by,lat,lng,district,address,price_per_glass,open_h,close_h,hours_note,description,vibes,status,created_by,created_at,verified,cover_photo_url,last_checkin_at,closed_at&order=created_at.asc'),
+  const [spotsRaw, reviewsRaw, photosRaw, week, placesRaw] = await Promise.all([
+    rest('spots?select=id,name,nickname,nickname_by,lat,lng,district,province,place_id,address,price_per_glass,open_h,close_h,hours_note,description,vibes,status,created_by,created_at,verified,cover_photo_url,last_checkin_at,closed_at&order=created_at.asc'),
     rest('reviews?select=id,spot_id,user_id,who,ratings,txt,review_date,created_at,former_key'),
     rest('photos?select=id,spot_id,url,caption,created_at&flagged=eq.false&order=created_at.asc'),
     rpc('week_checkin_counts'),
+    rest('places?select=id,province,name,slug,status&status=eq.approved&order=id.asc'),
   ]);
   // A safety net: never wipe the pages because a read came back empty.
   if (!spotsRaw.length) throw new Error('No spots came back; not building, so nothing is deleted.');
@@ -178,7 +184,39 @@ async function main() {
     s.photos = [];
     s.vibes = Array.isArray(s.vibes) ? s.vibes : [];
     if (!AREAS.includes(s.district)) s.district = s.district || OUTSIDE;
+    // A row saved without a province falls back on its Hanoi area (spotProvince in app.js).
+    if (!PROVINCES.includes(s.province)) s.province = URBAN.includes(s.district) || s.district === OUTER ? 'Hanoi' : '';
   });
+  // Places: approved ones only (a name waiting for a check never shows).
+  const places = new Map(
+    placesRaw.filter((p) => PROVINCES.includes(p.province) && /^[a-z0-9-]+$/.test(p.slug || '')).map((p) => [p.id, p]),
+  );
+  const provSlug = (pr) => slugify(pr);
+  // "Cát Bà, Hải Phòng"; a name that already says its province stands alone
+  // ("Hải Phòng city", "Outer Hanoi"), as in the app (placeLabel).
+  const words = (t) => ' ' + slugify(t).replace(/-/g, ' ') + ' ';
+  const placeLabel = (p) => (words(p.name).includes(words(p.province)) ? p.name : p.name + ', ' + p.province);
+  const placePath = (p) => '/place/' + provSlug(p.province) + '/' + p.slug + '/';
+  const provPath = (pr) => '/place/' + provSlug(pr) + '/';
+  const region = (pr) => (NORTH.includes(pr) ? 'Northern Vietnam' : 'Vietnam');
+  // Where a spot is: its place and province, in words and as links.
+  const placeInfo = (s) => {
+    const place = places.get(s.place_id) || null;
+    const province = s.province;
+    const crumbs = [['Bia hơi map', '/']];
+    if (province) crumbs.push([region(province), '/spots/#' + provSlug(province)], [province, provPath(province)]);
+    if (place) crumbs.push([place.name, placePath(place)]);
+    crumbs.push([s.nickname || s.name, '']);
+    return {
+      place,
+      province,
+      where: place ? placeLabel(place) : province || 'Vietnam', // "Tây Hồ, Hanoi"
+      placeShort: place ? place.name : province || 'Vietnam', // "Tây Hồ", for buttons
+      whereShort: place ? (province === 'Hanoi' ? place.name : placeLabel(place)) : province, // list rows
+      placeHref: place ? placePath(place) : province ? provPath(province) : '/spots/',
+      crumbs,
+    };
+  };
   reviewsRaw.forEach((r) => {
     r._avg = revAvg(r);
     byId.get(r.spot_id)?.reviews.push(r);
@@ -238,8 +276,7 @@ async function main() {
       addedBy: memberName(s.created_by),
       namedBy: s.nickname && s.nickname_by ? memberName(s.nickname_by) : '',
       week: weekCounts[s.id] || 0,
-      town: s.district === OUTSIDE ? TOWN_OVERRIDES[s.id] || townFromAddress(s.address) : '',
-      areaSlug: areaSlug(s.district),
+      ...placeInfo(s),
       lastmod: [s.created_at, s.closed_at, ...s.reviews.map((r) => r.created_at), ...s.photos.map((p) => p.created_at)]
         .filter(Boolean)
         .sort()
@@ -258,7 +295,7 @@ async function main() {
   const fmtVnd = (n) => n.toLocaleString('en-US') + '₫';
   const priceRange = prices.length ? 'between ' + fmtVnd(Math.min(...prices)) + ' and ' + fmtVnd(Math.max(...prices)) : 'very little';
 
-  const ctx = { SITE, AREAS, URBAN, OUTER, OUTSIDE, TILES, areaSlug, icons: loadIcons() };
+  const ctx = { SITE, TILES, icons: loadIcons() };
 
   // Write: clear only the folders this script owns, then write them again.
   for (const d of BUILT_DIRS) fs.rmSync(path.join(OUT, d), { recursive: true, force: true });
@@ -268,9 +305,65 @@ async function main() {
     fs.writeFileSync(f, html);
   };
   view.forEach((v) => write('spot/' + v.slug + '/index.html', T.spotPage(v, ctx)));
-  const byArea = Object.fromEntries(AREAS.map((a) => [a, view.filter((v) => v.s.district === a)]));
-  AREAS.forEach((a) => write('area/' + areaSlug(a) + '/index.html', T.areaPage(a, byArea[a], AREA_INTROS[a] || '', ctx)));
-  write('spots/index.html', T.spotsPage(byArea, view.length, ctx));
+
+  // Provinces and places with spots (open or closed), the northern ones first.
+  const intro = (key, where) =>
+    PLACE_INTROS[key] || `Bia hơi spots in ${where}, added and rated by the people who drink there.`;
+  const provs = PROVINCES.filter((pr) => view.some((v) => v.province === pr)).map((pr) => {
+    const list = view.filter((v) => v.province === pr);
+    const groups = [...places.values()]
+      .filter((p) => p.province === pr)
+      .map((p) => ({ name: p.name, href: placePath(p), place: p, list: list.filter((v) => v.place === p) }))
+      .filter((g) => g.list.length);
+    return { name: pr, slug: provSlug(pr), href: provPath(pr), list, count: list.length, groups, other: list.filter((v) => !v.place) };
+  });
+  const placePages = [];
+  provs.forEach((pr) => {
+    const top = [['Bia hơi map', '/'], [region(pr.name), '/spots/#' + pr.slug]];
+    placePages.push({
+      kind: 'prov',
+      name: pr.name,
+      where: pr.name,
+      path: pr.href,
+      appWhere: pr.slug,
+      crumbs: [...top, [pr.name, '']],
+      intro: intro(pr.name, pr.name),
+      list: pr.list,
+      groups: pr.groups,
+      other: pr.other,
+    });
+    pr.groups.forEach((g) => {
+      const where = placeLabel(g.place);
+      placePages.push({
+        kind: 'place',
+        name: g.name,
+        where,
+        path: g.href,
+        appWhere: pr.slug + '/' + g.place.slug,
+        crumbs: [...top, [pr.name, pr.href], [g.name, '']],
+        intro: intro(pr.name + '/' + g.name, where),
+        list: g.list,
+        up: { href: pr.href, text: 'All of ' + pr.name },
+      });
+    });
+  });
+  placePages.forEach((p) => write(p.path.slice(1) + 'index.html', T.placePage(p, ctx)));
+  const pageAt = new Set(placePages.map((p) => p.path));
+
+  // The old area pages send people on: a Hanoi area to its place (or to Hanoi
+  // while it has no spots), Outside Hanoi to all spots.
+  AREAS.forEach((a) => {
+    const p = [...places.values()].find((x) => x.province === 'Hanoi' && x.name === a);
+    const to =
+      p && pageAt.has(placePath(p))
+        ? placePath(p)
+        : a !== OUTSIDE && pageAt.has(provPath('Hanoi'))
+          ? provPath('Hanoi')
+          : '/spots/';
+    const name = a === OUTSIDE ? 'Bia hơi outside Hanoi' : 'Bia hơi in ' + a;
+    write('area/' + areaSlug(a) + '/index.html', T.redirectPage(to, name, ctx));
+  });
+  write('spots/index.html', T.spotsPage(provs, view.length, ctx));
   GUIDES.forEach((g) => write('guide/' + g.slug + '/index.html', T.guidePage(g, { ...ctx, priceRange })));
 
   // Sitemap: the app, the legal pages, and everything built here.
@@ -279,12 +372,15 @@ async function main() {
   const urls = [
     [SITE + '/', newest.slice(0, 10), 'daily', '1.0'],
     [SITE + '/spots/', newest.slice(0, 10), 'daily', '0.8'],
-    ...AREAS.filter((a) => byArea[a].length).map((a) => [
-      SITE + '/area/' + areaSlug(a) + '/',
-      byArea[a].map((v) => v.lastmod).filter(Boolean).sort().pop().slice(0, 10),
-      'weekly',
-      '0.7',
-    ]),
+    // Place pages with open spots (the others are noindex).
+    ...placePages
+      .filter((p) => p.list.some((v) => v.s.status === 'active'))
+      .map((p) => [
+        SITE + p.path,
+        (p.list.map((v) => v.lastmod).filter(Boolean).sort().pop() || today).slice(0, 10),
+        'weekly',
+        p.kind === 'prov' ? '0.7' : '0.6',
+      ]),
     ...GUIDES.map((g) => [SITE + '/guide/' + g.slug + '/', CONTENT_DATE, 'monthly', '0.6']),
     ...view.map((v) => [v.url, (v.lastmod || today).slice(0, 10), 'weekly', v.s.status === 'active' ? '0.7' : '0.3']),
     [SITE + '/terms/', '2026-12-22', 'yearly', '0.3'],
@@ -318,23 +414,8 @@ async function main() {
     }
 
   console.log(
-    `Built ${view.length} spot pages (${view.filter((v) => v.s.status !== 'active').length} closed), ${AREAS.length} area pages, /spots/, ${GUIDES.length} guides and sitemap.xml (${urls.length} URLs) into ${path.relative(ROOT, OUT) || 'the repo'}. ${added} new slug${added === 1 ? '' : 's'}.`,
+    `Built ${view.length} spot pages (${view.filter((v) => v.s.status !== 'active').length} closed), ${placePages.length} place pages (${provs.length} provinces), ${AREAS.length} area redirects, /spots/, ${GUIDES.length} guides and sitemap.xml (${urls.length} URLs) into ${path.relative(ROOT, OUT) || 'the repo'}. ${added} new slug${added === 1 ? '' : 's'}.`,
   );
-}
-
-// The town for a spot outside Hanoi: the last part of its address when it looks
-// like a place name (not a street or a number). Empty when unsure.
-function townFromAddress(a) {
-  const parts = String(a || '')
-    .replace(/,?\s*(Vietnam|Việt Nam|Viet Nam)\s*$/i, '')
-    .replace(/\s+\d{5,6}\s*$/, '')
-    .split(',')
-    .map((x) => x.trim())
-    .filter(Boolean);
-  if (parts.length < 2) return '';
-  const last = parts[parts.length - 1];
-  if (/\d|\b(street|road|st|rd|phố|đường|ngõ|ngách|hẻm|kiệt|lane|alley|quốc lộ|tỉnh lộ|highway)\b/i.test(last)) return '';
-  return last.replace(/^(tỉnh|thành phố|tp\.?)\s+/i, '');
 }
 
 // The few icons the pages use, cut from the app's sprite.

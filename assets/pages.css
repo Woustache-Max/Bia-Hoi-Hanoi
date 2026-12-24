@@ -891,3 +891,57 @@ h2.s {
     transition: box-shadow 0.15s, filter 0.15s, border-color 0.15s;
   }
 }
+
+/* Breadcrumb: "Bia hơi map › Northern Vietnam › Hải Phòng › Cát Bà" */
+.crumbs {
+  padding-top: 16px;
+  font-size: 13px;
+}
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.crumbs li {
+  color: var(--muted);
+}
+.crumbs li + li::before {
+  content: '›';
+  margin: 0 7px;
+  color: var(--muted);
+}
+.crumbs a {
+  color: var(--tone-gold);
+  font-weight: 700;
+  text-decoration: none;
+}
+.crumbs a:hover {
+  text-decoration: underline;
+}
+.crumbs [aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.crumbs-top .crumbs {
+  padding: 10px 0;
+}
+/* A place's heading inside a province on /spots/ */
+.sub-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 18px 0 10px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.sub-h a {
+  color: var(--ink);
+}
+.sub-h span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}

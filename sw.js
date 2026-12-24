@@ -55,9 +55,9 @@ self.addEventListener('fetch', e => {
   // Never intercept Supabase API or auth calls
   if (url.hostname.includes('supabase.co') || url.hostname.includes('supabase.io')) return;
 
-  // The public pages (each spot, area, all spots, the guides) are rebuilt every
+  // The public pages (each spot, place, all spots, the guides) are rebuilt every
   // night: always straight from the network, never precached or cached here.
-  if (url.hostname === self.location.hostname && /^\/(spot|area|spots|guide)\//.test(url.pathname)) return;
+  if (url.hostname === self.location.hostname && /^\/(spot|place|area|spots|guide)\//.test(url.pathname)) return;
 
   // CDN assets (Leaflet, fonts) — cache-first
   if (CDN_HOSTS.includes(url.hostname)) {
