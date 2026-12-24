@@ -7634,3 +7634,178 @@ html.lay-desk .places-card {
   font-size: 12px;
   font-weight: 800;
 }
+
+/* ── The badge card (tap a badge), its desktop tooltip, and See how ── */
+/* Badges on a profile and on Badges & Quests are buttons now: same look. */
+button.badge-item,
+button.qi-cap {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+  transition: transform var(--t-tap) var(--ease);
+}
+button.badge-item {
+  padding: 2px 0 4px;
+}
+button.badge-item:active,
+button.qi-cap:active {
+  transform: scale(0.95);
+}
+button.badge-item:focus-visible,
+button.qi-cap:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.bc-sheet .modal {
+  width: 360px;
+}
+.bc {
+  text-align: center;
+}
+.bc-cap {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0 8px;
+}
+.bc-cap .cap-lg {
+  width: 96px;
+  height: 96px;
+}
+.modal h2.bc-name {
+  margin: 0 0 6px;
+  font-size: 21px;
+  font-weight: 800;
+}
+.modal p.bc-desc {
+  margin: 0 auto 12px;
+  max-width: 300px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.modal p.bc-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: var(--tint-green);
+  color: var(--tone-green);
+  font-size: 13px;
+  font-weight: 800;
+}
+.bc-when .ic {
+  width: 16px;
+  height: 16px;
+}
+.modal p.bc-when.bc-locked {
+  background: var(--paper);
+  color: var(--muted);
+}
+.bc-prog {
+  margin: 0 auto 12px;
+  max-width: 280px;
+}
+.bc-prog .qprog {
+  height: 8px;
+  border-radius: var(--r-pill);
+}
+.bc-prog-t {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.bc-steps-h {
+  margin: 4px 0 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: left;
+}
+.bc-steps {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card);
+}
+.bc-steps li {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.bc-steps li:first-child {
+  border-top: 0;
+}
+.bc-steps li span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.bc-act,
+.bc-close {
+  width: 100%;
+}
+.bc-act {
+  margin-bottom: 8px;
+}
+/* Desktop tooltip: name, what it's for, when (hover or keyboard focus) */
+.badge-tip {
+  position: fixed;
+  z-index: 3100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 240px;
+  padding: 8px 11px;
+  border-radius: var(--r-sm);
+  background: var(--nav-bg);
+  box-shadow: var(--sh-md);
+  color: #fff;
+  font-size: 12.5px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.badge-tip[hidden] {
+  display: none;
+}
+.badge-tip b {
+  font-size: 13px;
+}
+.badge-tip em {
+  margin-top: 2px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--gold);
+}
+/* See how, on the Badge unlocked pop-up (which otherwise lets taps through) */
+.badge-card-how {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 7px 14px;
+  border: 1.5px solid var(--gold);
+  border-radius: var(--r-pill);
+  background: var(--tint-gold);
+  color: var(--tone-gold);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.badge-card-how .ic {
+  width: 13px;
+  height: 13px;
+}

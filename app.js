@@ -7226,7 +7226,7 @@ function incompleteQuestsHTML(uid) {
       bar && x.isCount && x.total > 1
         ? `<div class="qprog"><div class="qprog-fill" style="width:${pct}%"></div></div><div class="qi-num">${x.current} / ${x.total}</div>`
         : '';
-    return `<div class="qitem"><div class="qi-icon">${badgeCapFor(x, 'cap-row')}</div><div class="qi-body"><div class="qi-name">${x.badge.name}</div><div class="qi-desc">${x.badge.desc}</div>${barHtml}</div></div>`;
+    return `<div class="qitem"><button type="button" class="qi-icon qi-cap" data-bid="${x.badge.id}" data-uid="${esc(uid)}" onclick="openBadgeCard('${x.badge.id}','${esc(uid)}')" aria-label="About ${esc(x.badge.name)}">${badgeCapFor(x, 'cap-row')}</button><div class="qi-body"><div class="qi-name">${x.badge.name}</div><div class="qi-desc">${x.badge.desc}</div>${barHtml}</div></div>`;
   };
   let html = '';
   if (top5.length) {
@@ -7712,8 +7712,9 @@ async function showProfile(uid) {
       // Progress fill only where the counts can be read (badgeProgressList).
       const prog = {};
       badgeProgressList(uid).forEach((x) => (prog[x.badge.id] = x));
+      // Tap for the badge card; hover or keyboard focus shows a tooltip on desktop.
       const item = (id, name, desc, capH, ok) =>
-        `<div class="badge-item" title="${esc(desc)}">${capH}<span class="badge-name${ok ? '' : ' locked'}">${name}</span></div>`;
+        `<button type="button" class="badge-item" data-bid="${id}" data-uid="${esc(uid)}" onclick="openBadgeCard('${id}','${esc(uid)}')" aria-label="${esc(name + (ok ? ', earned' : ', not earned yet'))}. About this badge">${capH}<span class="badge-name${ok ? '' : ' locked'}">${esc(name)}</span></button>`;
       // Hall of Fame: a special unlock, shown only to whoever has it.
       const fame =
         u.title || hallOfFameEarned(allEarned)
@@ -14388,6 +14389,17 @@ async function checkBadges() {
   await db.from('profiles').update({ badges: updated }).eq('id', cur.id);
   cur.badges = updated;
   if (profilesCache[cur.id]) profilesCache[cur.id].badges = updated;
+  // The database dates each new badge; until that's read back, it's today.
+  newOnes.forEach((bid) => (_badgeJustNow[bid] = Date.now()));
+  db.from('profiles')
+    .select('badge_dates')
+    .eq('id', cur.id)
+    .maybeSingle()
+    .then(({ data }) => {
+      if (!data || !data.badge_dates) return;
+      cur.badge_dates = data.badge_dates;
+      if (profilesCache[cur.id]) profilesCache[cur.id].badge_dates = data.badge_dates;
+    }, () => {});
   for (const bid of newOnes) {
     const b = BADGES.find((x) => x.id === bid);
     if (b) await showBadgeToast(b);
@@ -14735,9 +14747,17 @@ async function showQuests() {
         '<div class="qitem' +
         (x.isEarned ? ' done' : '') +
         '">' +
-        '<div class="qi-icon">' +
+        '<button type="button" class="qi-icon qi-cap" data-bid="' +
+        b.id +
+        '" data-uid="' +
+        esc(cur.id) +
+        '" onclick="openBadgeCard(\'' +
+        b.id +
+        '\')" aria-label="About ' +
+        esc(b.name) +
+        '">' +
         badgeCapFor(x, 'cap-row') +
-        '</div>' +
+        '</button>' +
         '<div class="qi-body">' +
         '<div class="qi-name">' +
         b.name +
@@ -14951,7 +14971,7 @@ async function badgeRewardHTML(id) {
   );
 }
 async function showBadgeToast(b) {
-  await _stampP; // a New district stamp plays first
+  await _stampP; // a New place stamp plays first
   const capH = await badgeRewardHTML(b.id);
   return new Promise((res) => {
     const old = document.getElementById('badgeCard');
@@ -14970,19 +14990,36 @@ async function showBadgeToast(b) {
       '</div>' +
       '<div class="moment-sub">' +
       esc(b.desc || '') +
-      '</div>';
+      '</div>' +
+      '<button type="button" class="badge-card-how">See how ' + ic('next') + '</button>';
     document.body.appendChild(el);
-    const rw = el.querySelector('.cap-reward');
-    if (rw && rw.querySelector('.cap-earned'))
-      playOn(rw, 'is-fill is-flip is-confetti' + (rw.classList.contains('has-stamp') ? ' is-stamp' : ''));
-    requestAnimationFrame(() => el.classList.add('show'));
-    setTimeout(() => {
+    // See how: close the pop-up and open the badge's card. Pointing at the
+    // pop-up or focusing the link holds it on screen.
+    let timer = null;
+    const done = () => {
+      clearTimeout(timer);
       el.classList.remove('show');
       setTimeout(() => {
         if (el.parentNode) el.remove();
         res();
       }, 350);
-    }, 4500);
+    };
+    const hold = () => clearTimeout(timer);
+    const go = () => (timer = setTimeout(done, 4500));
+    const how = el.querySelector('.badge-card-how');
+    how.onclick = () => {
+      done();
+      openBadgeCard(b.id, cur && cur.id);
+    };
+    how.addEventListener('pointerenter', hold);
+    how.addEventListener('focus', hold);
+    how.addEventListener('pointerleave', go);
+    how.addEventListener('blur', go);
+    const rw = el.querySelector('.cap-reward');
+    if (rw && rw.querySelector('.cap-earned'))
+      playOn(rw, 'is-fill is-flip is-confetti' + (rw.classList.contains('has-stamp') ? ' is-stamp' : ''));
+    requestAnimationFrame(() => el.classList.add('show'));
+    go();
   });
 }
 
@@ -14999,6 +15036,191 @@ function inlineBadges(uid) {
     })
     .join('')}</span>`;
 }
+
+/* ── The badge card: what a badge is for, and when it was earned ──
+   Tap a badge on a profile (or on Badges & Quests, or See how on the pop-up).
+   Earned: the date it was earned (the database notes it; badges earned before
+   v0.44.1 just say "Earned"). Locked, on your own profile: how far along you are
+   and, for Part of the Family, the steps left. On desktop a tooltip shows the
+   name, what it's for and the date on hover or keyboard focus. */
+const _badgeJustNow = {}; // id → when this session earned it (until the date loads)
+const HALL_OF_FAME_BADGE = {
+  id: 'hall_of_fame',
+  name: 'Hall of Fame',
+  desc: 'Every badge except Keeper of the Candle',
+};
+function badgeInfo(id) {
+  return id === 'hall_of_fame' ? HALL_OF_FAME_BADGE : BADGES.find((b) => b.id === id) || null;
+}
+function badgeEarnedBy(uid, id) {
+  const u = badgeHolder(uid) || {};
+  const all = validBadgeIds([...badgesFor(uid), ...(u.badges || [])]);
+  return id === 'hall_of_fame' ? !!u.title || hallOfFameEarned(all) : all.includes(id);
+}
+// When it was earned (ms), or null when the date isn't known.
+function badgeDateOf(uid, id) {
+  const u = badgeHolder(uid);
+  const d = u && u.badge_dates && u.badge_dates[id];
+  const t = d ? Date.parse(d) : NaN;
+  if (!isNaN(t)) return t;
+  return cur && uid === cur.id && _badgeJustNow[id] ? _badgeJustNow[id] : null;
+}
+function badgeWhenText(uid, id) {
+  const t = badgeDateOf(uid, id);
+  return t ? 'Earned ' + fmtVisitDate(t) : 'Earned';
+}
+function badgeBarHTML(done, total, label) {
+  const pct = Math.round((Math.min(done, total) / total) * 100);
+  return (
+    '<div class="bc-prog"><div class="qprog" role="progressbar" aria-valuemin="0" aria-valuemax="' +
+    total +
+    '" aria-valuenow="' +
+    Math.min(done, total) +
+    '"><div class="qprog-fill" style="width:' +
+    pct +
+    '%"></div></div><div class="bc-prog-t">' +
+    label +
+    '</div></div>'
+  );
+}
+// Your own locked badge: how far along, and what's left.
+async function badgeNeedsHTML(b, x) {
+  if (b.id === 'family') {
+    const items = await familyChecklist();
+    const done = items.filter((i) => i.done).length;
+    const left = items.filter((i) => !i.done);
+    return (
+      badgeBarHTML(done, items.length, done + ' of ' + items.length + ' steps done') +
+      (left.length
+        ? '<div class="bc-steps-h">Still to do</div><ul class="bc-steps">' +
+          left.map((i) => '<li><b>' + esc(i.label) + '</b><span>' + esc(i.desc) + '</span></li>').join('') +
+          '</ul>'
+        : '')
+    );
+  }
+  const invites = { first_invite: 1, crew: 3, hype_uncle: 5 };
+  if (invites[b.id]) {
+    const n = await referralCount(cur.id);
+    const g = invites[b.id];
+    return (
+      badgeBarHTML(n, g, Math.min(n, g) + ' of ' + g + (g === 1 ? ' friend' : ' friends') + ' joined') +
+      '<button type="button" class="btn-line bc-act" onclick="closeModal();showInvite()">' +
+      ic('invite') +
+      ' Invite a friend</button>'
+    );
+  }
+  if (b.id === 'hall_of_fame') {
+    const have = new Set(validBadgeIds([...badgesFor(cur.id), ...(cur.badges || [])]));
+    const n = BADGES.filter((y) => !HALL_OF_FAME_EXEMPT.includes(y.id) && have.has(y.id)).length;
+    return badgeBarHTML(n, HALL_OF_FAME_COUNT, n + ' of ' + HALL_OF_FAME_COUNT + ' badges');
+  }
+  if (x && x.isCount && x.total > 1) {
+    const left = x.total - x.current;
+    return badgeBarHTML(
+      x.current,
+      x.total,
+      x.current.toLocaleString('en-US') + ' of ' + x.total.toLocaleString('en-US') + ' done · ' + left.toLocaleString('en-US') + ' to go',
+    );
+  }
+  return '<p class="bc-when bc-locked">Not earned yet</p>';
+}
+async function openBadgeCard(id, uid) {
+  badgeTipHide();
+  const b = badgeInfo(id);
+  if (!b) return;
+  uid = uid || (cur && cur.id);
+  const own = !!cur && uid === cur.id;
+  const earned = badgeEarnedBy(uid, id);
+  const x = badgeProgressList(uid).find((y) => y.badge.id === id);
+  const capH = earned
+    ? capHTML(id, 'earned', 1, 'cap-lg')
+    : own && x
+      ? badgeCapFor(x, 'cap-lg')
+      : capHTML(id, 'locked', 0, 'cap-lg');
+  const status = earned
+    ? '<p class="bc-when">' + ic('success-full') + ' ' + esc(badgeWhenText(uid, id)) + '</p>'
+    : own
+      ? await badgeNeedsHTML(b, x)
+      : '<p class="bc-when bc-locked">Not earned yet</p>';
+  modal(
+    '<div class="ff-grab" aria-hidden="true"></div>' +
+      '<div class="bc">' +
+      '<div class="bc-cap">' +
+      capH +
+      '</div>' +
+      '<h2 class="bc-name">' +
+      esc(b.name) +
+      '</h2>' +
+      '<p class="bc-desc">' +
+      esc(b.desc) +
+      '</p>' +
+      status +
+      '<button type="button" class="btn-line bc-close" onclick="closeModal()">Close</button>' +
+      '</div>',
+  );
+  const m = document.getElementById('modal');
+  if (m) m.classList.add('as-sheet', 'bc-sheet');
+}
+
+/* ── Desktop tooltip (mouse hover or keyboard focus on a badge) ── */
+function badgeTipText(el) {
+  const b = badgeInfo(el.dataset.bid);
+  if (!b) return '';
+  const uid = el.dataset.uid;
+  const earned = badgeEarnedBy(uid, b.id);
+  return (
+    '<b>' +
+    esc(b.name) +
+    '</b><span>' +
+    esc(b.desc) +
+    '</span><em>' +
+    esc(earned ? badgeWhenText(uid, b.id) : 'Not earned yet') +
+    '</em>'
+  );
+}
+function badgeTipShow(el) {
+  let tip = document.getElementById('badgeTip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'badgeTip';
+    tip.className = 'badge-tip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+  }
+  tip.innerHTML = badgeTipText(el);
+  tip.hidden = false;
+  el.setAttribute('aria-describedby', 'badgeTip');
+  const r = el.getBoundingClientRect();
+  const w = tip.offsetWidth,
+    h = tip.offsetHeight;
+  const left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  const above = r.top - h - 8;
+  tip.style.left = left + 'px';
+  tip.style.top = (above > 8 ? above : r.bottom + 8) + 'px';
+}
+function badgeTipHide() {
+  const tip = document.getElementById('badgeTip');
+  if (tip) tip.hidden = true;
+  document.querySelectorAll('[aria-describedby="badgeTip"]').forEach((e) => e.removeAttribute('aria-describedby'));
+}
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const el = e.target.closest && e.target.closest('[data-bid]');
+  if (el) badgeTipShow(el);
+});
+document.addEventListener('pointerout', (e) => {
+  const el = e.target.closest && e.target.closest('[data-bid]');
+  if (el && !el.contains(e.relatedTarget)) badgeTipHide();
+});
+document.addEventListener('focusin', (e) => {
+  const el = e.target.closest && e.target.closest('[data-bid]');
+  if (el && el.matches(':focus-visible')) badgeTipShow(el);
+  else badgeTipHide();
+});
+document.addEventListener('focusout', (e) => {
+  if (e.target.closest && e.target.closest('[data-bid]')) badgeTipHide();
+});
+document.addEventListener('scroll', badgeTipHide, true);
 
 /* ============================================================
    LEADERBOARD — top contributors by spots, reviews, helpful votes
