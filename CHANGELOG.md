@@ -8,6 +8,21 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.43.0 (2026-12-24, cache v148)
+
+**Added**
+- **Places across Vietnam.** Every spot now sits in a province and, usually, a place in it: Hanoi › Tây Hồ, Hải Phòng › Cát Bà, Cao Bằng › Cao Bằng city. Hanoi keeps its 12 old district names and Outer Hanoi. "Outside Hanoi" is gone: spots show their place instead.
+- **Where?** A chip at the top of every list (spots, Search, Saved and Latest) shows where you're looking: Everywhere, Hanoi, "Tây Hồ, Hanoi" or "Cát Bà, Hải Phòng". Tap it for the Where? picker: search a place without accents ("cat ba" finds Cát Bà), Near me, Everywhere, every province with bia hơi and its places with their counts, and the northern provinces still waiting for their first spot, each with "Add the first". The map moves to the spots you pick. A place with no spots says "No spots in … yet. Add the first."
+- **Place in Add a spot and Edit spot.** It fills itself from the pin ("Cát Bà · Hải Phòng", "Tây Hồ · Hanoi"). Change lists the province's places, nearest first, or takes a new name. New names are checked by an admin before they show; until then the spot shows its province.
+- **Admin: New places.** Approve, rename, merge into a place that already exists, or reject.
+
+**Changed**
+- The Area dropdown in Filters is replaced by the Where chip.
+- The spot page shows "Place" instead of "Area".
+- The page description now says spots across Vietnam.
+
+---
+
 ## v0.42.3 (2026-12-23, cache v147)
 
 **Added**
