@@ -8,6 +8,21 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.44.0 (2026-12-24, cache v149)
+
+**Added**
+- **Places on the map.** Zoomed out, the map shows places instead of single pins: a gold circle with the number of spots in each province, then, a little closer, in each place (Hanoi's areas, Cát Bà, Cao Bằng city). Northern provinces with no spots yet show as dashed "+" circles. Tap a circle to zoom in, or a dashed one to add the first spot. From street level the spots show as before. Over Hanoi, its 12 old districts are outlined, tinted where you've been. A small card explains it all; its × hides it for good.
+- **Place pages.** Every province and place with spots has its own page, e.g. bachoi.app/place/hai-phong/cat-ba/, with a breadcrumb (Bia hơi map › Northern Vietnam › Hải Phòng › Cát Bà). Spot pages show the same breadcrumb and "More bia hơi in <place>". All spots (/spots/) is grouped by province and place.
+- **A passport for everywhere.** Your passport keeps Hanoi's 12 areas and adds a stamp for every other place you've been. The stamp moment now says "New place!" anywhere in Vietnam.
+
+**Changed**
+- The Districts view and the layers button are folded into the places view: one map, not two.
+- The old area pages (bachoi.app/area/…) send you to their new place pages; "Outside Hanoi" goes to All spots.
+- "Show all of Hanoi" under the list is now "See all places".
+- "District suggestions" in Settings is now "Area suggestions".
+
+---
+
 ## v0.43.0 (2026-12-24, cache v148)
 
 **Added**
