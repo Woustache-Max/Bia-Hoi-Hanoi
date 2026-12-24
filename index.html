@@ -155,7 +155,6 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
         <select id="fRadius" onchange="renderList(true);saveFilters()" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px;display:none"><option value="0.5">Within 500 m</option><option value="1" selected>Within 1 km</option><option value="2">Within 2 km</option><option value="5">Within 5 km</option></select>
       </div>
       <div class="filters" id="filters">
-        <select id="fDistrict" onchange="onAreaFilter()"><option value="">All areas</option></select>
         <div class="f-hinted">
           <button type="button" id="fVibeBtn" onclick="openVibeFilter()" style="padding:6px 9px;border:1px solid var(--line);border-radius:7px;font-size:13px;font-family:inherit;background:var(--card);color:var(--ink);cursor:pointer">Any vibe</button>
           <span class="f-hint">Pick the kinds of place you want</span>

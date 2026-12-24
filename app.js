@@ -36,6 +36,32 @@ const URBAN_DISTRICTS = [
 const OUTER_HANOI = 'Outer Hanoi';
 const OUTSIDE_HANOI = 'Outside Hanoi';
 const DISTRICTS = [...URBAN_DISTRICTS, OUTER_HANOI, OUTSIDE_HANOI];
+// Vietnam's 34 provinces since 1 July 2025, the 15 northern ones first (the
+// order the Where picker lists them in). The database keeps the same list.
+const PROVINCES = [
+  'Hanoi', 'Hải Phòng', 'Quảng Ninh', 'Lào Cai', 'Tuyên Quang', 'Cao Bằng',
+  'Lạng Sơn', 'Thái Nguyên', 'Phú Thọ', 'Bắc Ninh', 'Hưng Yên', 'Ninh Bình',
+  'Sơn La', 'Điện Biên', 'Lai Châu',
+  'Thanh Hóa', 'Nghệ An', 'Hà Tĩnh', 'Quảng Trị', 'Huế', 'Đà Nẵng',
+  'Quảng Ngãi', 'Gia Lai', 'Đắk Lắk', 'Khánh Hòa', 'Lâm Đồng', 'Đồng Nai',
+  'Tây Ninh', 'Hồ Chí Minh City', 'Đồng Tháp', 'Vĩnh Long', 'Cần Thơ',
+  'An Giang', 'Cà Mau',
+];
+const NORTH_PROVINCES = PROVINCES.slice(0, 15);
+// Map data can still give a pre-2025 province: where each merged one went.
+const OLD_PROVINCES = {
+  'Hà Giang': 'Tuyên Quang', 'Yên Bái': 'Lào Cai', 'Bắc Kạn': 'Thái Nguyên',
+  'Vĩnh Phúc': 'Phú Thọ', 'Hòa Bình': 'Phú Thọ', 'Bắc Giang': 'Bắc Ninh',
+  'Thái Bình': 'Hưng Yên', 'Hải Dương': 'Hải Phòng', 'Hà Nam': 'Ninh Bình',
+  'Nam Định': 'Ninh Bình', 'Quảng Bình': 'Quảng Trị', 'Thừa Thiên Huế': 'Huế',
+  'Quảng Nam': 'Đà Nẵng', 'Kon Tum': 'Quảng Ngãi', 'Bình Định': 'Gia Lai',
+  'Ninh Thuận': 'Khánh Hòa', 'Đắk Nông': 'Lâm Đồng', 'Bình Thuận': 'Lâm Đồng',
+  'Phú Yên': 'Đắk Lắk', 'Bình Dương': 'Hồ Chí Minh City',
+  'Bà Rịa - Vũng Tàu': 'Hồ Chí Minh City', 'Bình Phước': 'Đồng Nai',
+  'Long An': 'Tây Ninh', 'Sóc Trăng': 'Cần Thơ', 'Hậu Giang': 'Cần Thơ',
+  'Bến Tre': 'Vĩnh Long', 'Trà Vinh': 'Vĩnh Long', 'Tiền Giang': 'Đồng Tháp',
+  'Bạc Liêu': 'Cà Mau', 'Kiên Giang': 'An Giang',
+};
 // Hanoi's other 18 old districts and towns: a spot in one of these is Outer Hanoi.
 const OUTER_HANOI_DISTRICTS = [
   'Sơn Tây', 'Ba Vì', 'Phúc Thọ', 'Đan Phượng', 'Hoài Đức', 'Quốc Oai',
@@ -250,6 +276,8 @@ function dbToSpot(s) {
     lat: s.lat,
     lng: s.lng,
     district: s.district || '',
+    province: s.province || '',
+    placeId: s.place_id == null ? null : s.place_id,
     address: s.address || '',
     pricePerGlass: s.price_per_glass || '',
     openH: s.open_h,
@@ -1421,24 +1449,10 @@ function fitMapToSpots() {
     animate: false,
   });
 }
-// Picking an area frames the map on its spots, so Outer Hanoi and Outside Hanoi
-// spots (which the opening view leaves out) show on the map and in the list.
+// A saved Where filter frames the map on its spots on start, so spots outside
+// the opening view (Hanoi) show on the map and in the list.
 function frameAreaSpots() {
-  if (!(document.getElementById('fDistrict') || {}).value) return;
-  const pts = visibleSpots().map((s) => [s.lat, s.lng]);
-  if (!pts.length) return;
-  map.invalidateSize();
-  map.fitBounds(L.latLngBounds(pts), {
-    paddingTopLeft: [24, 24],
-    paddingBottomRight: [24, isPhoneLayout() ? 90 : 24],
-    maxZoom: 15,
-    animate: false,
-  });
-}
-function onAreaFilter() {
-  frameAreaSpots();
-  renderList();
-  saveFilters();
+  frameWhere();
 }
 // Reload tiles for the new size, or resized and rotated screens show grey areas.
 let _mapResizeTimer = null;
@@ -1747,7 +1761,7 @@ function spotViewHTML(s) {
     ],
     ['Price / glass', s.pricePerGlass || 'Unknown'],
     ['Payment', s.payment || 'Not listed'],
-    s.district ? ['Area', s.district] : null,
+    spotWhereLong(s) ? ['Place', spotWhereLong(s)] : null,
     distStr ? ['Distance', distStr] : null,
   ].filter(Boolean);
   const addedBy =
@@ -2252,7 +2266,6 @@ function clearFilters() {
     const el = document.getElementById(id);
     if (el) el.checked = val;
   };
-  setV('fDistrict', '');
   window._vibeFilter = [];
   updateVibeBtn();
   setV('fRating', '0');
@@ -2278,7 +2291,6 @@ function activeFilterNames() {
   const v = (id) => (document.getElementById(id) || {}).value;
   const c = (id) => !!(document.getElementById(id) || {}).checked;
   return [
-    v('fDistrict') && 'Area',
     (window._vibeFilter || []).length && 'Vibe',
     +v('fRating') > 0 && 'Rating',
     +v('fPrice') > 0 && 'Price',
@@ -2306,7 +2318,7 @@ function vibeHTML(v) {
 function saveFilters() {
   try {
     const f = {
-      d: (document.getElementById('fDistrict') || {}).value || '',
+      w: whereEncode(_where),
       v: window._vibeFilter || [],
       r: (document.getElementById('fRating') || {}).value || '0',
       p: (document.getElementById('fPrice') || {}).value || '0',
@@ -2335,7 +2347,8 @@ function loadFilters() {
       const el = document.getElementById(id);
       if (el) el.checked = !!val;
     };
-    setV('fDistrict', f.d);
+    // The Where filter; older versions saved a Hanoi area instead.
+    _where = whereDecode(f.w) || (f.d ? whereFromArea(f.d) : null);
     window._vibeFilter = Array.isArray(f.v) ? f.v : f.v ? [f.v] : [];
     updateVibeBtn();
     setV('fRating', f.r);
@@ -2508,6 +2521,8 @@ function spotSearchTexts(s) {
     ['title', s.nickname],
     ['title', s.name],
     ['area', s.district],
+    ['area', (placeOf(s) || _plById[s.place_id] || {}).name || ''],
+    ['area', spotProvince(s)],
     ['text', s.address],
     ['vibe', (s.vibes || []).join(' ')],
   ];
@@ -2516,7 +2531,6 @@ function spotSearchTexts(s) {
 // search result is kept in window._search for the list (ranking, Closest matches).
 function visibleSpots() {
   const raw = document.getElementById('searchBox').value;
-  const d = document.getElementById('fDistrict').value;
   const vibeSel = window._vibeFilter || [];
   const minR = +document.getElementById('fRating').value,
     maxP = +document.getElementById('fPrice').value;
@@ -2525,7 +2539,7 @@ function visibleSpots() {
   // Near me doesn't hide anything: its distance is a circle on the map.
   const filtered = spots.filter((s) => {
     if (s.status === 'perm_closed') return false;
-    if (d && s.district !== d) return false;
+    if (!whereMatches(s)) return false;
     if (vibeSel.length && !vibeSel.some((vv) => (s.vibes || []).includes(vv)))
       return false;
     if (minR && spotAvg(s) < minR) return false;
@@ -2740,8 +2754,9 @@ function drawListBody() {
   const place = window._placeOrigin;
   const origin = place ? [place.lat, place.lng] : window._me || null;
   const distTo = (s) => dist(origin[0], origin[1], s.lat, s.lng);
-  // A search, Near me or a picked place looks everywhere; otherwise show what the map shows.
-  const byArea = !searching && !origin;
+  // A search, Near me, a picked place or the Where filter looks everywhere;
+  // otherwise show what the map shows.
+  const byArea = !searching && !origin && !_where;
   const beforeArea = list.length;
   if (byArea) {
     const bounds = map.getBounds();
@@ -2830,8 +2845,12 @@ function drawListBody() {
   const sxMode = searchModeOn();
   const placesSec = sxMode && searching ? '<div id="placesSec">' + placesHTML() + '</div>' : '';
   const placesFirst = !!placesSec && (!list.length || !!(window._search && window._search.mode !== 'all'));
-  const pre = (sxMode ? searchExtrasHTML(q) : '') + (placesFirst ? placesSec : '');
+  const pre = whereChipHTML('list') + (sxMode ? searchExtrasHTML(q) : '') + (placesFirst ? placesSec : '');
   const post = placesFirst ? '' : placesSec;
+  if (_where && !whereHasSpots()) {
+    body.innerHTML = pre + whereEmptyHTML() + post;
+    return;
+  }
   if (!list.length && byArea && beforeArea) {
     body.innerHTML = pre + `<div id="areaLine" class="empty-note">No spots in this area.${showAllBtn}<br>Move the map to see more.</div>`;
     return;
@@ -2933,7 +2952,7 @@ function drawListBody() {
             ? `<span class="rate-pill">${scoreGlass(a)}</span>`
             : '<i style="color:var(--muted)">new</i>';
         })()}&nbsp;${ratingCount(s) ? '(' + ratingCount(s) + ') ' : ''}${dtxt}${hotTag ? ' ' + hotTag : ''}</span>
-        <span>${[s.district ? esc(s.district) : '', s.pricePerGlass ? esc(s.pricePerGlass) : '', s.openH != null && s.closeH != null && !closed ? fmtHr(s.openH) + '–' + fmtHr(s.closeH) : openNowOn() && hoursUnconfirmed(s) ? HOURS_UNCONFIRMED_TAG : ''].filter(Boolean).join(' · ')}</span></div>
+        <span>${[spotWhere(s) ? esc(spotWhere(s)) : '', s.pricePerGlass ? esc(s.pricePerGlass) : '', s.openH != null && s.closeH != null && !closed ? fmtHr(s.openH) + '–' + fmtHr(s.closeH) : openNowOn() && hoursUnconfirmed(s) ? HOURS_UNCONFIRMED_TAG : ''].filter(Boolean).join(' · ')}</span></div>
       </div></div>`;
       })
       .join('') +
@@ -2948,6 +2967,7 @@ function drawListBody() {
     const totalHere = spots.filter(
       (s) =>
         s.status !== 'perm_closed' &&
+        whereMatches(s) &&
         (!inView || inView.contains([s.lat, s.lng])),
     ).length;
     showResultBar(body.querySelectorAll('.list-item').length, totalHere);
@@ -4658,7 +4678,7 @@ async function showListDetail(listId) {
             '</h3><div class="meta"><span>' +
             avHtml +
             '</span><span>' +
-            esc(s.district || '') +
+            esc(spotWhere(s)) +
             '</span></div></div>' +
             removeBtn +
             '</div>'
@@ -5189,7 +5209,7 @@ function renderAddForm(editId, lat, lng) {
     <div class="form-section">
       <div><label for="f_name">Name on the sign *</label><input id="f_name" value="${s ? esc(s.name) : esc(_fd.name || '')}" placeholder="e.g. Bia Hơi Minh" oninput="checkNickField()"><div id="f_name_err" style="display:none;color:#c62828;font-size:12px;margin-top:4px;font-weight:600">${ic('warning-full')} Spot name is required</div></div>
       ${!s || canSetHours(s) ? `<div><label for="f_nick">Nickname (optional)</label><input id="f_nick" maxlength="30" autocomplete="off" value="${s ? esc(s.nickname || '') : esc(_fd.nick || '')}" placeholder="e.g. Flower Valley Hơi" oninput="checkNickField()" data-spot="${s ? s.id : ''}"><div class="field-note">What regulars call it, e.g. Flower Valley Hơi. Leave blank if it hasn't got one.</div><div id="f_nick_err" class="field-err" role="alert" hidden></div></div>` : ''}
-      <div><label>Area</label><select id="f_district"><option value="">Auto-detect…</option>${(s && s.district && !DISTRICTS.includes(s.district) ? [...DISTRICTS, s.district] : DISTRICTS).map((d) => `<option value="${d}" ${(s && s.district === d) || (_fd.district && _fd.district === d) ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+      ${placeFieldHTML(s, _fd)}
       <div><label>Price per glass</label>
         <div class="price-chips" id="f_price_chips">${PRICE_CHIPS.map((p) => `<button type="button" class="lsort" data-price="${p[1]}" aria-pressed="false" onclick="pickPrice('${p[1]}')">${p[0]}</button>`).join('')}<button type="button" class="lsort" data-price="other" aria-pressed="false" onclick="pickPrice('other')">Other</button></div>
         <select id="f_price" onchange="syncPriceChips(true)" aria-label="Other price" style="display:none;width:100%;margin-top:8px;padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;font-family:inherit;background:#fff;color:var(--ink)">${(() => {
@@ -5252,6 +5272,7 @@ function renderAddForm(editId, lat, lng) {
     ${!cur && !s ? `<p style="font-size:12px;color:var(--muted);margin-top:10px;text-align:center">Submitting anonymously. <a style="color:var(--gold-dark);cursor:pointer" onclick="authModal(true)">Create a free account</a> to track your contributions.</p>` : ''}
     </form></div>`;
   if (!s) applyAddFields(_fd);
+  placeFieldPaint();
   {
     const la = parseFloat(val('f_lat')),
       ln = parseFloat(val('f_lng'));
@@ -5305,7 +5326,7 @@ function collectAddFields() {
   return {
     name: val('f_name'),
     nick: val('f_nick'),
-    district: val('f_district'),
+    fp: _fp ? { ..._fp, looking: false } : null,
     price: val('f_price'),
     addr: val('f_addr'),
     open: val('f_open'),
@@ -5320,7 +5341,6 @@ function applyAddFields(fd) {
   const ids = {
     name: 'f_name',
     nick: 'f_nick',
-    district: 'f_district',
     price: 'f_price',
     addr: 'f_addr',
     open: 'f_open',
@@ -5373,7 +5393,7 @@ function saveAddDraft() {
     (fields.name ||
       fields.nick ||
       (fields.addr && fields.addr !== _autoAddr) ||
-      (fields.district && fields.district !== _autoDistrict) ||
+      (fields.fp && !fields.fp.auto) ||
       fields.desc || fields.price || fields.vibes.length);
   // A pin that dropped by itself isn't work worth resuming; a moved one is.
   if (!(pin && window._pinChecked) && !typed) return;
@@ -5523,7 +5543,8 @@ function undoEditPin() {
   map.panTo([p.lat, p.lng]);
   if (p.before) {
     document.getElementById('f_addr').value = p.before.addr;
-    document.getElementById('f_district').value = p.before.district;
+    _fp = p.before.fp;
+    placeFieldPaint();
     p.before = null;
   }
   updateEditPinUI();
@@ -5531,7 +5552,7 @@ function undoEditPin() {
 function updateAddressFromPin() {
   const p = window._editPin;
   if (!p) return;
-  if (!p.before) p.before = { addr: val('f_addr'), district: val('f_district') };
+  if (!p.before) p.before = { addr: val('f_addr'), fp: _fp ? { ..._fp } : null };
   reverseGeocode(parseFloat(val('f_lat')), parseFloat(val('f_lng')), true);
 }
 // On phones the dimmed overlay covers the map, so lower the sheet while dragging.
@@ -6643,11 +6664,10 @@ function shareAddSpot(pl) {
   setTimeout(() => reverseGeocode(pl.lat, pl.lng), 100);
   showToast(pl.approx ? AREA_NOTE : 'Pin placed from the shared link. Drag it if it needs adjusting.');
 }
-// Fills the address and district from the pin, but never over what someone typed:
+// Fills the address and place from the pin, but never over what someone typed:
 // only when the field is empty or still holds the last auto-filled value.
 let _geoSeq = 0,
-  _autoAddr = '',
-  _autoDistrict = '';
+  _autoAddr = '';
 // Address in the app's style from Nominatim's Vietnamese address parts:
 // "Trịnh Công Sơn Street, Tây Hồ Ward". "Phố X" is "X Street", "Đường X" is
 // "X Road", "Đại lộ X" is "X Avenue"; lanes (Ngõ, Ngách, Hẻm, Kiệt) and generic
@@ -6811,17 +6831,14 @@ async function reverseGeocode(lat, lng, force) {
         match = byName();
         if (!match && !inHanoi && where) match = OUTSIDE_HANOI;
       }
-      if (match) {
-        const sel = document.getElementById('f_district');
-        if (sel && (force || !sel.value || sel.value === _autoDistrict)) {
-          sel.value = match;
-          _autoDistrict = match;
-        }
-      }
+      // The Place field: the Hanoi area, or the province and nearest known place.
+      placeFromPin(lat, lng, a, match, force);
     }
   } catch (e) {
     if (seq !== _geoSeq) return;
     if (force) showToast("Couldn't look up the address. Check your connection.");
+    // No address: the nearest known place still gives the province, if it's close.
+    placeFromPin(lat, lng, {}, '', force);
   }
   el.placeholder = 'Street or nearby landmark';
   saveAddDraft();
@@ -6969,11 +6986,20 @@ async function saveSpot(editId) {
   const vibes = [...document.querySelectorAll('#f_vibes input:checked')].map(
     (i) => i.value,
   );
+  if (!editId) {
+    const dup = spots.find((s) => dist(s.lat, s.lng, lat, lng) < 0.05);
+    if (dup && !confirm(`"${spotTitle(dup)}" is very close by (under 50m). Add anyway?`)) return;
+  }
+  // The province and place (a new place name is added as a pending one here).
+  const plc = await placeForSave(lat, lng);
+  if (!plc) return;
   const formData = {
     name,
     lat,
     lng,
-    district: val('f_district'),
+    district: plc.district,
+    province: plc.province,
+    place_id: plc.place_id,
     address: val('f_addr'),
     price_per_glass: (document.getElementById('f_price') || {}).value || '',
     open_h: val('f_open') === '' ? null : +val('f_open'),
@@ -7007,6 +7033,8 @@ async function saveSpot(editId) {
       }
       if (/spots_in_vietnam/.test(error.message || ''))
         return showToast(ic('warning-full') + ' ' + esc(VN_ONLY_MSG));
+      if (/place_|places_|spots_province/.test(error.message || ''))
+        return placeErr(placeErrMsg(error));
       showToast(ic('warning-full') + ' Error saving: ' + error.message);
       return;
     }
@@ -7021,6 +7049,8 @@ async function saveSpot(editId) {
       lat,
       lng,
       district: formData.district,
+      province: formData.province,
+      placeId: formData.place_id,
       address: formData.address,
       pricePerGlass: formData.price_per_glass,
       openH: formData.open_h,
@@ -7047,12 +7077,6 @@ async function saveSpot(editId) {
     showDetail(editId);
     return;
   }
-  const dup = spots.find((s) => dist(s.lat, s.lng, lat, lng) < 0.05);
-  if (
-    dup &&
-    !confirm(`"${spotTitle(dup)}" is very close by (under 50m). Add anyway?`)
-  )
-    return;
   const createdBy = cur ? cur.id : 'anon';
   const verified = cur && (cur.role === 'active' || cur.role === 'admin');
   const id = 's' + Date.now();
@@ -7083,6 +7107,10 @@ async function saveSpot(editId) {
       }
       return;
     }
+    if (/place_|places_|spots_province/.test(error.message || '')) {
+      placeErr(placeErrMsg(error));
+      return;
+    }
     alert('Error saving: ' + error.message);
     return;
   }
@@ -7101,6 +7129,8 @@ async function saveSpot(editId) {
     lat,
     lng,
     district: formData.district,
+    province: formData.province,
+    placeId: formData.place_id,
     address: formData.address,
     pricePerGlass: formData.price_per_glass,
     openH: formData.open_h,
@@ -7240,14 +7270,24 @@ function showSaved() {
     if (_tb) _tb.style.display = 'none';
   }
   var bk = cur.bookmarks || [];
-  var bkSpots = spots.filter(function (s) {
+  var allSaved = spots.filter(function (s) {
     return bk.indexOf(s.id) >= 0;
   });
+  var bkSpots = allSaved.filter(whereMatches);
   var html =
     '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div class="sec">' + ic('save-full') + ' Saved spots (' +
     bkSpots.length +
-    ')</div>';
-  if (!bkSpots.length) {
+    ')</div>' +
+    (allSaved.length ? whereChipHTML('saved') : '');
+  if (!bkSpots.length && allSaved.length) {
+    html += emptyStateHTML({
+      icon: ic('pin'),
+      title: 'No saved spots in ' + esc(whereName()),
+      text: 'You have ' + allSaved.length + ' saved somewhere else.',
+      cta: 'Show everywhere',
+      onclick: "window._wpView='saved';wpApply(null)",
+    });
+  } else if (!bkSpots.length) {
     html += emptyStateHTML({
       icon: ic('glass'),
       title: 'No saved spots yet',
@@ -7285,7 +7325,7 @@ function showSaved() {
           avHtml +
           rv +
           '</span><span>' +
-          esc(s.district || '') +
+          esc(spotWhere(s)) +
           '</span></div></div></div>'
         );
       })
@@ -7441,7 +7481,7 @@ function renderTopEditor() {
                 '</div><div class="list-text"><h3>' +
                 spotTitleHTML(s) +
                 '</h3><div class="meta"><span>' +
-                esc(s.district || '') +
+                esc(spotWhere(s)) +
                 '</span><span style="color:var(--red)">Remove ' + ic('close') + '</span></div></div></div>'
             : '';
         })
@@ -7457,7 +7497,7 @@ function renderTopEditor() {
             '\')" style="cursor:pointer"><div class="list-thumb-ph">' + ic('glass-full') + '</div><div class="list-text"><h3>' +
             spotTitleHTML(s) +
             '</h3><div class="meta"><span>' +
-            esc(s.district || '') +
+            esc(spotWhere(s)) +
             '</span><span style="color:var(--gold-dark)">Add +</span></div></div></div>',
         )
         .join('')
@@ -7639,7 +7679,7 @@ async function showProfile(uid) {
               avHtml +
               (ratingCount(s) ? ' (' + ratingCount(s) + ')' : '') +
               '</span><span>' +
-              esc(s.district || '') +
+              esc(spotWhere(s)) +
               '</span></div></div></div>'
             );
           })
@@ -7751,7 +7791,7 @@ async function showProfile(uid) {
           return a
             ? `<span class="rate-pill">${scoreGlass(a)}</span>`
             : '';
-        })()}&nbsp;${ratingCount(s) ? '(' + ratingCount(s) + ')' : ''}</span><span>${esc(s.district || '')}</span></div></div></div>`;
+        })()}&nbsp;${ratingCount(s) ? '(' + ratingCount(s) + ')' : ''}</span><span>${esc(spotWhere(s))}</span></div></div></div>`;
             })
             .join('')
         : isOwn
@@ -7810,7 +7850,7 @@ async function showProfile(uid) {
                 ' \u{1F37A}</span>'
               : '';
             const rv = ratingCount(s) ? ' (' + ratingCount(s) + ')' : '';
-            const dt = esc(s.district || '');
+            const dt = esc(spotWhere(s));
             return (
               '<div class="list-item" onclick="showDetail(\'' +
               s.id +
@@ -8947,7 +8987,7 @@ function showLostSpots() {
           '</h3>' +
           '<div style="font-size:11px;color:var(--muted)">Closed' +
           (s.closedAt ? ' · ' + s.closedAt : '') +
-          (s.district ? ' · ' + esc(s.district) : '') +
+          (spotWhere(s) ? ' · ' + esc(spotWhere(s)) : '') +
           '</div>' +
           (epitaph
             ? '<div style="font-size:12px;color:var(--muted);margin-top:2px;font-style:italic">' +
@@ -10012,7 +10052,7 @@ async function showWhatsNew() {
         id: s.id,
         author: s.createdBy,
         title: 'New spot: ' + esc(spotTitle(s)),
-        meta: esc(s.district || ''),
+        meta: esc(spotWhere(s)),
       });
     (s.reviews || []).forEach((r) => {
       const d = r.createdAt || r.when;
@@ -10040,6 +10080,9 @@ async function showWhatsNew() {
     });
   });
   evts.sort((a, b) => b.t - a.t);
+  // The Where filter: only what happened at spots there.
+  const _evAll = evts.length;
+  if (_where) evts.splice(0, evts.length, ...evts.filter((e) => whereMatches(byId(e.id))));
   const seg =
     '<div style="display:flex;gap:6px;padding:8px 14px 6px">' +
     '<button onclick="setFeedTab(\'everyone\')" style="flex:1;padding:6px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:' +
@@ -10054,7 +10097,10 @@ async function showWhatsNew() {
     '<span style="font-size:16px;font-weight:800;color:var(--ink)">' + ic('whatsnew-full') + ' What\'s New</span>' +
     '</div>' +
     seg +
-    '<div style="border-bottom:2px solid var(--line)"></div>';
+    '<div style="border-bottom:2px solid var(--line)"></div>' +
+    '<div class="where-pad">' +
+    whereChipHTML('new') +
+    '</div>';
   let list = evts;
   if (tab === 'following') {
     if (!cur) {
@@ -10077,7 +10123,11 @@ async function showWhatsNew() {
     body.innerHTML =
       head +
       sugH +
-      '<div class="txt-muted" style="padding:18px 14px">Nothing new yet. Be the first to add a spot!</div>';
+      (_where && _evAll
+        ? '<div class="txt-muted" style="padding:18px 14px">Nothing new in ' +
+          esc(whereName()) +
+          ' yet. <a class="es-link" onclick="window._wpView=\'new\';wpApply(null)">Show everywhere</a></div>'
+        : '<div class="txt-muted" style="padding:18px 14px">Nothing new yet. Be the first to add a spot!</div>');
     return;
   }
   const _miss = [
@@ -10393,6 +10443,889 @@ function nearCardTap() {
   if (!id) return;
   if (isPhoneLayout()) peekDetail(id);
   else showDetail(id);
+}
+
+/* ============================================================
+   PLACES — provinces and places, the Where filter and picker, the
+   Place field in Add a spot, the admin New places queue
+   ============================================================ */
+/* A spot sits in one of the 34 provinces and, usually, a known place in it:
+   Hanoi › Tây Hồ, Hải Phòng › Cát Bà. Hanoi's places are its 12 old urban
+   districts and Outer Hanoi; they never change. Members can name a new place
+   elsewhere: it waits for an admin, and until then its spots show only their
+   province. The database keeps the old area column (s.district) in step, so the
+   badges, the passport and the Districts view still read it. */
+let _plRows = []; // approved places, plus your own pending ones (all of them for admins)
+let _plById = {};
+function plSet(rows) {
+  _plRows = (rows || [])
+    .filter((p) => p && p.id != null)
+    .sort((a, b) => a.id - b.id);
+  _plById = {};
+  _plRows.forEach((p) => (_plById[p.id] = p));
+}
+async function loadPlaces() {
+  try {
+    const { data, error } = await db.from('places').select('*');
+    if (!error) plSet(data);
+  } catch (e) {}
+}
+function plApproved() {
+  return _plRows.filter((p) => p.status === 'approved');
+}
+// The approved place a spot shows, or null (none, or still waiting for a check).
+function placeOf(s) {
+  const id = s ? (s.placeId != null ? s.placeId : s.place_id) : null;
+  const p = id != null ? _plById[id] : null;
+  return p && p.status === 'approved' ? p : null;
+}
+// A spot's province. A row saved without one falls back on its Hanoi area.
+function spotProvince(s) {
+  if (!s) return '';
+  if (s.province) return s.province;
+  return URBAN_DISTRICTS.includes(s.district) || s.district === OUTER_HANOI ? 'Hanoi' : '';
+}
+// A name that already says its province stands alone ("Hải Phòng city",
+// "Outer Hanoi"); others take it after them: "Cát Bà, Hải Phòng".
+function plNameHasProvince(p) {
+  const k = (t) => ' ' + areaKey(t) + ' ';
+  return k(p.name).includes(k(p.province));
+}
+function placeLabel(p, sep) {
+  if (!p) return '';
+  return plNameHasProvince(p) ? p.name : p.name + (sep || ', ') + p.province;
+}
+// Where a spot is, for list rows: "Tây Hồ" in Hanoi as before, "Cát Bà, Hải Phòng"
+// elsewhere, or the province alone while its place waits for a check.
+function spotWhere(s) {
+  const p = placeOf(s);
+  if (p) return p.province === 'Hanoi' ? p.name : placeLabel(p);
+  const pr = spotProvince(s);
+  if (pr) return pr;
+  return s && s.district && s.district !== OUTSIDE_HANOI ? s.district : '';
+}
+// The spot page says it in full: "Tây Hồ, Hanoi".
+function spotWhereLong(s) {
+  const p = placeOf(s);
+  return p ? placeLabel(p) : spotWhere(s);
+}
+// Spots that aren't closed for good, per province and per approved place.
+function plCounts() {
+  const prov = {},
+    place = {};
+  let total = 0;
+  spots.forEach((s) => {
+    if (s.status === 'perm_closed') return;
+    total++;
+    const pr = spotProvince(s);
+    if (pr) prov[pr] = (prov[pr] || 0) + 1;
+    const p = placeOf(s);
+    if (p) place[p.id] = (place[p.id] || 0) + 1;
+  });
+  return { prov, place, total };
+}
+// Compares names the way the database does: no accents, spaces or punctuation.
+function plKey(t) {
+  return areaKey(t).replace(/[^a-z0-9]/g, '');
+}
+// "Thành phố Hà Nội", "Tỉnh Hà Giang" (merged in 2025), "Hồ Chí Minh City"... → one of PROVINCES, or ''.
+function provinceFromName(raw) {
+  const key = (t) =>
+    plKey(areaKey(t).replace(/^(thanh pho|tinh|tp\.?)\s+/, '')).replace(/city$/, '');
+  const k = key(raw);
+  if (!k) return '';
+  for (const p of PROVINCES) if (key(p) === k) return p;
+  for (const o of Object.keys(OLD_PROVINCES)) if (key(o) === k) return OLD_PROVINCES[o];
+  return '';
+}
+// The map data's province codes (ISO 3166-2:VN, from before 2025), for when the
+// address has no province name.
+const ISO_PROVINCES = {
+  HN: 'Hanoi', HP: 'Hải Phòng', SG: 'Hồ Chí Minh City', DN: 'Đà Nẵng', CT: 'Cần Thơ',
+  HU: 'Huế', '01': 'Lai Châu', '02': 'Lào Cai', '03': 'Hà Giang', '04': 'Cao Bằng',
+  '05': 'Sơn La', '06': 'Yên Bái', '07': 'Tuyên Quang', '09': 'Lạng Sơn',
+  13: 'Quảng Ninh', 14: 'Hòa Bình', 18: 'Ninh Bình', 20: 'Thái Bình', 21: 'Thanh Hóa',
+  22: 'Nghệ An', 23: 'Hà Tĩnh', 24: 'Quảng Bình', 25: 'Quảng Trị', 26: 'Thừa Thiên Huế',
+  27: 'Quảng Nam', 28: 'Kon Tum', 29: 'Quảng Ngãi', 30: 'Gia Lai', 31: 'Bình Định',
+  32: 'Phú Yên', 33: 'Đắk Lắk', 34: 'Khánh Hòa', 35: 'Lâm Đồng', 36: 'Ninh Thuận',
+  37: 'Tây Ninh', 39: 'Đồng Nai', 40: 'Bình Thuận', 41: 'Long An', 43: 'Bà Rịa - Vũng Tàu',
+  44: 'An Giang', 45: 'Đồng Tháp', 46: 'Tiền Giang', 47: 'Kiên Giang', 49: 'Vĩnh Long',
+  50: 'Bến Tre', 51: 'Trà Vinh', 52: 'Sóc Trăng', 53: 'Bắc Kạn', 54: 'Bắc Giang',
+  55: 'Bạc Liêu', 56: 'Bắc Ninh', 57: 'Bình Dương', 58: 'Bình Phước', 59: 'Cà Mau',
+  61: 'Hải Dương', 63: 'Hà Nam', 66: 'Hưng Yên', 67: 'Nam Định', 68: 'Phú Thọ',
+  69: 'Thái Nguyên', 70: 'Vĩnh Phúc', 71: 'Điện Biên', 72: 'Đắk Nông', 73: 'Hậu Giang',
+};
+function provinceFromAddress(a) {
+  a = a || {};
+  const iso = String(a['ISO3166-2-lvl4'] || '').replace(/^VN-/, '');
+  return (
+    [a.state, a.province, a.city, a.region, ISO_PROVINCES[iso]].map(provinceFromName).find(Boolean) || ''
+  );
+}
+// The nearest approved place outside Hanoi within km of a point (in prov, if given).
+function plNearest(lat, lng, prov, km) {
+  let best = null,
+    bd = Infinity;
+  plApproved().forEach((p) => {
+    if (p.lat == null || p.province === 'Hanoi' || (prov && p.province !== prov)) return;
+    const d = dist(lat, lng, p.lat, p.lng);
+    if (d < bd) {
+      bd = d;
+      best = p;
+    }
+  });
+  return best && bd <= km ? best : null;
+}
+function plHanoiPlace(area) {
+  return plApproved().find((p) => p.province === 'Hanoi' && p.name === area) || null;
+}
+
+/* ── The Where filter: everywhere, a province, or one approved place ── */
+let _where = null; // null | { prov } | { id }
+function whereMatches(s) {
+  if (!_where) return true;
+  if (_where.id != null) {
+    const p = placeOf(s);
+    return !!p && p.id === _where.id;
+  }
+  return spotProvince(s) === _where.prov;
+}
+// "Everywhere", "Hanoi", "Tây Hồ, Hanoi", "Cát Bà, Hải Phòng", "Hải Phòng city".
+function whereText() {
+  if (!_where) return 'Everywhere';
+  if (_where.id != null) return placeLabel(_plById[_where.id]) || 'Everywhere';
+  return _where.prov;
+}
+// Just the name, for "No spots in Cát Bà yet."
+function whereName() {
+  if (!_where) return '';
+  if (_where.id != null) return (_plById[_where.id] || {}).name || '';
+  return _where.prov;
+}
+function whereEncode(w) {
+  return !w ? '' : w.id != null ? 'i:' + w.id : 'p:' + w.prov;
+}
+function whereDecode(k) {
+  if (!k || typeof k !== 'string') return null;
+  if (k.startsWith('i:')) {
+    const p = _plById[+k.slice(2)];
+    return p && p.status === 'approved' ? { id: p.id } : null;
+  }
+  if (k.startsWith('p:')) {
+    const pr = k.slice(2);
+    return PROVINCES.includes(pr) ? { prov: pr } : null;
+  }
+  return null;
+}
+// Old saved filters and the area pages name a Hanoi area.
+function whereFromArea(name) {
+  const p = plHanoiPlace(name);
+  return p ? { id: p.id } : null;
+}
+// The chip at the top of every list. view: 'list' (spots and Search), 'saved' or 'new'.
+function whereChipHTML(view) {
+  const on = !!_where;
+  return (
+    '<div class="where-bar"><button type="button" class="where-chip' +
+    (on ? ' on' : '') +
+    '" onclick="openWherePicker(\'' +
+    view +
+    '\')" aria-haspopup="dialog" aria-label="Where: ' +
+    esc(whereText()) +
+    '. Change">' +
+    ic(on ? 'pin-full' : 'pin') +
+    '<span class="wc-lbl">' +
+    esc(whereText()) +
+    '</span>' +
+    ic('down') +
+    '</button>' +
+    (on
+      ? '<button type="button" class="where-x" onclick="window._wpView=\'' +
+        view +
+        '\';wpApply(null)" aria-label="Show everywhere">' +
+        ic('close') +
+        '</button>'
+      : '') +
+    '</div>'
+  );
+}
+// Where a province or place is on the map: a place's centre, else the province's
+// first known place (its main town), Hanoi's centre for Hanoi.
+function whereCentre(w) {
+  if (!w) return null;
+  const p = w.id != null ? _plById[w.id] : null;
+  if (p && p.lat != null) return { lat: p.lat, lng: p.lng, zoom: 14 };
+  const prov = p ? p.province : w.prov;
+  if (prov === 'Hanoi') return { lat: HANOI[0], lng: HANOI[1], zoom: 13 };
+  const first = plApproved().find((x) => x.province === prov && x.lat != null);
+  return first ? { lat: first.lat, lng: first.lng, zoom: 13 } : null;
+}
+// Frames the map on the picked place's spots, or on the place when it has none.
+function frameWhere() {
+  if (!_where) return;
+  const pts = visibleSpots().map((s) => [s.lat, s.lng]);
+  map.invalidateSize();
+  if (pts.length) {
+    map.fitBounds(L.latLngBounds(pts), {
+      paddingTopLeft: [24, 24],
+      paddingBottomRight: [24, isPhoneLayout() ? 90 : 24],
+      maxZoom: 15,
+      animate: false,
+    });
+    return;
+  }
+  const c = whereCentre(_where);
+  if (c) map.setView([c.lat, c.lng], c.zoom, { animate: false });
+}
+// Picking something in the Where picker (or the chip's ×): filter, frame, redraw.
+function wpApply(w) {
+  _where = w;
+  saveFilters();
+  if (document.querySelector('#modal.wp-sheet')) closeModal();
+  frameWhere();
+  const v = window._wpView;
+  if (v === 'saved') {
+    drawMarkers();
+    showSaved();
+  } else if (v === 'new') {
+    drawMarkers();
+    showWhatsNew();
+  } else renderList();
+}
+function wpPickAll() {
+  wpApply(null);
+}
+function wpPickProv(i) {
+  if (PROVINCES[i]) wpApply({ prov: PROVINCES[i] });
+}
+function wpPickPlace(id) {
+  if (_plById[id]) wpApply({ id: +id });
+}
+function wpNearMe() {
+  _where = null;
+  saveFilters();
+  closeModal();
+  nearMe();
+}
+// "Add the first": Add a spot with the map on that province or place, so the pin
+// drops there. i is a province's index, or nothing for the picked place.
+function whereAddFirst(i) {
+  const w = typeof i === 'number' ? { prov: PROVINCES[i] } : _where;
+  if (document.getElementById('modal')) closeModal();
+  const c = whereCentre(w);
+  if (c) map.setView([c.lat, c.lng], Math.max(c.zoom, 15), { animate: false });
+  startAdd();
+}
+// The empty list when the picked place has no spots at all.
+function whereEmptyHTML() {
+  return emptyStateHTML({
+    icon: ic('pin'),
+    title: 'No spots in ' + esc(whereName()) + ' yet.',
+    text: '<a class="es-link" onclick="wpApply(null)">Show everywhere</a>',
+    cta: 'Add the first',
+    onclick: 'whereAddFirst()',
+  });
+}
+function whereHasSpots() {
+  return spots.some((s) => s.status !== 'perm_closed' && whereMatches(s));
+}
+
+/* ── The Where picker: a bottom sheet on phones, a card on desktop ── */
+function openWherePicker(view) {
+  window._wpView = view || 'list';
+  const cp = _where ? (_where.id != null ? (_plById[_where.id] || {}).province : _where.prov) : '';
+  window._wpOpen = { Hanoi: true };
+  if (cp) window._wpOpen[cp] = true;
+  modal(
+    '<div class="ff-grab" aria-hidden="true"></div>' +
+      '<h2 class="wp-title">Where?</h2>' +
+      '<p class="wp-sub">Bia hơi across Northern Vietnam</p>' +
+      '<label class="wp-search">' +
+      ic('search') +
+      '<input id="wpQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search a place: Cát Bà, Sa Pa, Tây Hồ…" aria-label="Search a place" oninput="wpPaint()"></label>' +
+      '<div id="wpBody"></div>',
+  );
+  const m = document.getElementById('modal');
+  if (m) m.classList.add('as-sheet', 'wp-sheet');
+  wpPaint();
+}
+function wpToggle(i) {
+  const pr = PROVINCES[i];
+  window._wpOpen = window._wpOpen || {};
+  window._wpOpen[pr] = !window._wpOpen[pr];
+  wpPaint();
+}
+function wpPaint() {
+  const box = document.getElementById('wpBody');
+  if (!box) return;
+  const c = plCounts();
+  const raw = val('wpQ');
+  const chips =
+    '<div class="wp-chips"><button type="button" class="lsort" onclick="wpNearMe()">' +
+    ic('nearme-full') +
+    ' Near me</button><button type="button" class="lsort' +
+    (_where ? '' : ' on') +
+    '" onclick="wpPickAll()" aria-pressed="' +
+    (_where ? 'false' : 'true') +
+    '">Everywhere · ' +
+    c.total +
+    '</button></div>';
+  box.innerHTML = chips + (searchFold(raw) ? wpResultsHTML(raw, c) : wpListHTML(c));
+}
+function wpCount(n) {
+  return '<span class="wp-n">' + (n || 0) + '</span>';
+}
+// A place row inside a province, or in the search results.
+function wpPlaceRow(p, c, withProvince) {
+  const on = _where && _where.id === p.id;
+  const n = c.place[p.id] || 0;
+  return (
+    '<button type="button" class="wp-kid' +
+    (on ? ' on' : '') +
+    (n ? '' : ' wp-zero') +
+    '" onclick="wpPickPlace(' +
+    p.id +
+    ')"' +
+    (on ? ' aria-current="true"' : '') +
+    '><span class="wp-kname">' +
+    esc(withProvince ? placeLabel(p, ' · ') : p.name) +
+    '</span>' +
+    wpCount(n) +
+    '</button>'
+  );
+}
+function wpAllRow(pr, c) {
+  const on = _where && _where.id == null && _where.prov === pr;
+  return (
+    '<button type="button" class="wp-kid wp-all' +
+    (on ? ' on' : '') +
+    '" onclick="wpPickProv(' +
+    PROVINCES.indexOf(pr) +
+    ')"' +
+    (on ? ' aria-current="true"' : '') +
+    '><span class="wp-kname">All of ' +
+    esc(pr) +
+    '</span>' +
+    wpCount(c.prov[pr]) +
+    '</button>'
+  );
+}
+function wpListHTML(c) {
+  const open = window._wpOpen || {};
+  const withSpots = PROVINCES.filter((pr) => c.prov[pr]);
+  const emptyNorth = NORTH_PROVINCES.filter((pr) => !c.prov[pr]);
+  const rows = withSpots
+    .map((pr) => {
+      const i = PROVINCES.indexOf(pr);
+      const places = plApproved().filter((p) => p.province === pr);
+      const named = places
+        .filter((p) => c.place[p.id])
+        .sort((a, b) => c.place[b.id] - c.place[a.id]);
+      const line = named.length
+        ? named
+            .slice(0, 3)
+            .map((p) => p.name)
+            .join(', ') + (named.length > 3 ? ' and ' + (named.length - 3) + ' more' : '')
+        : 'Spots across ' + pr;
+      const isOpen = !!open[pr];
+      // Places with spots first (busiest first), then the rest of the known ones.
+      const kids = isOpen
+        ? '<div class="wp-kids">' +
+          wpAllRow(pr, c) +
+          named.concat(places.filter((p) => !c.place[p.id])).map((p) => wpPlaceRow(p, c)).join('') +
+          '</div>'
+        : '';
+      return (
+        '<div class="wp-prov' +
+        (isOpen ? ' open' : '') +
+        '"><button type="button" class="wp-row" onclick="wpToggle(' +
+        i +
+        ')" aria-expanded="' +
+        isOpen +
+        '"><span class="wp-badge" aria-hidden="true">' +
+        ic('glass-full') +
+        '</span><span class="wp-txt"><b>' +
+        esc(pr) +
+        '</b><small>' +
+        esc(line) +
+        '</small></span>' +
+        wpCount(c.prov[pr]) +
+        '<span class="wp-chev" aria-hidden="true">' +
+        ic('down') +
+        '</span></button>' +
+        kids +
+        '</div>'
+      );
+    })
+    .join('');
+  const empties = emptyNorth
+    .map((pr) => {
+      const i = PROVINCES.indexOf(pr);
+      const known = plApproved()
+        .filter((p) => p.province === pr)
+        .map((p) => p.name)
+        .join(', ');
+      return (
+        '<div class="wp-prov wp-empty"><div class="wp-row"><span class="wp-badge wp-dash" aria-hidden="true">+</span><span class="wp-txt"><b>' +
+        esc(pr) +
+        '</b>' +
+        (known ? '<small>' + esc(known) + '</small>' : '') +
+        '</span><button type="button" class="lsort wp-add" onclick="whereAddFirst(' +
+        i +
+        ')" aria-label="Add the first spot in ' +
+        esc(pr) +
+        '">Add the first</button></div></div>'
+      );
+    })
+    .join('');
+  return (
+    '<div class="wp-sec">Places with bia hơi</div>' +
+    rows +
+    (empties
+      ? '<div class="wp-sec">More of the north · no spots yet</div>' +
+        '<p class="wp-note">Been for a bia hơi here? Add the first spot and put the place on the map.</p>' +
+        empties
+      : '') +
+    '<p class="wp-foot"><b>Elsewhere in Vietnam</b> · Spots further south are welcome too. They\'re grouped by province here once they\'re added.</p>'
+  );
+}
+// Search: forgives missing accents and spaces ("cat ba", "catba" find Cát Bà),
+// and knows the English names in SEARCH_ALIASES ("west lake" finds Tây Hồ).
+function wpResultsHTML(raw, c) {
+  const q = searchFold(raw);
+  const qs = q.replace(/ /g, '');
+  const alias = (SEARCH_ALIASES[q] || []).map(plKey);
+  const hit = (t) => {
+    const f = searchFold(t);
+    return f.includes(q) || f.replace(/ /g, '').includes(qs) || alias.includes(plKey(t));
+  };
+  const provs = PROVINCES.filter(hit);
+  const places = plApproved()
+    .filter((p) => hit(p.name) || provs.includes(p.province))
+    .sort((a, b) => (c.place[b.id] || 0) - (c.place[a.id] || 0) || a.id - b.id);
+  if (!provs.length && !places.length)
+    return (
+      '<p class="wp-none">No place called “' +
+      esc(raw) +
+      '” yet. Add a spot there and you can name its place.</p>'
+    );
+  return (
+    '<div class="wp-sec">Places</div><div class="wp-kids wp-flat">' +
+    provs.map((pr) => wpAllRow(pr, c)).join('') +
+    places.map((p) => wpPlaceRow(p, c, true)).join('') +
+    '</div>'
+  );
+}
+
+/* ── The Place field in Add a spot and Edit spot ──
+   Fills itself from the pin: "Cát Bà · Hải Phòng", "Tây Hồ · Hanoi". Change
+   lists the province's places, nearest first, or takes a new name, which is
+   saved as a pending place when the spot is saved. A place someone picked is
+   kept when the pin moves, unless it moves to another province. */
+// { province, id, newName, auto }: what the form will save.
+let _fp = null;
+function placeFieldHTML(s, fd) {
+  _fp = s
+    ? { province: spotProvince(s), id: s.placeId, newName: '', auto: false }
+    : fd && fd.fp
+      ? { ...fd.fp }
+      : { province: '', id: null, newName: '', auto: true, looking: true };
+  return (
+    '<div><label id="f_place_l">Place</label><div class="pf-box" role="group" aria-labelledby="f_place_l"><span id="f_place_lbl" class="pf-lbl"></span>' +
+    '<button type="button" class="pf-change" onclick="placeChangeOpen()">Change</button></div>' +
+    '<div id="f_place_note" class="field-note" hidden></div><div id="f_place_err" class="field-err" role="alert" hidden></div></div>'
+  );
+}
+function placeFieldPaint() {
+  const lbl = document.getElementById('f_place_lbl');
+  if (!lbl || !_fp) return;
+  const note = document.getElementById('f_place_note');
+  const p = _fp.id != null ? _plById[_fp.id] : null;
+  let t = '',
+    n = '';
+  if (_fp.newName) {
+    t = _fp.newName + ' · ' + _fp.province;
+    n = 'New place: an admin will check the name. Until then the spot shows ' + _fp.province + '.';
+  } else if (p) {
+    t = placeLabel(p, ' · ');
+    if (p.status !== 'approved')
+      n = 'Waiting for an admin to check this name. Until then the spot shows ' + p.province + '.';
+  } else if (_fp.province) {
+    t = _fp.province;
+    if (_fp.province === 'Hanoi') n = 'Tap Change to pick the area in Hanoi.';
+  }
+  lbl.textContent = t || (_fp.looking ? 'Finding the place…' : 'Tap Change to pick the place');
+  lbl.classList.toggle('pf-empty', !t);
+  if (note) {
+    note.textContent = n;
+    note.hidden = !n;
+  }
+  if (t) placeErr('');
+}
+function placeErr(msg) {
+  const el = document.getElementById('f_place_err');
+  if (!el) return;
+  el.textContent = msg;
+  el.hidden = !msg;
+  if (msg) el.scrollIntoView({ block: 'center', behavior: motionReduced() ? 'auto' : 'smooth' });
+}
+// The pin's place: the Hanoi area when it's in Hanoi, else the province from the
+// address (old names mapped to the 2025 ones) and the nearest known place in it
+// within 30 km. With no province in the address, a known place within 15 km
+// gives it (further, and it could be over a border); else the person picks.
+function plGuess(lat, lng, a, area) {
+  if (area && area !== OUTSIDE_HANOI) {
+    const hp = plHanoiPlace(area);
+    if (hp) return { province: 'Hanoi', id: hp.id };
+  }
+  let prov = provinceFromAddress(a);
+  if (prov === 'Hanoi') return { province: 'Hanoi', id: null };
+  const near = plNearest(lat, lng, prov, prov ? 30 : 15);
+  if (!prov && near) prov = near.province;
+  if (!prov) return null;
+  return { province: prov, id: near ? near.id : null };
+}
+function placeFromPin(lat, lng, a, area, force) {
+  if (!_fp) return;
+  _fp.looking = false;
+  const got = plGuess(lat, lng, a, area);
+  if (got && (force || _fp.auto || !_fp.province || _fp.province !== got.province))
+    _fp = { province: got.province, id: got.id, newName: '', auto: !force || _fp.auto };
+  placeFieldPaint();
+}
+function placeChangeOpen() {
+  const lat = parseFloat(val('f_lat')),
+    lng = parseFloat(val('f_lng'));
+  window._pcPin = isNaN(lat) || isNaN(lng) ? null : { lat, lng };
+  const near = window._pcPin ? plNearest(lat, lng, '', 60) : null;
+  window._pcProv = (_fp && _fp.province) || (near && near.province) || 'Hanoi';
+  modal(
+    '<div class="ff-grab" aria-hidden="true"></div>' +
+      '<h2 class="wp-title">Which place?</h2>' +
+      '<p class="wp-sub">Where this bia hơi is</p>' +
+      '<label class="pc-lbl" for="pcProv">Province</label>' +
+      '<select id="pcProv" class="pc-prov" onchange="window._pcProv=this.value;pcPaint()">' +
+      PROVINCES.map(
+        (p) =>
+          '<option value="' + esc(p) + '"' + (p === window._pcProv ? ' selected' : '') + '>' + esc(p) + '</option>',
+      ).join('') +
+      '</select>' +
+      '<label class="wp-search">' +
+      ic('search') +
+      '<input id="pcQ" type="search" autocomplete="off" maxlength="40" placeholder="Find or type a place" aria-label="Find or type a place" oninput="pcPaint()"></label>' +
+      '<div id="pcBody"></div>',
+  );
+  const m = document.getElementById('modal');
+  if (m) m.classList.add('as-sheet', 'wp-sheet');
+  pcPaint();
+}
+function pcPaint() {
+  const box = document.getElementById('pcBody');
+  if (!box) return;
+  const prov = window._pcProv;
+  const raw = nameTidy(val('pcQ'));
+  const q = searchFold(raw),
+    qs = q.replace(/ /g, '');
+  const pin = window._pcPin;
+  const mine = (p) => cur && p.added_by === cur.id;
+  let list = _plRows
+    .filter((p) => p.province === prov && (p.status === 'approved' || mine(p)))
+    .map((p) => ({ p, d: pin && p.lat != null ? dist(pin.lat, pin.lng, p.lat, p.lng) : null }));
+  if (q)
+    list = list.filter(
+      (x) => searchFold(x.p.name).includes(q) || searchFold(x.p.name).replace(/ /g, '').includes(qs),
+    );
+  list.sort((a, b) => (a.d == null ? 1e9 : a.d) - (b.d == null ? 1e9 : b.d) || a.p.id - b.p.id);
+  const curId = _fp && !_fp.newName ? _fp.id : null;
+  const rows = list
+    .map(
+      (x) =>
+        '<button type="button" class="wp-kid' +
+        (x.p.id === curId ? ' on' : '') +
+        '" onclick="pcPick(' +
+        x.p.id +
+        ')"><span class="wp-kname">' +
+        esc(x.p.name) +
+        (x.p.status !== 'approved' ? ' <i class="pc-wait">waiting for a check</i>' : '') +
+        '</span><span class="wp-n">' +
+        (x.d != null ? (x.d < 1 ? '<1' : Math.round(x.d)) + ' km' : '') +
+        '</span></button>',
+    )
+    .join('');
+  const exact = list.some((x) => plKey(x.p.name) === plKey(raw));
+  const justProv =
+    prov !== 'Hanoi' && !q
+      ? '<button type="button" class="wp-kid wp-all' +
+        (_fp && _fp.province === prov && _fp.id == null && !_fp.newName ? ' on' : '') +
+        '" onclick="pcJustProvince()"><span class="wp-kname">Just ' +
+        esc(prov) +
+        '</span><span class="wp-n">no place</span></button>'
+      : '';
+  const add =
+    q && prov !== 'Hanoi' && !exact && raw.length >= 2
+      ? '<button type="button" class="wp-kid pc-new" onclick="pcNew()"><span class="wp-kname">' +
+        ic('addspot') +
+        ' Add “' +
+        esc(raw) +
+        '” as a new place</span></button>'
+      : '';
+  const note =
+    prov === 'Hanoi'
+      ? '<p class="wp-note">Hanoi\'s places are its 12 old urban districts and Outer Hanoi (anywhere else in Hanoi).</p>'
+      : '<p class="wp-note">Not listed? Type its name. An admin checks new names before they show, so "Catba" and "Cát Bà" don\'t become two places.</p>';
+  box.innerHTML =
+    '<div class="wp-kids wp-flat">' +
+    justProv +
+    rows +
+    add +
+    '</div>' +
+    (!rows && !add && q ? '<p class="wp-none">No place in ' + esc(prov) + ' matches that.</p>' : '') +
+    note;
+}
+function pcDone() {
+  closeModal();
+  placeFieldPaint();
+  saveAddDraft();
+}
+function pcPick(id) {
+  const p = _plById[id];
+  if (!p) return;
+  _fp = { province: p.province, id: p.id, newName: '', auto: false };
+  pcDone();
+}
+function pcJustProvince() {
+  _fp = { province: window._pcProv, id: null, newName: '', auto: false };
+  pcDone();
+}
+function pcNew() {
+  const name = nameTidy(val('pcQ'));
+  if (name.length < 2 || name.length > 40 || !/\p{L}/u.test(name) || /https?:|www\.|@|\d{5,}/i.test(name)) {
+    showToast('Use the place\'s name: 2 to 40 letters, no links or numbers.');
+    return;
+  }
+  _fp = { province: window._pcProv, id: null, newName: name, auto: false };
+  pcDone();
+}
+// Readable messages for what the database refuses about places.
+function placeErrMsg(error) {
+  const m = (error && (error.message || '')) || '';
+  if (/places_hanoi_fixed/.test(m)) return "Hanoi's places can't be changed.";
+  if (/places_bad_name/.test(m)) return "That name can't be used: 2 to 40 characters, no links or phone numbers.";
+  if (/places_too_many_pending/.test(m)) return 'You already have 5 new places waiting for a check.';
+  if (/place_not_approved/.test(m)) return 'Pick an approved place to merge into.';
+  if (/place_not_allowed|place_missing/.test(m)) return "That place isn't available any more. Tap Change and pick again.";
+  if ((error && error.code === '23505') || /duplicate|places_name_uq|places_slug_uq/.test(m))
+    return 'There is already a place with that name in this province.';
+  return 'Something went wrong: ' + m;
+}
+// What a save sends: { province, place_id, district }, or null when the person
+// must pick first. A new name is added as a pending place on the way.
+async function placeForSave(lat, lng) {
+  const fp = _fp || {};
+  const province = fp.province || '';
+  let id = fp.id != null ? fp.id : null;
+  if (!province || (province === 'Hanoi' && id == null)) {
+    placeErr(province === 'Hanoi' ? 'Pick the area in Hanoi: tap Change.' : 'Pick the place first: tap Change.');
+    return null;
+  }
+  if (fp.newName) {
+    const { data, error } = await db
+      .from('places')
+      .insert([{ province, name: fp.newName, lat, lng }])
+      .select()
+      .maybeSingle();
+    if (error) {
+      const m = error.message || '';
+      if (error.code === '23505' || /duplicate/.test(m) || /places_too_many_pending/.test(m)) {
+        // Already suggested by someone, or too many waiting: save it with the
+        // province for now, and say so.
+        const known = _plRows.find((p) => p.province === province && plKey(p.name) === plKey(fp.newName));
+        id = known ? known.id : null;
+        showToast(
+          (/too_many/.test(m)
+            ? 'You already have 5 new places waiting for a check'
+            : 'That name is already waiting for a check') +
+            ', so the spot shows ' +
+            esc(province) +
+            ' for now.',
+          4500,
+        );
+      } else {
+        placeErr(placeErrMsg(error));
+        return null;
+      }
+    } else if (data) {
+      plSet(_plRows.concat([data]));
+      id = data.id;
+      _fp = { province, id, newName: '', auto: false };
+    }
+  }
+  const p = id != null ? _plById[id] : null;
+  return {
+    province,
+    place_id: id,
+    district: province === 'Hanoi' ? (p ? p.name : '') : OUTSIDE_HANOI,
+  };
+}
+
+/* ── Admin: New places (approve, rename, merge, reject) ── */
+function adminPlacesHTML() {
+  const d = adminData;
+  const rows = d.places || [];
+  const waiting = (id) => d.spots.filter((s) => s.place_id === id).length;
+  const pending = rows
+    .filter((p) => p.status === 'pending')
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const approved = rows.filter((p) => p.status === 'approved');
+  const mergeOpts = (p) =>
+    '<option value="">Merge into…</option>' +
+    PROVINCES.map((pr) => {
+      const opts = approved
+        .filter((x) => x.province === pr && x.id !== p.id && pr !== 'Hanoi')
+        .map((x) => '<option value="' + x.id + '">' + esc(x.name) + '</option>')
+        .join('');
+      return opts ? '<optgroup label="' + esc(pr) + '">' + opts + '</optgroup>' : '';
+    }).join('');
+  const editor = (p) =>
+    '<div class="apl-ed"><input id="plName_' +
+    p.id +
+    '" class="admin-search" maxlength="40" value="' +
+    esc(p.name) +
+    '" aria-label="Name"><button class="btn-line btn-sm" onclick="adminPlaceRename(' +
+    p.id +
+    ')">Rename</button>' +
+    (p.province !== 'Hanoi'
+      ? '<select id="plMerge_' +
+        p.id +
+        '" class="apl-sel" aria-label="Merge into">' +
+        mergeOpts(p) +
+        '</select><button class="btn-line btn-sm" onclick="adminPlaceMerge(' +
+        p.id +
+        ')">Merge</button>'
+      : '') +
+    '</div>';
+  const pendingHTML = pending.length
+    ? pending
+        .map((p) => {
+          const near =
+            p.lat != null
+              ? plNearest(p.lat, p.lng, '', 25)
+              : null;
+          return (
+            '<div class="apl-card"><div class="apl-top"><b>' +
+            esc(p.name) +
+            '</b> <span class="apl-prov">' +
+            esc(p.province) +
+            '</span></div><div class="apl-meta">Suggested by ' +
+            adminAddedBy(p.added_by) +
+            ' · ' +
+            esc(String(p.created_at || '').slice(0, 10)) +
+            ' · ' +
+            waiting(p.id) +
+            ' spot' +
+            (waiting(p.id) === 1 ? '' : 's') +
+            ' waiting' +
+            (near ? ' · near ' + esc(near.name) + ' (' + Math.round(dist(p.lat, p.lng, near.lat, near.lng)) + ' km)' : '') +
+            '</div><div class="apl-acts"><button class="btn-verify btn-sm" onclick="adminPlaceApprove(' +
+            p.id +
+            ')">' +
+            ic('confirm') +
+            ' Approve</button><button class="btn-delete-forever btn-sm" onclick="adminPlaceReject(' +
+            p.id +
+            ')">Reject</button></div>' +
+            editor(p) +
+            '</div>'
+          );
+        })
+        .join('')
+    : '<div style="color:var(--muted);font-size:13px;margin-bottom:14px">No new places waiting ' + ic('verified-full') + '</div>';
+  const approvedHTML = PROVINCES.filter((pr) => pr !== 'Hanoi')
+    .map((pr) => {
+      const list = approved.filter((p) => p.province === pr);
+      if (!list.length) return '';
+      return (
+        '<div class="apl-psec">' +
+        esc(pr) +
+        '</div>' +
+        list
+          .map(
+            (p) =>
+              '<details class="apl-row"><summary>' +
+              esc(p.name) +
+              ' <span class="apl-n">' +
+              waiting(p.id) +
+              '</span></summary>' +
+              editor(p) +
+              '</details>',
+          )
+          .join('')
+      );
+    })
+    .join('');
+  return (
+    '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">New place names members typed in Add a spot. Their spots show only the province until a name is approved. Approve it, fix its spelling first, merge it into a place that already exists, or reject it (its spots keep their province).</p>' +
+    '<div style="font-weight:700;font-size:13px;margin-bottom:8px;color:var(--muted)">WAITING (' +
+    pending.length +
+    ')</div>' +
+    pendingHTML +
+    '<div style="font-weight:700;font-size:13px;margin:18px 0 8px;color:var(--muted)">APPROVED PLACES OUTSIDE HANOI (' +
+    approved.filter((p) => p.province !== 'Hanoi').length +
+    ')</div>' +
+    approvedHTML
+  );
+}
+// After a change: fresh places and spots' places, then the tab again.
+async function adminPlacesReload(msg) {
+  const [pl, sp] = await Promise.all([
+    db.from('places').select('*'),
+    db.from('spots').select('id,place_id,province,district'),
+  ]);
+  if (pl && !pl.error) {
+    adminData.places = pl.data || [];
+    plSet(adminData.places);
+  }
+  ((sp && !sp.error && sp.data) || []).forEach((r) => {
+    const s = byId(r.id);
+    if (s) Object.assign(s, { placeId: r.place_id, province: r.province || '', district: r.district || '' });
+    const a = adminData.spots.find((x) => x.id === r.id);
+    if (a) Object.assign(a, { place_id: r.place_id, province: r.province, district: r.district });
+  });
+  renderAdmin('places');
+  if (msg) showToast(msg);
+}
+async function adminPlaceUpdate(id, patch, msg) {
+  const { data, error } = await db.from('places').update(patch).eq('id', id).select();
+  if (error) return showToast(ic('warning-full') + ' ' + esc(placeErrMsg(error)), 4000);
+  if (!data || !data.length) return showToast(ic('warning-full') + " Couldn't change it. Reload and try again.");
+  await adminPlacesReload(msg);
+}
+function adminPlaceApprove(id) {
+  adminPlaceUpdate(id, { status: 'approved' }, 'Approved. Its spots now show it.');
+}
+function adminPlaceRename(id) {
+  const name = nameTidy(val('plName_' + id));
+  const p = (adminData.places || []).find((x) => x.id === id);
+  if (!p || !name || name === p.name) return;
+  adminPlaceUpdate(id, { name }, 'Renamed to ' + esc(name) + '.');
+}
+async function adminPlaceMerge(id) {
+  const into = +val('plMerge_' + id);
+  const from = (adminData.places || []).find((x) => x.id === id);
+  const to = (adminData.places || []).find((x) => x.id === into);
+  if (!from || !to) return showToast('Pick the place to merge it into.');
+  if (!confirm('Merge "' + from.name + '" into "' + to.name + ', ' + to.province + '"? Its spots move there and "' + from.name + '" is removed.'))
+    return;
+  const { data, error } = await db.rpc('merge_place', { p_from: id, p_into: into });
+  if (error) return showToast(ic('warning-full') + ' ' + esc(placeErrMsg(error)), 4000);
+  await adminPlacesReload('Merged. ' + (data || 0) + ' spot' + (data === 1 ? '' : 's') + ' moved to ' + esc(to.name) + '.');
+}
+async function adminPlaceReject(id) {
+  const p = (adminData.places || []).find((x) => x.id === id);
+  if (!p || !confirm('Reject "' + p.name + '"? Its spots keep ' + p.province + ' as their place.')) return;
+  const { data, error } = await db.from('places').delete().eq('id', id).select();
+  if (error) return showToast(ic('warning-full') + ' ' + esc(placeErrMsg(error)), 4000);
+  if (!data || !data.length) return showToast(ic('warning-full') + " Couldn't remove it. Reload and try again.");
+  await adminPlacesReload('Rejected.');
 }
 
 /* ============================================================
@@ -11708,7 +12641,7 @@ async function openAdmin() {
   bg.innerHTML =
     '<div class="modal modal-admin"><div style="text-align:center;padding:40px;color:var(--muted)">' + ic('glass-full') + ' Loading admin data…</div></div>';
   document.body.appendChild(bg);
-  const [sr, ur, rr, pr, cr, hs, ns, nv] = await Promise.all([
+  const [sr, ur, rr, pr, cr, hs, ns, nv, pl] = await Promise.all([
     db.from('spots').select('*'),
     db.from('profiles').select('*'),
     db.from('reviews').select('*'),
@@ -11726,6 +12659,7 @@ async function openAdmin() {
       .eq('status', 'pending')
       .order('created_at', { ascending: true }),
     db.from('nickname_votes').select('suggestion_id'),
+    db.from('places').select('*'),
   ]);
   // +1 counts per pending nickname suggestion.
   const nickVotes = {};
@@ -11743,7 +12677,9 @@ async function openAdmin() {
       ...x,
       votes: nickVotes[x.id] || 0,
     })),
+    places: (pl && !pl.error && pl.data) || [],
   };
+  if (pl && !pl.error) plSet(adminData.places);
   renderAdmin('overview');
 }
 
@@ -11757,7 +12693,7 @@ async function downloadFullBackup() {
       'spots', 'reviews', 'photos', 'profiles', 'announcements',
       'review_replies', 'photo_likes', 'follows', 'lists', 'list_items',
       'content_reports', 'monthly_awards', 'closure_credits', 'hours_suggestions',
-      'nickname_suggestions', 'nickname_votes',
+      'nickname_suggestions', 'nickname_votes', 'places',
     ];
     const res = await Promise.all(
       TABLES.map((t) => db.from(t).select('*').then((r) => r, (e) => ({ error: e }))),
@@ -11843,6 +12779,8 @@ function exportCSV(type) {
         'Name on the sign',
         'Nickname',
         'Area',
+        'Province',
+        'Place',
         'Address',
         'Lat',
         'Lng',
@@ -11878,6 +12816,8 @@ function exportCSV(type) {
           s.name,
           s.nickname || '',
           s.district || '',
+          s.province || '',
+          (_plById[s.place_id] || {}).name || '',
           s.address || '',
           s.lat,
           s.lng,
@@ -12071,12 +13011,14 @@ function renderAdmin(tab) {
     (d.contentReports || []).length +
     (d.hoursSuggestions || []).length +
     (d.nicknameSuggestions || []).length;
+  const _plPending = (d.places || []).filter((p) => p.status === 'pending').length;
   const tabDefs = {
     overview: ic('wrapped') + ' Overview',
     spots: ic('pin') + ' Spots',
     users: ic('community') + ' Users',
     reports: ic('report') + ' Reports',
     photos: ic('photos') + ' Photos',
+    places: ic('pin') + ' New places',
     activity: ic('bell') + ' Activity',
     announce: ic('announce') + ' Announce',
   };
@@ -12085,7 +13027,9 @@ function renderAdmin(tab) {
       const badge =
         t === 'reports' && _repTotal
           ? ` <span style="background:var(--red);color:#fff;border-radius:10px;padding:1px 6px;font-size:11px">${_repTotal}</span>`
-          : '';
+          : t === 'places' && _plPending
+            ? ` <span style="background:var(--red);color:#fff;border-radius:10px;padding:1px 6px;font-size:11px">${_plPending}</span>`
+            : '';
       return `<button class="admin-tab${t === tab ? ' on' : ''}" onclick="renderAdmin('${t}')">${tabDefs[t]}${badge}</button>`;
     })
     .join('');
@@ -12100,6 +13044,7 @@ function renderAdmin(tab) {
       <div class="stat-card"><div class="num">${d.reviews.length}</div><div class="lbl">Total reviews</div></div>
     </div>
     ${reported.length ? `<div class="hint-verify" style="margin-bottom:14px">${ic('report')} ${reported.length} spot${reported.length > 1 ? 's have' : ' has'} open reports. Check the Reports tab.</div>` : ''}
+    ${_plPending ? `<div class="hint-verify" style="margin-bottom:14px">${ic('pin')} ${_plPending} new place${_plPending > 1 ? 's are' : ' is'} waiting for a check. See the New places tab.</div>` : ''}
     <div style="font-weight:700;font-size:13px;margin-bottom:8px;color:var(--muted)">UNVERIFIED SPOTS (${unverified.length})</div>
     ${
       unverified.length
@@ -12109,7 +13054,7 @@ function renderAdmin(tab) {
         .map(
           (s) => `<tr>
         <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotAdminName(s))}</a></td>
-        <td>${esc(s.district || '–')}</td>
+        <td>${esc(spotWhere(s) || '–')}</td>
         <td style="color:var(--muted)">${adminAddedBy(s.created_by)}</td>
         <td><button class="btn-verify btn-sm" title="Mark as verified" onclick="adminVerify('${s.id}')">${ic('verified')} Verify</button>
             <button class="btn-delete-forever btn-sm" title="Delete this spot, its reviews and photos" style="margin-left:4px" onclick="adminDeleteSpot('${s.id}')">Delete forever</button></td>
@@ -12119,6 +13064,8 @@ function renderAdmin(tab) {
     </table>`
         : '<div style="color:var(--muted);font-size:13px">All spots are verified ' + ic('verified-full') + '</div>'
     }`;
+  } else if (tab === 'places') {
+    body = adminPlacesHTML();
   } else if (tab === 'announce') {
     body = `<div style="max-width:540px">
       <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Post a message users see as a banner the next time they open the app. New posts no longer replace old ones: view, edit, turn off, or delete past ones with Manage.</p>
@@ -12214,7 +13161,7 @@ function renderAdmin(tab) {
           (s) => `<tr>
         <td>
           <a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotAdminName(s))}</a>
-          <div style="font-size:11px;color:var(--muted)">${esc(s.district || '')}</div>
+          <div style="font-size:11px;color:var(--muted)">${esc(spotWhere(s))}</div>
         </td>
         <td>${(s.reports || []).map((r) => `<div style="font-size:12px;padding:2px 0"><b>${esc(r.by)}</b>: "${esc(r.why)}" <span style="color:var(--muted)">${esc(r.when || '')}</span></div>`).join('')}</td>
         <td style="white-space:nowrap">
@@ -12242,7 +13189,7 @@ function renderAdmin(tab) {
           icon: ic('pin'),
           color: '#2e7d32',
           title: 'New spot: ' + esc(spotAdminName(s)),
-          meta: esc(s.district || ''),
+          meta: esc(spotWhere(s)),
           date: s.created_at,
         });
     });
@@ -12330,7 +13277,7 @@ function renderAdminSpotTable(list) {
       .map(
         (s) => `<tr>
       <td><a style="color:var(--blue);cursor:pointer;font-weight:600" onclick="closeModal();showDetail('${s.id}')">${esc(spotAdminName(s))}</a></td>
-      <td>${esc(s.district || '–')}</td>
+      <td>${esc(spotWhere(s) || '–')}</td>
       <td><span class="chip ${s.status === 'active' ? 'open' : s.status === 'perm_closed' ? 'closed' : ''}">${s.status}</span></td>
       <td>${s.verified ? '<span class="chip verified">' + ic('verified-cut') + ' Yes</span>' : '<span class="chip unverified">' + ic('verified') + ' No</span>'}</td>
       <td>${(s.reports || []).length ? `<span style="color:var(--red);font-weight:700">${s.reports.length}</span>` : '–'}</td>
@@ -12405,6 +13352,8 @@ function filterAdminSpots() {
     ['title', s.nickname],
     ['title', s.name],
     ['area', s.district],
+    ['area', (placeOf(s) || _plById[s.place_id] || {}).name || ''],
+    ['area', spotProvince(s)],
     ['text', s.address],
     ['text', name(s.created_by)],
   ]);
@@ -12748,7 +13697,7 @@ function hoursSuggestionsHTML(list) {
         '\')">' +
         esc(spotAdminName(sp) || sid) +
         '</a> <span class="txt-muted" style="font-size:12px">' +
-        esc(sp.district || '') +
+        esc(spotWhere(sp)) +
         '</span>' +
         (agree ? '<div class="hs-agree">' + ic('confirm') + ' ' + esc(agree) + '</div>' : '') +
         '</div>' +
@@ -12829,7 +13778,7 @@ function nicknameSuggestionsHTML(list) {
         '\')">' +
         esc(sp.name || sid) +
         '</a> <span class="txt-muted" style="font-size:12px">' +
-        esc(sp.district || '') +
+        esc(spotWhere(sp)) +
         '</span><div class="txt-muted" style="font-size:12px">' +
         (sp.nickname
           ? 'Nickname now: <b>' + esc(sp.nickname) + '</b>'
@@ -12990,7 +13939,6 @@ async function adminRemoveReportedContent(id) {
 /* ============================================================
    INIT — app bootstrap, data loading, deep-link handling
    ============================================================ */
-DISTRICTS.forEach((d) => fDistrict.add(new Option(d, d)));
 
 /* ── Skeleton loaders ──
    The list skeleton is in index.html. A deep link to a spot shows the detail
@@ -13100,6 +14048,7 @@ async function init() {
     loadNotifs();
     if (event === 'SIGNED_IN' && cur) {
       checkBadges();
+      loadPlaces(); // your own new places, still waiting for a check
       // Outside this callback: auth calls made from inside it can hang.
       setTimeout(() => redeemPendingInvite(session.user), 0);
       afterSignInGo();
@@ -13128,6 +14077,7 @@ async function init() {
       db.from('reviews').select('*'),
       db.from('photos').select('*').eq('flagged', false),
       db.from('photo_likes').select('*'),
+      loadPlaces(),
     ]);
   const likesByPhoto = {};
   (likesData || []).forEach((l) => {
@@ -13176,8 +14126,8 @@ async function init() {
   {
     const ap = new URLSearchParams(location.search).get('area');
     const hit = ap && DISTRICTS.find((d) => areaKey(d).replace(/ /g, '-') === ap);
-    const sel = document.getElementById('fDistrict');
-    if (hit && sel && [...sel.options].some((o) => o.value === hit)) sel.value = hit;
+    const w = hit && whereFromArea(hit);
+    if (w) _where = w;
   }
   setupSwipe();
   setupDrawerSwipe();
@@ -13187,7 +14137,7 @@ async function init() {
   document.getElementById('sidebarBody').removeAttribute('aria-busy');
   if (!new URLSearchParams(location.search).get('spot')) {
     fitMapToSpots();
-    frameAreaSpots(); // a saved area filter, e.g. Outside Hanoi
+    frameAreaSpots(); // a saved Where filter, e.g. Cát Bà
   }
   hideSplash();
   checkAnnouncement();
@@ -13853,7 +14803,7 @@ async function showWrapped() {
       '<div class="list-text"><h3>' +
       esc(spotTitle(st.topSpot)) +
       '</h3><div class="meta"><span>' +
-      esc(st.topSpot.district || '') +
+      esc(spotWhere(st.topSpot)) +
       '</span></div></div></div>'
     : '<div class="txt-muted" style="padding:6px 0">Check in or review a spot to find your top spot.</div>';
 
@@ -14820,7 +15770,7 @@ function showHelp() {
         ic('droppin') + ' Add a spot from Google Maps',
         '<b>Android</b> (with Bác Hơi installed): open the place in Google Maps, tap <b>Share</b>, then pick <b>Bác Hơi</b>. It opens at that place: the spot if it’s already on the map, or Add a spot with the pin and name filled in.<br><br><b>iPhone</b>: in Google Maps, tap <b>Share</b>, then <b>Copy</b>. Open Add a spot and paste the link in <b>Where is it?</b>',
       ) +
-      s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by area, vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Picking an area moves the map to its spots, including Outer Hanoi and Outside Hanoi. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
+      s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Tap the <b>' + ic('pin-full') + ' Where</b> chip at the top of a list to pick a province or a place, like Cát Bà, Sa Pa or Tây Hồ: the lists and the map show only its spots, and the map moves there. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
       s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. On a phone, <b>Drop a pin</b> has a search box too: type an address or place name (accents optional) and pick it from the list. Spots can only be added in Vietnam. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s(ic('nonla-full') + ' Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
       s(ic('hours-full') + ' Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
