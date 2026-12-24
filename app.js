@@ -10731,6 +10731,10 @@ function whereHasSpots() {
 }
 
 /* ── The Where picker: a bottom sheet on phones, a card on desktop ── */
+// Desktop cards get a Close button; phone sheets close by swiping, tapping
+// outside or Back (the button is hidden there by CSS).
+const WP_CLOSE =
+  '<button type="button" class="wp-close" onclick="closeModal()" aria-label="Close">' + ic('close') + '</button>';
 function openWherePicker(view) {
   window._wpView = view || 'list';
   const cp = _where ? (_where.id != null ? (_plById[_where.id] || {}).province : _where.prov) : '';
@@ -10738,11 +10742,13 @@ function openWherePicker(view) {
   if (cp) window._wpOpen[cp] = true;
   modal(
     '<div class="ff-grab" aria-hidden="true"></div>' +
-      '<h2 class="wp-title">Where?</h2>' +
+      '<div class="wp-head"><h2 class="wp-title">Where?</h2>' +
+      WP_CLOSE +
+      '</div>' +
       '<p class="wp-sub">Bia hơi across Northern Vietnam</p>' +
       '<label class="wp-search">' +
       ic('search') +
-      '<input id="wpQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search a place: Cát Bà, Sa Pa, Tây Hồ…" aria-label="Search a place" oninput="wpPaint()"></label>' +
+      '<input id="wpQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search a place: Cát Bà, Sa Pa…" aria-label="Search a place" oninput="wpPaint()"></label>' +
       '<div id="wpBody"></div>',
   );
   const m = document.getElementById('modal');
@@ -11001,7 +11007,9 @@ function placeChangeOpen() {
   window._pcProv = (_fp && _fp.province) || (near && near.province) || 'Hanoi';
   modal(
     '<div class="ff-grab" aria-hidden="true"></div>' +
-      '<h2 class="wp-title">Which place?</h2>' +
+      '<div class="wp-head"><h2 class="wp-title">Which place?</h2>' +
+      WP_CLOSE +
+      '</div>' +
       '<p class="wp-sub">Where this bia hơi is</p>' +
       '<label class="pc-lbl" for="pcProv">Province</label>' +
       '<select id="pcProv" class="pc-prov" onchange="window._pcProv=this.value;pcPaint()">' +

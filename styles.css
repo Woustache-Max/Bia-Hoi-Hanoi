@@ -7326,10 +7326,41 @@ button.dr-sec:focus-visible {
 .wp-sheet .modal {
   width: 440px;
 }
+.wp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
 .modal h2.wp-title {
   margin: 0;
   font-size: 22px;
   font-weight: 800;
+}
+.wp-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1.5px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--muted);
+  cursor: pointer;
+}
+.wp-close:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.wp-close .ic {
+  width: 16px;
+  height: 16px;
+}
+:where(html.lay-phone) .wp-close {
+  display: none;
 }
 .modal p.wp-sub {
   margin: 2px 0 12px;
