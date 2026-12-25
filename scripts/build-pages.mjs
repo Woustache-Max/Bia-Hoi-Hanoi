@@ -198,7 +198,7 @@ async function main() {
   const [spotsRaw, reviewsRaw, photosRaw, week, placesRaw] = await Promise.all([
     rest('spots?select=id,name,nickname,nickname_by,lat,lng,district,province,place_id,address,price_per_glass,open_h,close_h,hours_note,description,vibes,status,created_by,created_at,verified,cover_photo_url,last_checkin_at,closed_at&order=created_at.asc'),
     rest('reviews?select=id,spot_id,user_id,who,ratings,txt,review_date,created_at,former_key'),
-    rest('photos?select=id,spot_id,url,caption,created_at&flagged=eq.false&order=created_at.asc'),
+    rest('photos?select=id,spot_id,url,caption,created_at,kind&flagged=eq.false&order=created_at.asc'),
     rpc('week_checkin_counts'),
     rest('places?select=id,province,name,slug,status&status=eq.approved&order=id.asc'),
   ]);
@@ -211,7 +211,8 @@ async function main() {
     s.name = String(s.name || '').replace(/\s+/g, ' ').trim();
     s.nickname = String(s.nickname || '').replace(/\s+/g, ' ').trim();
     s.reviews = [];
-    s.photos = [];
+    s.photos = []; // place photos: the cover and the gallery
+    s.menu = []; // photos of the menu (kind 'menu'): the Menu section only
     s.vibes = Array.isArray(s.vibes) ? s.vibes : [];
     if (!AREAS.includes(s.district)) s.district = s.district || OUTSIDE;
     // A row saved without a province falls back on its Hanoi area (spotProvince in app.js).
@@ -251,11 +252,11 @@ async function main() {
     r._avg = revAvg(r);
     byId.get(r.spot_id)?.reviews.push(r);
   });
-  // Photos only from the app's own storage.
+  // Photos only from the app's own storage. Menu photos never become a cover.
   photosRaw.forEach((p) => {
-    if (typeof p.url === 'string' && p.url.startsWith(PHOTO_BASE)) byId.get(p.spot_id)?.photos.push(p);
+    if (typeof p.url === 'string' && p.url.startsWith(PHOTO_BASE)) byId.get(p.spot_id)?.[p.kind === 'menu' ? 'menu' : 'photos'].push(p);
   });
-  await withThumbs(spots.flatMap((s) => s.photos));
+  await withThumbs(spots.flatMap((s) => [...s.photos, ...s.menu]));
   const weekCounts = {};
   (Array.isArray(week) ? week : []).forEach((w) => (weekCounts[w.spot_id] = w.n));
 
@@ -309,7 +310,7 @@ async function main() {
       namedBy: s.nickname && s.nickname_by ? memberName(s.nickname_by) : '',
       week: weekCounts[s.id] || 0,
       ...placeInfo(s),
-      lastmod: [s.created_at, s.closed_at, ...s.reviews.map((r) => r.created_at), ...s.photos.map((p) => p.created_at)]
+      lastmod: [s.created_at, s.closed_at, ...s.reviews.map((r) => r.created_at), ...s.photos.map((p) => p.created_at), ...s.menu.map((p) => p.created_at)]
         .filter(Boolean)
         .sort()
         .pop(),

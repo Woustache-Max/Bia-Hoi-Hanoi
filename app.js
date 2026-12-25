@@ -899,7 +899,7 @@ function spotAvg(s) {
 }
 function myPhotoCount(uid) {
   return spots.reduce(
-    (a, s) => a + (s.photos || []).filter((p) => p.uploaded_by === uid).length,
+    (a, s) => a + allPhotos(s).filter((p) => p.uploaded_by === uid).length,
     0,
   );
 }
@@ -1189,7 +1189,7 @@ function notifSpot(n) {
   }
   if (n.photo_id) {
     const s = spots.find((x) =>
-      (x.photos || []).some((p) => String(p.id) === String(n.photo_id)),
+      allPhotos(x).some((p) => String(p.id) === String(n.photo_id)),
     );
     if (s) return s;
   }
@@ -1776,15 +1776,6 @@ function spotViewHTML(s) {
   const namedPlain = s.nickname && s.nicknameBy && isBlocked(s.nicknameBy) ? 'A member' : '';
   const fa = s.lastCheckinAt ? checkinAgo(s.lastCheckinAt) : '';
   const bookmarked = cur && (cur.bookmarks || []).includes(id);
-  const photoBtn = (() => {
-    if (!cur) return '';
-    if (cur.role !== 'active' && cur.role !== 'admin') {
-      const left = NEWCOMER_PHOTO_LIMIT - myPhotoCount(cur.id);
-      if (left <= 0) return '';
-      return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo (${left} left as a newcomer)">${ic('photos')} Add photo</button>`;
-    }
-    return `<button class="btn-line btn-sm" style="font-size:12px" onclick="uploadPhoto('${id}')" title="Add a photo of this spot">${ic('photos')} Add photo</button>`;
-  })();
   // The list leaves out blocked people's reviews, so its heading counts only the
   // ones shown (their ratings still count in the score above).
   const nShown = countedReviews(s).filter((r) => !isBlocked(r.userId)).length;
@@ -1836,10 +1827,7 @@ function spotViewHTML(s) {
         <section class="sv-sec"><h3 class="sv-stitle">Last checked in</h3>
           <div class="sv-checkin">${ic('lastcheckin')} ${fa ? 'Last checked in ' + fa : 'No check-ins yet'}</div>
         </section>
-        <section class="sv-sec">
-          <div class="sv-sec-row"><h3 class="sv-stitle">Photos</h3>${photoBtn}</div>
-          <div class="photos" id="spotPhotos">${photoStripHTML(s)}</div>
-        </section>
+        <section class="sv-sec" id="spotPhotoSec">${photoSecHTML(s)}</section>
         <section class="sv-sec">
           <div class="sv-sec-row"><h3 class="sv-stitle">Reviews${nShown ? ' · ' + nShown : ''}</h3>${sortBtns}</div>
           <div id="reviewList">${
@@ -3107,6 +3095,164 @@ function restoreReviewDraft(id) {
     updateCharCount(el);
   }
 }
+/* ── SPOT SHEET: PHOTOS AND MENU ──
+   Two tabs, "Photos · n" and "Menu · n". Photos is the strip it always was.
+   Menu: the newest menu photo large ("Added <date> · by <name>", and "May be
+   out of date" after six months), the others as thumbnails under it, and
+   "Add a menu photo", which shows a short tip first. In the photo viewer, the
+   person who added a photo (or an admin) can move it between the two. The
+   chosen tab stays while the sheet is open (_photoTab), and ?spot=ID&tab=menu
+   opens on Menu. */
+const _photoTab = {}; // spot id -> 'place' | 'menu'
+const _menuSel = {}; // spot id -> which menu photo is large
+// How many more photos you can add now (newcomers have a limit).
+function photoAddLeft() {
+  if (!cur) return 0;
+  if (cur.role === 'active' || cur.role === 'admin') return Infinity;
+  return Math.max(0, NEWCOMER_PHOTO_LIMIT - myPhotoCount(cur.id));
+}
+function photoSecHTML(s) {
+  const tab = _photoTab[s.id] === 'menu' ? 'menu' : 'place';
+  const left = photoAddLeft();
+  const addPlace = left
+    ? `<button type="button" class="btn-line btn-sm" id="phAddPlace" style="font-size:12px" onclick="uploadPhoto('${s.id}')" title="${
+        left === Infinity ? 'Add a photo of this spot' : 'Add a photo (' + left + ' left as a newcomer)'
+      }"${tab === 'menu' ? ' hidden' : ''}>${ic('photos')} Add photo</button>`
+    : '';
+  const tabBtn = (k, label, n) =>
+    `<button type="button" role="tab" class="ph-tab" id="phTab-${k}" aria-selected="${tab === k}" aria-controls="phPanel-${k}" tabindex="${
+      tab === k ? 0 : -1
+    }" onclick="photoTab('${s.id}','${k}')" onkeydown="photoTabKey(event,'${s.id}')">${label} · ${n}</button>`;
+  return (
+    `<div class="sv-sec-row"><div class="ph-tabs" role="tablist" aria-label="Photos of this spot">` +
+    tabBtn('place', 'Photos', (s.photos || []).length) +
+    tabBtn('menu', 'Menu', (s.menuPhotos || []).length) +
+    `</div>${addPlace}</div>` +
+    `<div role="tabpanel" id="phPanel-place" aria-labelledby="phTab-place"${tab === 'place' ? '' : ' hidden'}><div class="photos" id="spotPhotos">${photoStripHTML(s)}</div></div>` +
+    `<div role="tabpanel" id="phPanel-menu" aria-labelledby="phTab-menu"${tab === 'menu' ? '' : ' hidden'}>${menuPanelHTML(s)}</div>`
+  );
+}
+function photoTab(sid, k) {
+  _photoTab[sid] = k === 'menu' ? 'menu' : 'place';
+  const sec = document.querySelector(`[data-spot="${sid}"] #spotPhotoSec`);
+  if (!sec) return;
+  ['place', 'menu'].forEach((t) => {
+    const on = t === _photoTab[sid];
+    const b = sec.querySelector('#phTab-' + t);
+    const panel = sec.querySelector('#phPanel-' + t);
+    if (b) {
+      b.setAttribute('aria-selected', on);
+      b.tabIndex = on ? 0 : -1;
+    }
+    if (panel) panel.hidden = !on;
+  });
+  const add = sec.querySelector('#phAddPlace');
+  if (add) add.hidden = _photoTab[sid] === 'menu';
+}
+// Left and right arrows, Home and End move between the tabs.
+function photoTabKey(e, sid) {
+  const order = ['place', 'menu'];
+  const now = _photoTab[sid] === 'menu' ? 1 : 0;
+  const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  const k = order[(to + 2) % 2];
+  photoTab(sid, k);
+  const b = document.querySelector(`[data-spot="${sid}"] #phTab-${k}`);
+  if (b) b.focus();
+}
+function menuPanelHTML(s) {
+  const list = menuPhotosOf(s);
+  const add =
+    photoAddLeft() > 0
+      ? `<button type="button" class="btn-line btn-sm menu-add" onclick="uploadMenuPhoto('${s.id}')">${ic('photos')} Add a menu photo</button>`
+      : '';
+  if (!list.length)
+    return `<div class="menu-empty"><b>No menu photos yet</b><p>Next time you're here, snap the menu so others know what's on and what it costs.</p>${add}</div>`;
+  const i = Math.min(Math.max(_menuSel[s.id] || 0, 0), list.length - 1);
+  const p = list[i];
+  const when = (q) => (q.created_at ? fmtVisitDate(Date.parse(q.created_at)) : '');
+  const mine = cur && (p.uploaded_by === cur.id || cur.role === 'admin');
+  const big =
+    `<div class="menu-big"><button type="button" class="menu-big-btn" onclick="viewPhoto('${s.id}',${i},this,'menu')" aria-label="Open the menu photo${
+      when(p) ? ' from ' + esc(when(p)) : ''
+    }"><img ${photoSrc(p.url, 800, 600, true, true)} alt=""></button>` +
+    (mine
+      ? `<button type="button" class="menu-del" onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete this menu photo">${ic('delete-full')}</button>`
+      : '') +
+    `</div>`;
+  const meta =
+    `<div class="menu-meta"><span>Added ${esc(when(p))} · by ${esc(memberName(p.uploaded_by) || 'A member')}</span>` +
+    (menuIsOld(p) ? `<span class="menu-old">${ic('warning')} May be out of date</span>` : '') +
+    `</div>`;
+  const thumbs =
+    list.length > 1
+      ? `<div class="menu-thumbs">${list
+          .map(
+            (q, j) =>
+              `<button type="button" class="menu-thumb${j === i ? ' on' : ''}" aria-pressed="${j === i}" aria-label="Menu photo from ${esc(when(q))}${
+                menuIsOld(q) ? ', may be out of date' : ''
+              }" onclick="menuPick('${s.id}',${j})"><img ${photoSrc(q.url, 72, 72)} alt="">${
+                menuIsOld(q) ? '<span class="menu-thumb-old" aria-hidden="true">Old</span>' : ''
+              }</button>`,
+          )
+          .join('')}</div>`
+      : '';
+  return big + meta + thumbs + add;
+}
+function menuPick(sid, j) {
+  _menuSel[sid] = j;
+  const s = byId(sid);
+  const panel = document.querySelector(`[data-spot="${sid}"] #phPanel-menu`);
+  if (!s || !panel) return;
+  panel.innerHTML = menuPanelHTML(s);
+  const b = panel.querySelectorAll('.menu-thumb')[j];
+  if (b) b.focus();
+}
+// The photo section and the top photos again, after a photo is added, moved
+// or deleted. Only these: rebuilding the sheet would wipe a review being written.
+function refreshPhotoSec(sid) {
+  const s = byId(sid);
+  if (!s) return;
+  const sec = document.querySelector(`#sidebarBody [data-spot="${sid}"] #spotPhotoSec`);
+  if (sec) sec.innerHTML = photoSecHTML(s);
+  svRefreshHero(s);
+}
+// Move a photo between Photos and Menu: the person who added it, or an admin
+// (the database checks). A cover photo moved to Menu stops being the cover.
+async function movePhoto(sid, photoId, to, canUndo) {
+  const s = byId(sid);
+  const p = allPhotos(s).find((x) => String(x.id) === String(photoId));
+  if (!s || !p) return;
+  const { data, error } = await db.rpc('set_photo_kind', { p_photo: photoId, p_kind: to });
+  if (error) {
+    const m = error.message || '';
+    return showToast(esc(/^[A-Z].*\.$/.test(m) ? m : "Couldn't move that photo. Please try again."));
+  }
+  p.kind = to;
+  const cleared = !!(data && data.cover_cleared);
+  if (cleared) s.cover_photo_url = null;
+  splitSpotPhotos(s, true);
+  _photoTab[sid] = to;
+  if (to === 'menu') _menuSel[sid] = Math.max(0, menuPhotosOf(s).indexOf(p));
+  refreshPhotoSec(sid);
+  const back = to === 'menu' ? 'place' : 'menu';
+  showToast(
+    esc((to === 'menu' ? 'Moved to Menu.' : 'Moved to Photos.') + (cleared ? " It's no longer the cover photo." : '')) +
+      (canUndo
+        ? ` <button type="button" class="toast-act" onclick="movePhoto('${sid}','${p.id}','${back}',false)">Undo</button>`
+        : ''),
+    canUndo ? 7000 : 0,
+  );
+}
+function lbMove() {
+  const p = _lbPhotos[_lbIdx];
+  const sid = window._lbSpotId;
+  if (!p || !p.id || !sid) return;
+  closeLightbox();
+  movePhoto(sid, p.id, isMenuPhoto(p) ? 'place' : 'menu', true);
+}
+
 function photoStripHTML(s) {
   const admin = cur && cur.role === 'admin';
   return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img ${photoSrc(p.url, 120, 90)} onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">${ic('delete-full')}</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? ic('cover-full') + ' Cover' : ic('cover') + ' Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? ic('like-full') : ic('like')}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet. Be the first to add one!</div>';
@@ -3867,9 +4013,28 @@ async function uploadPhoto(spotId) {
       );
   }
   window._pendingUploadSpotId = spotId;
+  window._pendingUploadKind = 'place';
   modal(
     '<h2>' + ic('photos-full') + ' Add a Photo</h2>' +
       '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Photos are shrunk before upload, so they load fast.</p>' +
+      '<button class="btn-gold" style="width:100%" onclick="proceedUpload()">Choose Photo & Upload</button>' +
+      '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal()">Cancel</button>',
+  );
+}
+
+// "Add a menu photo" in the Menu tab: the same upload, saved as a menu photo,
+// after a short tip on taking one that can be read.
+function uploadMenuPhoto(spotId) {
+  if (!cur) return authModal(false);
+  if (photoAddLeft() <= 0)
+    return alert(
+      `You've used all ${NEWCOMER_PHOTO_LIMIT} photo uploads available as a newcomer. Write ${QUEST_A_REVIEWS} reviews to become an Active member and upload unlimited photos!`,
+    );
+  window._pendingUploadSpotId = spotId;
+  window._pendingUploadKind = 'menu';
+  modal(
+    '<h2>' + ic('photos-full') + ' Add a menu photo</h2>' +
+      '<p class="menu-tip">Hold the phone straight over the menu, with the whole page in the frame and no flash glare.</p>' +
       '<button class="btn-gold" style="width:100%" onclick="proceedUpload()">Choose Photo & Upload</button>' +
       '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal()">Cancel</button>',
   );
@@ -3999,6 +4164,9 @@ function compressImage(file, maxPx = 1280, startQ = 0.75, targetKB = 900) {
 }
 async function proceedUpload() {
   const spotId = window._pendingUploadSpotId;
+  // "Add a menu photo" sets this; every other way in is a place photo.
+  const kind = window._pendingUploadKind === 'menu' ? 'menu' : 'place';
+  window._pendingUploadKind = 'place';
   if (!spotId || !cur) return;
   closeModal();
   const input = document.createElement('input');
@@ -4041,6 +4209,8 @@ async function proceedUpload() {
         uploaded_by: cur.id,
         url: publicUrl,
         path,
+        // Only a menu photo says so; any other is a place photo (the default).
+        ...(kind === 'menu' ? { kind: 'menu' } : {}),
       })
       .select()
       .single();
@@ -4050,19 +4220,15 @@ async function proceedUpload() {
     }
     const spot = byId(spotId);
     if (spot) {
-      if (!spot.photos) spot.photos = [];
-      spot.photos.push(row);
+      if (isMenuPhoto(row)) {
+        spot.menuPhotos = [...(spot.menuPhotos || []), row];
+        _menuSel[spotId] = 0; // the newest, so the one just added
+        _photoTab[spotId] = 'menu';
+      } else spot.photos = [...(spot.photos || []), row];
     }
     await checkBadges();
-    // Update only the strip: rebuilding the panel would wipe a review being written.
-    const strip = document.querySelector(
-      `#sidebarBody .detail[data-spot="${spotId}"] #spotPhotos`,
-    );
-    if (strip && spot) {
-      strip.innerHTML = photoStripHTML(spot);
-      svRefreshHero(spot);
-    }
-    showToast(ic('success-full') + ' Photo added.');
+    refreshPhotoSec(spotId);
+    showToast(ic('success-full') + (isMenuPhoto(row) ? ' Menu photo added.' : ' Photo added.'));
   };
   input.click();
 }
@@ -4073,7 +4239,10 @@ async function deletePhoto(photoId, path, spotId) {
   const { error: dbErr } = await db.from('photos').delete().eq('id', photoId);
   if (dbErr) return alert('Error: ' + dbErr.message);
   const spot = byId(spotId);
-  if (spot) spot.photos = (spot.photos || []).filter((p) => p.id !== photoId);
+  if (spot) {
+    spot.photos = (spot.photos || []).filter((p) => p.id !== photoId);
+    spot.menuPhotos = (spot.menuPhotos || []).filter((p) => p.id !== photoId);
+  }
   showDetail(spotId);
 }
 
@@ -4086,7 +4255,7 @@ async function likePhoto(photoId, spotId) {
   }
   const spot = byId(spotId);
   if (!spot) return;
-  const p = (spot.photos || []).find((x) => x.id === photoId);
+  const p = allPhotos(spot).find((x) => x.id === photoId);
   if (!p) return;
   p.likes = p.likes || [];
   const i = p.likes.indexOf(cur.id);
@@ -4115,13 +4284,16 @@ async function likePhoto(photoId, spotId) {
       ),
     );
 }
-function viewPhoto(spotId, i, origin) {
+// kind 'menu': the spot's menu photos, newest first (as in the Menu tab).
+function viewPhoto(spotId, i, origin, kind) {
   const s = byId(spotId);
-  if (!s || !s.photos || !s.photos.length) return;
+  const list = kind === 'menu' ? menuPhotosOf(s) : (s && s.photos) || [];
+  if (!s || !list.length) return;
   lbStopMotion();
-  _lbPhotos = s.photos;
+  _lbPhotos = list;
   _lbIdx = i || 0;
   window._lbSpotId = spotId;
+  window._lbKind = kind === 'menu' ? 'menu' : 'place';
   _lbOrigin = { el: origin || null, idx: _lbIdx };
   renderLightbox();
   document.getElementById('photoLightbox').classList.add('open');
@@ -4188,6 +4360,8 @@ function lbOriginNow() {
   );
   for (const el of list) {
     if (box.contains(el)) continue;
+    const menuEl = /,'menu'\)/.test(el.getAttribute('onclick') || '');
+    if (menuEl !== (window._lbKind === 'menu')) continue;
     if (lbOnScreen(pick(el))) return pick(el);
   }
   return null;
@@ -4338,7 +4512,16 @@ function renderLightbox() {
   }
   document.getElementById('lbCounter').textContent =
     `${_lbIdx + 1} / ${_lbPhotos.length}`;
-  document.getElementById('lbCaption').textContent = p.caption || '';
+  document.getElementById('lbCaption').textContent = isMenuPhoto(p)
+    ? 'Menu · Added ' +
+      (p.created_at ? fmtVisitDate(Date.parse(p.created_at)) : '') +
+      (menuIsOld(p) ? ' · May be out of date' : '')
+    : p.caption || '';
+  const mv = document.getElementById('lbMove');
+  if (mv) {
+    mv.hidden = !(cur && p.id && (p.uploaded_by === cur.id || cur.role === 'admin'));
+    mv.textContent = isMenuPhoto(p) ? 'Move to Photos' : 'Move to Menu';
+  }
   document.getElementById('lbPrev').style.display =
     _lbPhotos.length < 2 ? 'none' : 'flex';
   document.getElementById('lbNext').style.display =
@@ -9817,7 +10000,7 @@ function latestActivityTime() {
     (s.reviews || []).forEach((r) => {
       if (r.userId !== me) max = Math.max(max, t(r.createdAt || r.when));
     });
-    (s.photos || []).forEach((p) => {
+    allPhotos(s).forEach((p) => {
       if (p && p.uploaded_by !== me) max = Math.max(max, t(p.created_at));
     });
   });
@@ -10206,14 +10389,14 @@ async function showWhatsNew() {
           meta: r.txt ? esc(r.txt.slice(0, 60)) : 'New review',
         });
     });
-    (s.photos || []).forEach((p) => {
+    allPhotos(s).forEach((p) => {
       if (p && p.created_at)
         evts.push({
           t: ts(p.created_at),
           icon: ic('photos-full'),
           id: s.id,
           author: p.uploaded_by,
-          title: 'New photo: ' + esc(spotTitle(s)),
+          title: (isMenuPhoto(p) ? 'New menu photo: ' : 'New photo: ') + esc(spotTitle(s)),
           meta: '',
           thumb: p.url,
         });
@@ -13086,11 +13269,11 @@ function renderAdmin(tab) {
             p,
           ) => `<div style="position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden">
         <img ${photoSrc(p.url, 120, 90)} style="width:100%;height:90px;object-fit:cover;display:block;cursor:pointer" onclick="window.open('${jsStr(storageUrl(p.url))}')">
-        <div style="padding:4px 6px;font-size:11px;color:var(--muted)">${esc(spotAdminName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
+        <div style="padding:4px 6px;font-size:11px;color:var(--muted)">${isMenuPhoto(p) ? '<b>Menu</b> · ' : ''}${esc(spotAdminName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
         <div style="padding:4px 6px;display:flex;gap:4px">
           <button class="btn-line btn-sm" style="font-size:11px;color:var(--orange)" onclick="adminFlagPhoto('${p.id}')" title="Flag for review">${ic('report')} Flag</button>
           <button class="btn-line btn-sm" style="font-size:11px;color:var(--red)" onclick="adminDeletePhoto('${p.id}','${jsStr(p.path)}')" title="Delete permanently" aria-label="Delete permanently">${ic('delete')}</button>
-          <button class="btn-line btn-sm" style="font-size:11px;font-weight:700" onclick="adminSetCover('${(d.spots.find((s) => s.id === p.spot_id) || {}).id}','${jsStr(p.url)}')" title="Set as cover photo">${ic('cover')} Cover</button>
+          ${isMenuPhoto(p) ? '' : `<button class="btn-line btn-sm" style="font-size:11px;font-weight:700" onclick="adminSetCover('${(d.spots.find((s) => s.id === p.spot_id) || {}).id}','${jsStr(p.url)}')" title="Set as cover photo">${ic('cover')} Cover</button>`}
         </div>
       </div>`,
         )
@@ -13600,7 +13783,10 @@ async function adminDeletePhoto(id, path) {
   const spotId = (adminData.photos.find((x) => x.id === id) || {}).spot_id;
   if (spotId) {
     const s = byId(spotId);
-    if (s) s.photos = (s.photos || []).filter((p) => p.id !== id);
+    if (s) {
+      s.photos = (s.photos || []).filter((p) => p.id !== id);
+      s.menuPhotos = (s.menuPhotos || []).filter((p) => p.id !== id);
+    }
   }
   renderAdmin('photos');
 }
@@ -14115,8 +14301,14 @@ async function init() {
     setTimeout(() => {
       const s = byId(deepSpot);
       if (s) {
+        // ?tab=menu (from "See the menu" on a spot's page): open on the Menu tab.
+        const menu = params.get('tab') === 'menu';
+        if (menu) _photoTab[s.id] = 'menu';
         map.setView([s.lat, s.lng], 17);
-        showDetail(s.id);
+        Promise.resolve(showDetail(s.id)).then(() => {
+          const sec = menu && document.querySelector(`[data-spot="${s.id}"] #spotPhotoSec`);
+          if (sec) setTimeout(() => sec.scrollIntoView({ block: 'start', behavior: motionReduced() ? 'auto' : 'smooth' }), 400);
+        });
       }
     }, 600);
   }
@@ -14414,7 +14606,7 @@ function badgeCounts(uid) {
     spots.filter((s) => test(s) && s.reviews.some((r) => r.userId === uid))
       .length;
   const myPhotos = spots.flatMap((s) =>
-    (s.photos || []).filter((p) => p.uploaded_by === uid),
+    allPhotos(s).filter((p) => p.uploaded_by === uid),
   );
   // Only spots someone else verified: auto-verified spots don't count.
   const myVerified = mySpots.filter(
@@ -14682,7 +14874,7 @@ async function wrappedStats(uid) {
     }),
   );
   const myPhotos = spots.flatMap((s) =>
-    (s.photos || []).filter((p) => p.uploaded_by === uid),
+    allPhotos(s).filter((p) => p.uploaded_by === uid),
   );
 
   // Only the 12 urban districts count, as on the passport and the badges.
@@ -15491,14 +15683,43 @@ async function loadBlocks() {
 // Photos by blocked people move aside (s.hiddenPhotos), so every gallery,
 // thumbnail and the photo viewer skip them. Unblocking brings them back.
 function applyBlockedPhotos() {
-  spots.forEach((s) => {
-    const hid = s.hiddenPhotos || [];
-    const all = [...(s.photos || []), ...hid];
-    if (hid.length)
-      all.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
-    s.photos = all.filter((p) => !isBlocked(p.uploaded_by));
-    s.hiddenPhotos = all.filter((p) => isBlocked(p.uploaded_by));
-  });
+  spots.forEach((s) => splitSpotPhotos(s));
+}
+// A spot's photos in three lists: s.photos (place photos, the ones shown as
+// covers, thumbnails, the top photos and the photo strip), s.menuPhotos (photos
+// of the menu, kind 'menu') and s.hiddenPhotos (by people you've blocked).
+// sort: back in the order they were added (after a photo moves).
+function splitSpotPhotos(s, sort) {
+  const hid = s.hiddenPhotos || [];
+  const all = [...(s.photos || []), ...(s.menuPhotos || []), ...hid];
+  if (sort || hid.length)
+    all.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+  const shown = all.filter((p) => !isBlocked(p.uploaded_by));
+  s.photos = shown.filter((p) => !isMenuPhoto(p));
+  s.menuPhotos = shown.filter(isMenuPhoto);
+  s.hiddenPhotos = all.filter((p) => isBlocked(p.uploaded_by));
+}
+function isMenuPhoto(p) {
+  return !!p && p.kind === 'menu';
+}
+// Place and menu photos together, for counts (Gallery Owner and the other
+// photo badges count every photo), likes and lookups by id.
+function allPhotos(s) {
+  return [...((s && s.photos) || []), ...((s && s.menuPhotos) || [])];
+}
+// Menu photos, newest first.
+function menuPhotosOf(s) {
+  return [...((s && s.menuPhotos) || [])].sort((a, b) =>
+    String(b.created_at || '').localeCompare(String(a.created_at || '')),
+  );
+}
+// Older than six months: the prices may have changed.
+function menuIsOld(p) {
+  const t = Date.parse((p && p.created_at) || '');
+  if (!t) return false;
+  const d = new Date();
+  d.setMonth(d.getMonth() - 6);
+  return t < d.getTime();
 }
 // A spot's cover, unless a blocked person took it.
 function coverUrl(s) {
@@ -15962,6 +16183,7 @@ function showHelp() {
       s(ic('hours-full') + ' Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
       s(ic('review-full') + ' Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as ' + ic('helpful-full') + ' Helpful and reply to them.') +
       s(ic('photos-full') + ' Photos', 'On a spot, tap “Add photo” to upload one. Photos are automatically shrunk so they load fast and save space. Tap ' + ic('like-full') + ' to like a photo.') +
+      s(ic('photos-full') + ' Menus', 'The Menu tab on a spot shows photos of its menu, newest first, with the day each was added. One over six months old is marked “May be out of date”. Tap “Add a menu photo” to add one. Put a photo in the wrong tab? Open it and tap “Move to Menu” or “Move to Photos”.') +
       s(ic('hours-full') + ' Check-ins & freshness', 'Sitting at a spot? Tap <b>' + ic('confirm') + ' Check in</b> to confirm it’s still open. You need to be nearby for it to count. Each spot shows when it was “last checked in,” so everyone can trust the info is fresh.') +
       s(ic('blocked-full') + ' Hết bia (beer’s run out)', 'At a spot and the keg’s empty? Tap <b>Mark Hết bia</b> so nobody makes a wasted trip. Flagged spots leave “Open now” until someone taps <b>Beer’s back</b>, or until 6am Hanoi time. You need to be signed in and at the spot.') +
       s(ic('community-full') + ' Following & the Latest feed', 'Open someone’s profile and tap <b>Follow</b>. The <b>Latest</b> feed has two tabs: <b>Everyone</b> (all recent activity) and <b>Following</b> (just people you follow). There’s no messaging: following is only for seeing each other’s contributions.') +

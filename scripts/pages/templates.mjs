@@ -260,6 +260,32 @@ export function spotPage(v, ctx) {
         .join('')}</div><p class="small muted" style="margin:8px 0 0">${s.photos.length} photo${s.photos.length === 1 ? '' : 's'} from members · <a href="${appLink}">See them all in Bác Hơi</a></p></section>`
     : '';
 
+  // Menu photos: newest first, each with the day it was added, and "May be out
+  // of date" after six months (as in the app). Thumbnails only; the link opens
+  // the spot in Bác Hơi on its Menu tab. A closed spot without one has none.
+  const menus = [...(s.menu || [])].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const sixMonthsAgo = (() => {
+    const d = new Date(now);
+    d.setMonth(d.getMonth() - 6);
+    return d.getTime();
+  })();
+  const added = (p) =>
+    new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+  const menuLink = appLink + '&amp;tab=menu';
+  const menuHTML = menus.length
+    ? `<section aria-labelledby="mn"><h2 class="s" id="mn">Menu</h2><div class="menu-gal">${menus
+        .slice(0, 4)
+        .map(
+          (p) =>
+            `<figure class="menu-fig"><a href="${menuLink}"><img src="${esc(p.thumb || p.url)}" alt="${esc('Menu of ' + v.title + ', added ' + added(p))}" width="300" height="300" loading="lazy" decoding="async"></a><figcaption>Added ${esc(added(p))}${
+              Date.parse(p.created_at) < sixMonthsAgo ? ' <span class="menu-old">May be out of date</span>' : ''
+            }</figcaption></figure>`,
+        )
+        .join('')}</div><p class="small muted" style="margin:8px 0 0"><a href="${menuLink}">See the menu in Bác Hơi</a></p></section>`
+    : closed
+      ? ''
+      : `<section aria-labelledby="mn"><h2 class="s" id="mn">Menu</h2><p class="muted" style="margin:0">No menu photo yet. Been here? <a href="${menuLink}">Add one in Bác Hơi</a>.</p></section>`;
+
   const reviews = v.counted.filter((r) => String(r.txt || '').trim()).slice(0, 3);
   const who = (r) => (r.user_id ? r.who || 'A member' : r.former_key ? 'A former member' : 'Anonymous');
   // A category nobody has rated: no bar, just "Not rated yet". No food
@@ -370,6 +396,7 @@ ${whereHTML}
     s.vibes.length ? `<div class="vibes">${s.vibes.map((x) => `<span class="vibe">${esc(x)}</span>`).join('')}</div>` : ''
   }<p class="credit">${credits}</p></section>
 ${photosHTML}
+${menuHTML}
 ${ratingsHTML}
 </div>
 <aside style="display:flex;flex-direction:column;gap:18px;min-width:0" aria-label="Where and when">

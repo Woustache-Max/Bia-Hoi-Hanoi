@@ -463,6 +463,41 @@ h2.s {
   height: 200px;
 }
 
+/* Menu photos: thumbnails with the day they were added. */
+.menu-gal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.menu-fig {
+  margin: 0;
+}
+.menu-fig img {
+  display: block;
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  border-radius: var(--r-md);
+  background: var(--line);
+}
+.menu-fig figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.menu-old {
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--tint-gold);
+  color: var(--tone-gold);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 /* Ratings */
 .bars {
   display: grid;

@@ -4036,6 +4036,182 @@ html.iab-on #welcomeOverlay {
 .sv-sec-row .sv-stitle {
   margin: 0;
 }
+/* Photos and Menu tabs in the spot sheet: they read like the section
+   headings, the chosen one darker and underlined in gold. */
+.ph-tabs {
+  display: flex;
+  gap: 18px;
+}
+.ph-tab {
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 0 5px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ph-tab[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--gold);
+}
+.ph-tab:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+/* The Menu tab: the newest menu photo large (all of it shows, so the prices
+   can be read), when and who under it, older ones as thumbnails. */
+.menu-big {
+  position: relative;
+}
+.menu-big-btn {
+  display: block;
+  width: 100%;
+  height: 300px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--sk);
+  cursor: zoom-in;
+}
+.menu-big-btn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.menu-del {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  cursor: pointer;
+}
+.menu-del .ic {
+  width: 16px;
+  height: 16px;
+}
+.menu-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.menu-old {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(230, 81, 0, 0.12);
+  color: #b54000;
+  font-size: 12px;
+  font-weight: 700;
+}
+[data-theme='dark'] .menu-old {
+  background: rgba(255, 158, 94, 0.16);
+  color: #ffab76;
+}
+.menu-old .ic {
+  width: 13px;
+  height: 13px;
+}
+.menu-thumbs {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.menu-thumb {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--sk);
+  cursor: pointer;
+}
+.menu-thumb.on {
+  border-color: var(--gold);
+}
+.menu-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.menu-thumb-old {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+.menu-add {
+  margin-top: 12px;
+}
+.menu-empty {
+  padding: 18px 14px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-md);
+  text-align: center;
+}
+.menu-empty b {
+  display: block;
+  font-size: 15px;
+  color: var(--ink);
+}
+.menu-empty p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.menu-tip {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+/* A button in a toast (Undo). The toast itself lets taps through. */
+.badge-toast .toast-act {
+  pointer-events: auto;
+  margin-left: 4px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--gold);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
 .sv-score {
   display: flex;
   align-items: center;
