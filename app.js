@@ -1660,7 +1660,7 @@ function svGalleryHTML(s) {
   const slides = order
     .map(
       (pi, k) =>
-        `<button type="button" class="sv-slide" onclick="viewPhoto('${s.id}',${pi},this)" aria-label="Open photo ${k + 1} of ${n}"><img ${photoSrc(photos[pi].url, 400, 200, !k)} alt=""></button>`,
+        `<button type="button" class="sv-slide" onclick="viewPhoto('${s.id}',${pi},this)" aria-label="Open photo ${k + 1} of ${n}"><img ${photoSrc(photos[pi].url, 800, 400, !k, true)} alt=""></button>`,
     )
     .join('');
   const dots =
@@ -3876,35 +3876,49 @@ async function uploadPhoto(spotId) {
 }
 
 /* ── PHOTO SIZES ──
-   Each spot photo is stored twice: the large one (about 1280px) at its path
-   and a thumbnail (about 400px) in a thumbs/ folder next to it, e.g.
-   s123/abc.jpg and s123/thumbs/abc.jpg. Everything shows the thumbnail except
-   the full-screen photo viewer. A thumbnail that's missing (a photo added by
-   an older version of the app) falls back to the large one, once. Profile
+   Each spot photo is stored in three sizes, in folders next to the large one:
+     s123/abc.jpg          large, about 1280px: the full-screen viewer only
+     s123/medium/abc.jpg   about 800px (~80 KB): the spot sheet's top photos
+     s123/thumbs/abc.jpg   about 400px (~30 KB): everywhere else
+   A size that's missing (a photo added by an older version of the app) falls
+   back to the next one that's there: medium to thumbnail to large. Profile
    pictures are already small (about 400px) and have one size. New files are
    cached for a year: they never change, a new photo gets a new name. */
 const PHOTO_PUBLIC = '/storage/v1/object/public/spot-photos/';
 const PHOTO_CACHE = '31536000';
-function thumbPath(path) {
+const PHOTO_DIRS = ['thumbs/', 'medium/'];
+// "s123/abc.jpg" in a size's folder: "s123/thumbs/abc.jpg".
+function sizedPath(path, dir) {
   const i = path.lastIndexOf('/');
-  return path.slice(0, i + 1) + 'thumbs/' + path.slice(i + 1);
+  return path.slice(0, i + 1) + dir + path.slice(i + 1);
 }
-function thumbUrl(url) {
+function thumbPath(path) {
+  return sizedPath(path, 'thumbs/');
+}
+// A photo's link in another size; anything else (a profile picture, a size
+// already) comes back as it is.
+function sizedUrl(url, dir) {
   if (typeof url !== 'string' || !url) return '';
   const k = url.indexOf(PHOTO_PUBLIC);
   if (k < 0) return url;
   const rest = url.slice(k + PHOTO_PUBLIC.length);
-  if (/^avatars\//.test(rest) || /(^|\/)thumbs\//.test(rest)) return url;
-  return url.slice(0, k + PHOTO_PUBLIC.length) + thumbPath(rest);
+  if (/^avatars\//.test(rest) || /(^|\/)(thumbs|medium)\//.test(rest)) return url;
+  return url.slice(0, k + PHOTO_PUBLIC.length) + sizedPath(rest, dir);
 }
-// <img> attributes for a photo's thumbnail: its src, the large one to fall
-// back on, its size, and lazy loading unless it's on screen straight away.
-function photoSrc(url, w, h, eager) {
+function thumbUrl(url) {
+  return sizedUrl(url, 'thumbs/');
+}
+// <img> attributes for a photo: the thumbnail (or with medium, the middle
+// size), the sizes to fall back on, its size on screen, and lazy loading
+// unless it's on screen straight away.
+function photoSrc(url, w, h, eager, medium) {
   const t = thumbUrl(url);
+  const m = medium ? sizedUrl(url, 'medium/') : t;
   return (
     'src="' +
-    esc(t) +
+    esc(m) +
     '"' +
+    (m !== t ? ' data-alt="' + esc(t) + '"' : '') +
     (t !== url ? ' data-full="' + esc(url) + '"' : '') +
     ' width="' +
     w +
@@ -3915,20 +3929,25 @@ function photoSrc(url, w, h, eager) {
     ' decoding="async"'
   );
 }
+// A size that isn't there: the next one down the list, each tried once.
 document.addEventListener(
   'error',
   (e) => {
     const img = e.target;
-    if (!img || img.tagName !== 'IMG' || !img.dataset || !img.dataset.full) return;
-    const full = img.dataset.full;
-    delete img.dataset.full; // only once
-    img.src = full;
+    if (!img || img.tagName !== 'IMG' || !img.dataset) return;
+    const next = img.dataset.alt || img.dataset.full;
+    if (!next) return;
+    if (img.dataset.alt) delete img.dataset.alt;
+    else delete img.dataset.full;
+    img.src = next;
   },
   true,
 );
-// The storage paths of a photo: the large one and its thumbnail.
+// The storage paths of a photo: the large one and its other sizes.
 function photoPaths(path) {
-  return path && !/^avatars\//.test(path) && !/(^|\/)thumbs\//.test(path) ? [path, thumbPath(path)] : path ? [path] : [];
+  if (!path) return [];
+  if (/^avatars\//.test(path) || /(^|\/)(thumbs|medium)\//.test(path)) return [path];
+  return [path, ...PHOTO_DIRS.map((d) => sizedPath(path, d))];
 }
 
 function compressImage(file, maxPx = 1280, startQ = 0.75, targetKB = 900) {
@@ -3995,10 +4014,11 @@ async function proceedUpload() {
         'That image is very large (max 25 MB). Please pick a smaller one.',
       );
     showToast(ic('wait', 'ic-spin') + ' Optimising photo…', 8000);
-    // Two sizes (see PHOTO SIZES): the large one, and a thumbnail.
-    let upload, thumb;
+    // Three sizes (see PHOTO SIZES): large, medium and a thumbnail.
+    let upload, medium, thumb;
     try {
       upload = await compressImage(file, 1280, 0.75, 900);
+      medium = await compressImage(file, 800, 0.72, 100);
       thumb = await compressImage(file, 400, 0.7, 60);
     } catch (err) {
       return showToast('Could not process that image. Please try another.');
@@ -4008,7 +4028,8 @@ async function proceedUpload() {
     const opts = { contentType: 'image/jpeg', upsert: false, cacheControl: PHOTO_CACHE };
     const { error: upErr } = await db.storage.from('spot-photos').upload(path, upload, opts);
     if (upErr) return showToast('Upload failed: ' + upErr.message);
-    // Without its thumbnail the photo still works: it falls back to the large one.
+    // Without its other sizes the photo still works: it falls back to the large one.
+    await db.storage.from('spot-photos').upload(sizedPath(path, 'medium/'), medium, opts);
     await db.storage.from('spot-photos').upload(thumbPath(path), thumb, opts);
     const {
       data: { publicUrl },
@@ -4292,11 +4313,15 @@ function lbAnimateClose(done) {
 }
 function renderLightbox() {
   const p = _lbPhotos[_lbIdx];
-  // The thumbnail first (already loaded, so it shows at once), then the large
-  // photo as soon as it has arrived. The viewer is the only place it loads.
+  // The size that was tapped first (already loaded, so it shows at once:
+  // medium from the top photo, else the thumbnail), then the large photo as
+  // soon as it has arrived. The viewer is the only place it loads.
   const img = document.getElementById('lbImg');
   const full = p.url || p;
-  const t = thumbUrl(full);
+  const o = _lbOrigin && _lbOrigin.idx === _lbIdx && _lbOrigin.el;
+  const oi = o && (o.tagName === 'IMG' ? o : o.querySelector('img'));
+  const shown = oi && oi.complete && oi.naturalWidth ? oi.currentSrc || oi.src : '';
+  const t = shown || thumbUrl(full);
   if (t !== full) {
     img.dataset.full = full; // no thumbnail yet: straight to the large one
     img.src = t;

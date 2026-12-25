@@ -103,31 +103,34 @@ async function rpc(name) {
   }
 }
 
-// Photo thumbnails (PHOTO SIZES in app.js): s123/abc.jpg has s123/thumbs/abc.jpg.
-// Pages show the thumbnail when it's there, checked with a HEAD request (no
-// image is downloaded); otherwise the large photo. Share previews (og:image)
-// keep the large one.
-const thumbOf = (url) => {
+// Photo sizes (PHOTO SIZES in app.js): s123/abc.jpg has s123/thumbs/abc.jpg
+// (about 400px) and s123/medium/abc.jpg (about 800px). Pages show the
+// thumbnail, and the cover at the top of a spot page the medium one, when
+// they're there, checked with HEAD requests (no image is downloaded). A size
+// that's missing falls back to the next: medium to thumbnail to large. Share
+// previews (og:image) keep the large one.
+const sizedOf = (url, dir) => {
   const i = url.lastIndexOf('/');
-  return url.slice(0, i + 1) + 'thumbs/' + url.slice(i + 1);
+  return url.slice(0, i + 1) + dir + url.slice(i + 1);
 };
 async function withThumbs(photos) {
-  let found = 0;
+  const found = { thumbs: 0, medium: 0 };
+  const there = async (u) => {
+    try {
+      return (await fetch(u, { method: 'HEAD' })).ok;
+    } catch (e) {
+      return false;
+    }
+  };
   const queue = [...photos];
   const worker = async () => {
     for (let p; (p = queue.shift()); ) {
-      p.thumb = p.url;
-      try {
-        const r = await fetch(thumbOf(p.url), { method: 'HEAD' });
-        if (r.ok) {
-          p.thumb = thumbOf(p.url);
-          found++;
-        }
-      } catch (e) {}
+      p.thumb = (await there(sizedOf(p.url, 'thumbs/'))) ? (found.thumbs++, sizedOf(p.url, 'thumbs/')) : p.url;
+      p.medium = (await there(sizedOf(p.url, 'medium/'))) ? (found.medium++, sizedOf(p.url, 'medium/')) : p.thumb;
     }
   };
   await Promise.all(Array.from({ length: 8 }, worker));
-  console.log('Photo thumbnails: ' + found + ' of ' + photos.length + ' found.');
+  console.log(`Photo sizes found: ${found.thumbs} thumbnails and ${found.medium} medium, of ${photos.length} photos.`);
 }
 
 // ── The app's rules, mirrored (keep in step with app.js) ──
@@ -291,7 +294,8 @@ async function main() {
       slug: slugMap.spots[s.id],
       url: SITE + '/spot/' + slugMap.spots[s.id] + '/',
       title: s.nickname || s.name,
-      cover: coverPhoto ? coverPhoto.thumb : '', // on the page
+      cover: coverPhoto ? coverPhoto.thumb : '', // in lists
+      coverMedium: coverPhoto ? coverPhoto.medium : '', // at the top of its page
       coverFull: coverPhoto ? coverPhoto.url : '', // share previews only
       avg: spotAvg(s),
       ratingCount: ratingCount(s),

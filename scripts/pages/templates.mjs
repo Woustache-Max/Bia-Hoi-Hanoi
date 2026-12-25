@@ -218,7 +218,7 @@ export function spotPage(v, ctx) {
   ].join('');
   const sub = [s.nickname ? s.name : '', s.address, place].filter(Boolean).join(' · ');
   const hero = v.cover
-    ? `<img class="hero-img" src="${esc(v.cover)}" alt="${esc('Photo of ' + v.title)}" width="1280" height="420" fetchpriority="high">`
+    ? `<img class="hero-img" src="${esc(v.coverMedium || v.cover)}" alt="${esc('Photo of ' + v.title)}" width="800" height="420" fetchpriority="high">`
     : `<div class="hero-ph" aria-hidden="true"><img src="/icon-192.png" alt="" width="96" height="96"></div>`;
 
   const rating = v.avg
@@ -392,7 +392,7 @@ ${nearHTML}
     name: v.title,
     ...(s.nickname ? { alternateName: s.name } : {}),
     url: v.url,
-    image: v.cover || ctx.SITE + '/og-card.png',
+    image: v.coverMedium || v.cover || ctx.SITE + '/og-card.png',
     address: {
       '@type': 'PostalAddress',
       ...(s.address ? { streetAddress: s.address } : {}),
