@@ -103,6 +103,33 @@ async function rpc(name) {
   }
 }
 
+// Photo thumbnails (PHOTO SIZES in app.js): s123/abc.jpg has s123/thumbs/abc.jpg.
+// Pages show the thumbnail when it's there, checked with a HEAD request (no
+// image is downloaded); otherwise the large photo. Share previews (og:image)
+// keep the large one.
+const thumbOf = (url) => {
+  const i = url.lastIndexOf('/');
+  return url.slice(0, i + 1) + 'thumbs/' + url.slice(i + 1);
+};
+async function withThumbs(photos) {
+  let found = 0;
+  const queue = [...photos];
+  const worker = async () => {
+    for (let p; (p = queue.shift()); ) {
+      p.thumb = p.url;
+      try {
+        const r = await fetch(thumbOf(p.url), { method: 'HEAD' });
+        if (r.ok) {
+          p.thumb = thumbOf(p.url);
+          found++;
+        }
+      } catch (e) {}
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
+  console.log('Photo thumbnails: ' + found + ' of ' + photos.length + ' found.');
+}
+
 // ── The app's rules, mirrored (keep in step with app.js) ──
 const isFormer = (id) => /^former:/.test(String(id || ''));
 const isPerson = (id) => !!id && id !== 'anon' && id !== 'seed' && !isFormer(id);
@@ -225,6 +252,7 @@ async function main() {
   photosRaw.forEach((p) => {
     if (typeof p.url === 'string' && p.url.startsWith(PHOTO_BASE)) byId.get(p.spot_id)?.photos.push(p);
   });
+  await withThumbs(spots.flatMap((s) => s.photos));
   const weekCounts = {};
   (Array.isArray(week) ? week : []).forEach((w) => (weekCounts[w.spot_id] = w.n));
 
@@ -256,15 +284,15 @@ async function main() {
 
   // Derived values the templates need.
   const view = spots.map((s) => {
-    const cover =
-      (s.cover_photo_url && s.photos.find((p) => p.url === s.cover_photo_url)?.url) || (s.photos[0] && s.photos[0].url) || '';
+    const coverPhoto = (s.cover_photo_url && s.photos.find((p) => p.url === s.cover_photo_url)) || s.photos[0] || null;
     const counted = countedReviews(s);
     return {
       s,
       slug: slugMap.spots[s.id],
       url: SITE + '/spot/' + slugMap.spots[s.id] + '/',
       title: s.nickname || s.name,
-      cover,
+      cover: coverPhoto ? coverPhoto.thumb : '', // on the page
+      coverFull: coverPhoto ? coverPhoto.url : '', // share previews only
       avg: spotAvg(s),
       ratingCount: ratingCount(s),
       reviewCount: counted.length,

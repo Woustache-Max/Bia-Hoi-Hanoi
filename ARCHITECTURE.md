@@ -75,6 +75,7 @@ Roles: `newcomer` → `active` → `admin`.
 - **`dbToSpot` mapping.** New spot columns must be added there to reach the client.
 - **Badge thresholds live in three places** — `badgesFor()`, `badgeProgressList()`, and `showQuests()` — keep them in sync, or the descriptions and progress bars disagree.
 - **Image uploads are compressed client-side** (`compressImage`, ~1280px / iterative quality to stay under ~900 KB; avatars ~400px). This is the main control on storage + bandwidth cost — keep it.
+- **Two sizes per photo.** Each upload also stores a ~400px thumbnail at `thumbs/` next to the photo (`s123/thumbs/abc.jpg`), cached for a year. Lists, map cards, the spot sheet, the gallery strip, admin and the public pages show the thumbnail (`photoSrc()`, with the large photo as a fallback if a thumbnail is missing); only the full-screen viewer loads the large one. The page build checks each thumbnail with a HEAD request and uses the large photo where one is missing; share previews (`og:image`) keep the large one.
 - **`helpful` is a Postgres `text[]`,** not JSON — array operators, not JSON operators.
 - **Encoding:** files are UTF-8 and contain Vietnamese diacritics. On Windows tooling, always read/write as UTF-8 (PowerShell’s default `Get-Content` can mangle them).
 - **Deploy base path** is the site root (`/`) on the custom domain `bachoi.app`. The service worker caches absolute paths from the root, so offline caching works the same on `localhost` as on the live site.
@@ -91,7 +92,7 @@ Besides the app, every spot has its own static page at `/spot/<slug>/`, every pr
 - The rating and review rules on the pages mirror `countedReviews`, `scoredReviews` and `spotAvg` in `app.js`; change them together.
 
 ## 8. Capacity notes
-On the Supabase free tier the practical limits are **photo storage (1 GB)** and **monthly egress (5 GB)** — not the database (text data is tiny). Client-side image compression is what keeps both in check. See `STATUS-AND-ROADMAP.md` for the plan to move to a paid tier + custom domain + Cloudflare when traffic grows.
+On the Supabase free tier the practical limits are **photo storage (1 GB)** and **monthly egress (5 GB)** — not the database (text data is tiny). Client-side image compression and the thumbnails are what keep both in check. Storage photos are served through Supabase's CDN, which counts as **Cached Egress** (its own 5 GB a month). See `STATUS-AND-ROADMAP.md` for the plan to move to a paid tier + custom domain + Cloudflare when traffic grows.
 
 ## 9. If you want to modernise it
 The current buildless, single-file setup is deliberate — it keeps deployment to “upload static files”. If you want a more conventional structure, a low-risk path:

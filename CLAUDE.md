@@ -25,6 +25,7 @@ python -m http.server 8080
 - The local site talks to the **live** Supabase backend, so data and sign-in are real. Be careful with writes (use a test account, clean up test spots/reviews).
 - Use a private/incognito window, or DevTools > Application > "Update on reload", so the service worker doesn't serve you stale files while developing.
 - Playwright scripts have been used for one-off verification in the past; they are not part of the repo.
+- **Never download real photos in automated runs.** Every automated test, screenshot and Lighthouse run must block or stub image requests to Supabase Storage (`**/storage/v1/object/**`), routing them to a local placeholder image. Photos count against Supabase's egress quota (we went over the free 5 GB in December 2026). To know a photo's size, use a HEAD request (headers only), never a GET.
 
 ## Branch workflow
 
@@ -60,6 +61,7 @@ If a release needs a database change, the SQL is run by hand in the Supabase SQL
 - **Design tokens** live in `:root` in `styles.css` (radii `--r-*`, shadows `--sh-*`, borders `--line*`, motion `--ease`/`--t-*`, skeleton `--sk*`). Use them instead of one-off values, and check every colour in dark mode.
 - **Motion** respects the Animations setting (Follow system / On / Off), applied as a class on `<html>` before first paint, plus one global reduced-motion guard. The splash is the one exception and always animates.
 - **Image uploads are compressed in the browser** (`compressImage`, ~1280px and under ~900 KB; avatars ~400px). This is the main control on storage and bandwidth cost. Keep it.
+- **Photos come in two sizes** (see PHOTO SIZES in `app.js`): the large one at its path and a ~400px thumbnail in `thumbs/` next to it (`s123/abc.jpg`, `s123/thumbs/abc.jpg`). Everything shows the thumbnail through `photoSrc()`; only the full-screen photo viewer loads the large one. New photo markup must use `photoSrc()`, never the photo's `url` directly. Deleting a photo removes both (`photoPaths()`).
 - **Encoding:** files are UTF-8 with Vietnamese diacritics (Bác Hơi, Hết bia, Một Hai Ba Dô). On Windows, edit with the file tools, not PowerShell `Get-Content`/`Set-Content`, which can mangle them.
 - **Prettier-style formatting** in `app.js` (2-space indent, single quotes, semicolons).
 

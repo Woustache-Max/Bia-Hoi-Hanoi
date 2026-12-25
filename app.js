@@ -1660,7 +1660,7 @@ function svGalleryHTML(s) {
   const slides = order
     .map(
       (pi, k) =>
-        `<button type="button" class="sv-slide" onclick="viewPhoto('${s.id}',${pi},this)" aria-label="Open photo ${k + 1} of ${n}"><img src="${esc(photos[pi].url)}" alt=""${k ? ' loading="lazy"' : ''} decoding="async"></button>`,
+        `<button type="button" class="sv-slide" onclick="viewPhoto('${s.id}',${pi},this)" aria-label="Open photo ${k + 1} of ${n}"><img ${photoSrc(photos[pi].url, 400, 200, !k)} alt=""></button>`,
     )
     .join('');
   const dots =
@@ -1739,7 +1739,7 @@ function spotViewHTML(s) {
       )
     : 0;
   const thumb = cover
-    ? `<button type="button" class="sv-thumb" onclick="event.stopPropagation();viewPhoto('${id}',${coverIdx},this)" aria-label="Open photo of ${esc(spotTitle(s))}"><img src="${esc(cover)}" alt=""></button>`
+    ? `<button type="button" class="sv-thumb" onclick="event.stopPropagation();viewPhoto('${id}',${coverIdx},this)" aria-label="Open photo of ${esc(spotTitle(s))}"><img ${photoSrc(cover, 72, 72, true)} alt=""></button>`
     : '<span class="sv-thumb sv-thumb-ph" aria-hidden="true">' + ic('glass') + '</span>';
   const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
   const dm = window._me
@@ -2175,7 +2175,7 @@ function drawMarkers() {
     const _ptu =
       coverUrl(s) || (s.photos && s.photos.length ? s.photos[0].url : '');
     const popPhoto = _ptu
-      ? `<img class="popup-thumb" src="${esc(_ptu)}" onclick="map.closePopup();isPhoneLayout()?peekDetail('${s.id}'):showDetail('${s.id}')" alt="">`
+      ? `<img class="popup-thumb" ${photoSrc(_ptu, 240, 80, true)} onclick="map.closePopup();isPhoneLayout()?peekDetail('${s.id}'):showDetail('${s.id}')" alt="">`
       : '';
     const popOpen = hetBiaActive(s)
       ? '<span style="color:#c62828;font-weight:700;font-size:11px"> · ' + hetBiaLabel(s) + '</span>'
@@ -2938,7 +2938,7 @@ function drawListBody() {
             : '';
         const thumb =
           s.photos && s.photos.length
-            ? `<div style="position:relative;flex-shrink:0">${bkBadge}${rvBadge}<img class="list-thumb" src="${esc(s.photos[0].url)}" alt="" loading="lazy"></div>`
+            ? `<div style="position:relative;flex-shrink:0">${bkBadge}${rvBadge}<img class="list-thumb" ${photoSrc(s.photos[0].url, 62, 62)} alt=""></div>`
             : `<div class="list-thumb-ph" style="position:relative">${bkBadge}${rvBadge}${ic('glass')}</div>`;
         return `${_divider}<div class="list-item" onclick="showDetail('${s.id}')">
       ${thumb}
@@ -3109,7 +3109,7 @@ function restoreReviewDraft(id) {
 }
 function photoStripHTML(s) {
   const admin = cur && cur.role === 'admin';
-  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img src="${esc(p.url)}" onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">${ic('delete-full')}</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? ic('cover-full') + ' Cover' : ic('cover') + ' Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? ic('like-full') : ic('like')}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet. Be the first to add one!</div>';
+  return s.photos && s.photos.length ? s.photos.map((p, i) => `<div style="position:relative"><img ${photoSrc(p.url, 120, 90)} onclick="viewPhoto('${s.id}',${i},this)" style="width:100%;height:90px;object-fit:cover;border-radius:6px;cursor:pointer">${cur && (p.uploaded_by === cur.id || cur.role === 'admin') ? `<button onclick="deletePhoto('${p.id}','${jsStr(p.path)}','${s.id}')" title="Delete photo" aria-label="Delete photo" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0;cursor:pointer;line-height:20px;text-align:center">${ic('delete-full')}</button>` : ''}${admin ? `<button onclick="adminSetCover('${s.id}','${jsStr(p.url)}')" style="position:absolute;bottom:3px;left:3px;background:${s.cover_photo_url === p.url ? 'var(--gold)' : 'rgba(0,0,0,.55)'};color:${s.cover_photo_url === p.url ? '#000' : '#fff'};border:none;border-radius:8px;font-size:10px;font-weight:700;padding:2px 5px;cursor:pointer;line-height:1.4">${s.cover_photo_url === p.url ? ic('cover-full') + ' Cover' : ic('cover') + ' Cover'}</button>` : ''}<button onclick="event.stopPropagation();likePhoto('${p.id}','${s.id}')" title="Like photo" style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:12px;font-size:11px;font-weight:700;padding:2px 7px;cursor:pointer;line-height:1.4">${cur && p.likes && p.likes.includes(cur.id) ? ic('like-full') : ic('like')}${p.likes && p.likes.length ? ' ' + p.likes.length : ''}</button>  </div>`).join('') : '<div style="grid-column:1/4;color:var(--muted);font-size:13px;padding:6px 0">No photos yet. Be the first to add one!</div>';
 }
 async function showDetail(id) {
   clearEditPin();
@@ -3875,6 +3875,62 @@ async function uploadPhoto(spotId) {
   );
 }
 
+/* ── PHOTO SIZES ──
+   Each spot photo is stored twice: the large one (about 1280px) at its path
+   and a thumbnail (about 400px) in a thumbs/ folder next to it, e.g.
+   s123/abc.jpg and s123/thumbs/abc.jpg. Everything shows the thumbnail except
+   the full-screen photo viewer. A thumbnail that's missing (a photo added by
+   an older version of the app) falls back to the large one, once. Profile
+   pictures are already small (about 400px) and have one size. New files are
+   cached for a year: they never change, a new photo gets a new name. */
+const PHOTO_PUBLIC = '/storage/v1/object/public/spot-photos/';
+const PHOTO_CACHE = '31536000';
+function thumbPath(path) {
+  const i = path.lastIndexOf('/');
+  return path.slice(0, i + 1) + 'thumbs/' + path.slice(i + 1);
+}
+function thumbUrl(url) {
+  if (typeof url !== 'string' || !url) return '';
+  const k = url.indexOf(PHOTO_PUBLIC);
+  if (k < 0) return url;
+  const rest = url.slice(k + PHOTO_PUBLIC.length);
+  if (/^avatars\//.test(rest) || /(^|\/)thumbs\//.test(rest)) return url;
+  return url.slice(0, k + PHOTO_PUBLIC.length) + thumbPath(rest);
+}
+// <img> attributes for a photo's thumbnail: its src, the large one to fall
+// back on, its size, and lazy loading unless it's on screen straight away.
+function photoSrc(url, w, h, eager) {
+  const t = thumbUrl(url);
+  return (
+    'src="' +
+    esc(t) +
+    '"' +
+    (t !== url ? ' data-full="' + esc(url) + '"' : '') +
+    ' width="' +
+    w +
+    '" height="' +
+    h +
+    '"' +
+    (eager ? '' : ' loading="lazy"') +
+    ' decoding="async"'
+  );
+}
+document.addEventListener(
+  'error',
+  (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.dataset || !img.dataset.full) return;
+    const full = img.dataset.full;
+    delete img.dataset.full; // only once
+    img.src = full;
+  },
+  true,
+);
+// The storage paths of a photo: the large one and its thumbnail.
+function photoPaths(path) {
+  return path && !/^avatars\//.test(path) && !/(^|\/)thumbs\//.test(path) ? [path, thumbPath(path)] : path ? [path] : [];
+}
+
 function compressImage(file, maxPx = 1280, startQ = 0.75, targetKB = 900) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -3939,22 +3995,21 @@ async function proceedUpload() {
         'That image is very large (max 25 MB). Please pick a smaller one.',
       );
     showToast(ic('wait', 'ic-spin') + ' Optimising photo…', 8000);
-    let upload;
+    // Two sizes (see PHOTO SIZES): the large one, and a thumbnail.
+    let upload, thumb;
     try {
       upload = await compressImage(file, 1280, 0.75, 900);
+      thumb = await compressImage(file, 400, 0.7, 60);
     } catch (err) {
       return showToast('Could not process that image. Please try another.');
     }
     const path = spotId + '/' + cur.id + '_' + Date.now() + '.jpg';
     showToast(ic('wait', 'ic-spin') + ' Uploading photo…', 10000);
-    const { error: upErr } = await db.storage
-      .from('spot-photos')
-      .upload(path, upload, {
-        contentType: 'image/jpeg',
-        upsert: false,
-        cacheControl: '2592000',
-      });
+    const opts = { contentType: 'image/jpeg', upsert: false, cacheControl: PHOTO_CACHE };
+    const { error: upErr } = await db.storage.from('spot-photos').upload(path, upload, opts);
     if (upErr) return showToast('Upload failed: ' + upErr.message);
+    // Without its thumbnail the photo still works: it falls back to the large one.
+    await db.storage.from('spot-photos').upload(thumbPath(path), thumb, opts);
     const {
       data: { publicUrl },
     } = db.storage.from('spot-photos').getPublicUrl(path);
@@ -3969,7 +4024,7 @@ async function proceedUpload() {
       .select()
       .single();
     if (dbErr) {
-      await db.storage.from('spot-photos').remove([path]);
+      await db.storage.from('spot-photos').remove(photoPaths(path));
       return showToast('Save failed: ' + dbErr.message);
     }
     const spot = byId(spotId);
@@ -3993,7 +4048,7 @@ async function proceedUpload() {
 
 async function deletePhoto(photoId, path, spotId) {
   if (!confirm('Delete this photo?')) return;
-  const { error: stErr } = await db.storage.from('spot-photos').remove([path]);
+  const { error: stErr } = await db.storage.from('spot-photos').remove(photoPaths(path));
   const { error: dbErr } = await db.from('photos').delete().eq('id', photoId);
   if (dbErr) return alert('Error: ' + dbErr.message);
   const spot = byId(spotId);
@@ -4176,8 +4231,8 @@ function lbAnimateOpen(origin) {
           ),
     );
   };
-  // The full photo's size is only known once it has loaded (usually at once:
-  // it is the same file as the thumbnail).
+  // The photo's size is only known once it has loaded (usually at once: the
+  // viewer starts with the thumbnail that was tapped, see renderLightbox).
   if (img.complete && img.naturalWidth) grow();
   else {
     img.style.visibility = 'hidden';
@@ -4237,7 +4292,25 @@ function lbAnimateClose(done) {
 }
 function renderLightbox() {
   const p = _lbPhotos[_lbIdx];
-  document.getElementById('lbImg').src = p.url || p;
+  // The thumbnail first (already loaded, so it shows at once), then the large
+  // photo as soon as it has arrived. The viewer is the only place it loads.
+  const img = document.getElementById('lbImg');
+  const full = p.url || p;
+  const t = thumbUrl(full);
+  if (t !== full) {
+    img.dataset.full = full; // no thumbnail yet: straight to the large one
+    img.src = t;
+    const big = new Image();
+    big.onload = () => {
+      if (_lbPhotos[_lbIdx] !== p) return;
+      delete img.dataset.full;
+      if (img.getAttribute('src') !== full) img.src = full;
+    };
+    big.src = full;
+  } else {
+    delete img.dataset.full;
+    img.src = full;
+  }
   document.getElementById('lbCounter').textContent =
     `${_lbIdx + 1} / ${_lbPhotos.length}`;
   document.getElementById('lbCaption').textContent = p.caption || '';
@@ -4635,9 +4708,9 @@ async function showListDetail(listId) {
         .map(({ spot: s }, i) => {
           const th =
             s.photos && s.photos.length
-              ? '<img class="list-thumb" src="' +
-                esc(s.photos[0].url) +
-                '" alt="" loading="lazy">'
+              ? '<img class="list-thumb" ' +
+                photoSrc(s.photos[0].url, 62, 62) +
+                ' alt="">'
               : '<div class="list-thumb-ph">' + ic('glass-full') + '</div>';
           const av = spotAvg(s);
           const avHtml = av
@@ -7343,9 +7416,9 @@ function showSaved() {
       .map(function (s) {
         var th =
           s.photos && s.photos.length
-            ? '<img class="list-thumb" src="' +
-              esc(s.photos[0].url) +
-              '" alt="" loading="lazy">'
+            ? '<img class="list-thumb" ' +
+              photoSrc(s.photos[0].url, 62, 62) +
+              ' alt="">'
             : '<div class="list-thumb-ph">\u{1F37A}</div>';
         var av = spotAvg(s);
         var avHtml = av
@@ -7705,9 +7778,9 @@ async function showProfile(uid) {
               : '';
             const th =
               s.photos && s.photos.length
-                ? '<img class="list-thumb" src="' +
-                  esc(s.photos[0].url) +
-                  '" alt="" loading="lazy">'
+                ? '<img class="list-thumb" ' +
+                  photoSrc(s.photos[0].url, 62, 62) +
+                  ' alt="">'
                 : '<div class="list-thumb-ph">' + ic('glass') + '</div>';
             return (
               '<div class="list-item" onclick="showDetail(\'' +
@@ -7826,7 +7899,7 @@ async function showProfile(uid) {
             .map((s) => {
               const thumb =
                 s.photos && s.photos.length
-                  ? `<img class="list-thumb" src="${esc(s.photos[0].url)}" alt="" loading="lazy">`
+                  ? `<img class="list-thumb" ${photoSrc(s.photos[0].url, 62, 62)} alt="">`
                   : `<div class="list-thumb-ph">${ic('glass')}</div>`;
               return `<div class="list-item" onclick="showDetail('${s.id}')">${thumb}
         <div class="list-text"><h3>${spotTitleHTML(s)}${s.verified ? ' <span class="chip verified" style="font-size:10px" aria-label="Verified">' + ic('verified-cut') + '</span>' : ''}</h3>
@@ -7883,9 +7956,9 @@ async function showProfile(uid) {
           .map((s) => {
             const th =
               s.photos && s.photos.length
-                ? '<img class="list-thumb" src="' +
-                  esc(s.photos[0].url) +
-                  '" alt="" loading="lazy">'
+                ? '<img class="list-thumb" ' +
+                  photoSrc(s.photos[0].url, 62, 62) +
+                  ' alt="">'
                 : '<div class="list-thumb-ph">\u{1F37A}</div>';
             const av = spotAvg(s);
             const avHtml = av
@@ -7967,7 +8040,7 @@ async function changeAvatar() {
     const fpath = 'avatars/' + cur.id + '_' + Date.now() + '.jpg';
     const { error: upErr } = await db.storage
       .from('spot-photos')
-      .upload(fpath, up, { contentType: 'image/jpeg', upsert: false });
+      .upload(fpath, up, { contentType: 'image/jpeg', upsert: false, cacheControl: PHOTO_CACHE });
     if (upErr) return showToast('Upload failed: ' + upErr.message);
     const {
       data: { publicUrl },
@@ -9001,14 +9074,12 @@ function showLostSpots() {
   } else {
     html += lost
       .map((s) => {
-        const th = esc(
-          coverUrl(s) ||
-            (s.photos && s.photos.length ? s.photos[0].url : ''),
-        );
+        const th =
+          coverUrl(s) || (s.photos && s.photos.length ? s.photos[0].url : '');
         const thumb = th
-          ? '<img class="list-thumb" src="' +
-            th +
-            '" alt="" style="filter:grayscale(1)">'
+          ? '<img class="list-thumb" ' +
+            photoSrc(th, 62, 62) +
+            ' alt="" style="filter:grayscale(1)">'
           : '<div class="list-thumb-ph">' + ic('candle-full') + '</div>';
         const best = [...(s.reviews || [])]
           .filter((r) => r.txt)
@@ -10198,9 +10269,9 @@ async function showWhatsNew() {
     top
       .map((ev) => {
         const thumb = ev.thumb
-          ? '<img class="list-thumb" src="' +
-            esc(ev.thumb) +
-            '" alt="" loading="lazy">'
+          ? '<img class="list-thumb" ' +
+            photoSrc(ev.thumb, 62, 62) +
+            ' alt="">'
           : '<div class="list-thumb-ph">' + ev.icon + '</div>';
         const ago = ev.t ? timeAgo(new Date(ev.t).toISOString()) : '';
         const au = isFormer(ev.author)
@@ -12968,7 +13039,7 @@ function renderAdmin(tab) {
           (
             p,
           ) => `<div style="position:relative;border:2px solid var(--red);border-radius:8px;overflow:hidden">
-        <img src="${esc(p.url)}" style="width:100%;height:90px;object-fit:cover;display:block">
+        <img ${photoSrc(p.url, 120, 90)} style="width:100%;height:90px;object-fit:cover;display:block">
         <div style="padding:4px 6px;background:#fff3f3;font-size:11px;color:var(--muted)">Spot: ${esc(spotAdminName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
         <div style="padding:4px 6px;display:flex;gap:4px;flex-wrap:wrap">
           <button class="btn-line btn-sm" style="font-size:11px" onclick="adminUnflagPhoto('${p.id}')" title="Unflag this photo">${ic('confirm')} Keep</button>
@@ -12989,7 +13060,7 @@ function renderAdmin(tab) {
           (
             p,
           ) => `<div style="position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden">
-        <img src="${esc(p.url)}" style="width:100%;height:90px;object-fit:cover;display:block;cursor:pointer" onclick="window.open('${jsStr(storageUrl(p.url))}')">
+        <img ${photoSrc(p.url, 120, 90)} style="width:100%;height:90px;object-fit:cover;display:block;cursor:pointer" onclick="window.open('${jsStr(storageUrl(p.url))}')">
         <div style="padding:4px 6px;font-size:11px;color:var(--muted)">${esc(spotAdminName(d.spots.find((s) => s.id === p.spot_id)) || '?')}</div>
         <div style="padding:4px 6px;display:flex;gap:4px">
           <button class="btn-line btn-sm" style="font-size:11px;color:var(--orange)" onclick="adminFlagPhoto('${p.id}')" title="Flag for review">${ic('report')} Flag</button>
@@ -13451,7 +13522,12 @@ async function adminRemoveUser(uid, name) {
   // Photo files first: deleting database rows alone would leave them in storage.
   const files = await db.rpc('account_file_paths', { p_target: uid });
   if (files.error) return alert('Error: ' + files.error.message);
-  const paths = (files.data || []).map((x) => (typeof x === 'string' ? x : Object.values(x)[0]));
+  // Each photo's thumbnail too (see PHOTO SIZES).
+  const paths = [
+    ...new Set(
+      (files.data || []).flatMap((x) => photoPaths(typeof x === 'string' ? x : Object.values(x)[0])),
+    ),
+  ];
   for (let i = 0; i < paths.length; i += 100) {
     const { error: stErr } = await db.storage.from('spot-photos').remove(paths.slice(i, i + 100));
     if (stErr) return alert('Could not remove their photo files: ' + stErr.message);
@@ -13492,7 +13568,7 @@ async function adminUnflagPhoto(id) {
 }
 async function adminDeletePhoto(id, path) {
   if (!confirm('Permanently delete this photo?')) return;
-  await db.storage.from('spot-photos').remove([path]);
+  await db.storage.from('spot-photos').remove(photoPaths(path));
   const { error } = await db.from('photos').delete().eq('id', id);
   if (error) return alert('Error: ' + error.message);
   adminData.photos = adminData.photos.filter((x) => x.id !== id);
@@ -13723,7 +13799,7 @@ function contentReportsHTML(list) {
       const prevUrl = esc(storageUrl(rp.preview));
       const prev = isPhoto
         ? prevUrl
-          ? `<a href="${prevUrl}" target="_blank"><img src="${prevUrl}" style="width:56px;height:56px;object-fit:cover;border-radius:8px"></a>`
+          ? `<a href="${prevUrl}" target="_blank"><img ${photoSrc(storageUrl(rp.preview), 56, 56)} style="width:56px;height:56px;object-fit:cover;border-radius:8px"></a>`
           : '<i>(photo link not shown)</i>'
         : `<div style="font-size:12px;max-width:230px">${esc((rp.preview || '').slice(0, 160)) || '<i>(empty)</i>'}</div>`;
       return `<tr>
@@ -13769,7 +13845,7 @@ async function adminRemoveReportedContent(id) {
       .eq('id', rp.content_id));
   } else if (rp.content_type === 'photo') {
     if (rp.content_path)
-      await db.storage.from('spot-photos').remove([rp.content_path]);
+      await db.storage.from('spot-photos').remove(photoPaths(rp.content_path));
     ({ error } = await db.from('photos').delete().eq('id', rp.content_id));
   }
   if (error) return alert('Error: ' + error.message);
@@ -14668,7 +14744,7 @@ async function showWrapped() {
       st.topSpot.id +
       '\')">' +
       (st.topSpot.photos && st.topSpot.photos.length
-        ? '<img class="list-thumb" src="' + esc(st.topSpot.photos[0].url) + '" alt="" loading="lazy">'
+        ? '<img class="list-thumb" ' + photoSrc(st.topSpot.photos[0].url, 62, 62) + ' alt="">'
         : '<div class="list-thumb-ph">' + ic('checkin-full') + '</div>') +
       '<div class="list-text"><h3>' +
       esc(spotTitle(st.topSpot)) +
@@ -15685,7 +15761,12 @@ async function submitDeleteAccount() {
     busy(false);
     return delErr('Something went wrong. Please try again.');
   }
-  const paths = (files.data || []).map((x) => (typeof x === 'string' ? x : Object.values(x)[0]));
+  // Each photo's thumbnail too (see PHOTO SIZES).
+  const paths = [
+    ...new Set(
+      (files.data || []).flatMap((x) => photoPaths(typeof x === 'string' ? x : Object.values(x)[0])),
+    ),
+  ];
   for (let i = 0; i < paths.length; i += 100) {
     const { error } = await db.storage.from('spot-photos').remove(paths.slice(i, i + 100));
     if (error) {

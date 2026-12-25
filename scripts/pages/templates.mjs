@@ -255,7 +255,7 @@ export function spotPage(v, ctx) {
     ? `<section aria-labelledby="ph"><h2 class="s" id="ph">Photos</h2><div class="gal">${photos
         .map(
           (p, i) =>
-            `<img src="${esc(p.url)}" alt="${esc(p.caption ? p.caption : 'Photo ' + (i + 1) + ' of ' + v.title)}" width="${i ? 300 : 600}" height="${i ? 150 : 308}" loading="lazy" decoding="async">`,
+            `<img src="${esc(p.thumb || p.url)}" alt="${esc(p.caption ? p.caption : 'Photo ' + (i + 1) + ' of ' + v.title)}" width="${i ? 300 : 600}" height="${i ? 150 : 308}" loading="lazy" decoding="async">`,
         )
         .join('')}</div><p class="small muted" style="margin:8px 0 0">${s.photos.length} photo${s.photos.length === 1 ? '' : 's'} from members · <a href="${appLink}">See them all in Bác Hơi</a></p></section>`
     : '';
@@ -427,8 +427,8 @@ ${nearHTML}
     title,
     description,
     canonical: v.url,
-    image: v.cover,
-    imageAlt: v.cover ? 'Photo of ' + v.title : '',
+    image: v.coverFull,
+    imageAlt: v.coverFull ? 'Photo of ' + v.title : '',
     jsonld: ld,
     body,
     icons: used,
