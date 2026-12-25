@@ -3371,6 +3371,159 @@ details[open] .quest-box {
 :where(html.lay-desk) #pwaPrompt{
   bottom: 24px;
 }
+/* In-app browser banner (Zalo, Facebook...): just below the header (top is
+   set from the header's height in inappBannerFit; this is the fallback), over
+   the welcome card too (that moves down to clear it), under popups. Dark in
+   both themes, like the install banner. */
+#inappBanner {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  box-sizing: border-box;
+  background: var(--nav-bg);
+  color: #f6f1e7;
+  border-radius: var(--r-lg);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: var(--sh-lg);
+  padding: 10px 10px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 2900;
+  animation: iabIn var(--t-enter) var(--ease);
+}
+@keyframes iabIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+}
+#inappBanner .iab-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#inappBanner .iab-ico .ic {
+  width: 22px;
+  height: 22px;
+  color: var(--gold);
+  display: block;
+}
+#inappBanner .iab-text {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+#inappBanner .iab-x {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-pill, 999px);
+  color: #f6f1e7;
+  cursor: pointer;
+}
+#inappBanner .iab-x .ic {
+  width: 18px;
+  height: 18px;
+}
+#inappBanner .iab-x:active {
+  background: rgba(246, 241, 231, 0.12);
+}
+#inappBanner .iab-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  margin-right: 4px;
+  border-radius: var(--r-md);
+  background: var(--gold);
+  color: var(--nav-bg);
+  border: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+#inappBanner .iab-steps {
+  display: none;
+  margin-right: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#inappBanner .iab-steps.show {
+  display: block;
+}
+#inappBanner .iab-steps .inst-key {
+  display: inline-flex;
+  vertical-align: middle;
+  color: #f6f1e7;
+  background: rgba(246, 241, 231, 0.14);
+  border-color: rgba(246, 241, 231, 0.25);
+}
+/* --iab-h: the banner's bottom edge, set by inappBannerFit. */
+html.iab-on #welcomeOverlay {
+  padding-top: calc(var(--iab-h, 0px) + 12px);
+}
+
+/* "Drag me to the door": a label over the add pin, and one small bounce. */
+.pin-hint {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: var(--nav-bg);
+  color: #f6f1e7;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--sh-md);
+  pointer-events: none;
+  animation: pinHintIn var(--t-enter) var(--ease);
+}
+.pin-hint::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: var(--nav-bg);
+}
+@keyframes pinHintIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+.bia-pin.pin-bounce {
+  animation: pinBounce 0.6s var(--ease);
+}
+@keyframes pinBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-14px);
+  }
+  60% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-4px);
+  }
+}
 
 
 /* toolbar buttons that live only on desktop (mobile uses island/menu) */

@@ -8,6 +8,17 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.44.3 (2026-12-25, cache v152)
+
+**Added**
+- **"Opened in Zalo?" banner.** Opened inside Zalo, Facebook, Messenger, Instagram or TikTok's built-in browser, a small banner just below the top bar suggests Chrome (Safari on iPhone) for the full app. On Android, "Open in Chrome" opens it straight in Chrome; on iPhone (or if Chrome doesn't open) it copies the link and shows that app's steps. Once closed with ×, it doesn't come back on that device. Never shown in a normal browser or the installed app.
+- **"Drag me to the door".** When a Google Maps link or address search only finds the area, the pin bounces once and a label over it says "Drag me to the door" until the pin is moved. The bounce follows the Animations setting.
+
+**Changed**
+- TikTok's built-in browser is now recognised by the install steps too, with its own "Open in browser" step.
+
+---
+
 ## v0.44.2 (2026-12-24, cache v151)
 
 **Changed**

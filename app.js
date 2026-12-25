@@ -216,7 +216,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.44.2';
+const APP_VERSION = '0.44.3';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -5485,6 +5485,43 @@ function placeAddPin(lat, lng) {
     addPinMoved(p.lat, p.lng);
   });
 }
+// "Drag me to the door": when a map link or search only found the area, the
+// pin bounces once and a label sits over it until the pin is moved. Moving it
+// by tapping the map makes a new pin, which has no label. The bounce follows
+// the Animations setting (the global motion guard).
+function pinDragHint() {
+  const m = tmpMarker;
+  if (!m) return;
+  let moved = false;
+  m.once('dragstart', () => {
+    moved = true;
+    const el = m.getElement && m.getElement();
+    const tip = el && el.querySelector('.pin-hint');
+    if (tip) tip.remove();
+  });
+  const h = document.documentElement.classList;
+  const calm =
+    h.contains('motion-off') ||
+    (!h.contains('motion-on') && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // After the map has flown there (wherePickPoint and pdsPlace fly for 0.8s).
+  setTimeout(
+    () => {
+      if (moved || tmpMarker !== m) return;
+      const el = m.getElement && m.getElement();
+      const pin = el && el.querySelector('.add-pin');
+      if (!pin || el.querySelector('.pin-hint')) return;
+      const tip = document.createElement('div');
+      tip.className = 'pin-hint';
+      tip.setAttribute('role', 'status');
+      tip.textContent = 'Drag me to the door';
+      el.appendChild(tip);
+      pin.classList.remove('pin-bounce');
+      void pin.offsetWidth; // restart the bounce
+      pin.classList.add('pin-bounce');
+    },
+    calm ? 0 : 900,
+  );
+}
 function addPinMoved(lat, lng) {
   window._pinChecked = true;
   if (document.getElementById('pinDropBanner')) {
@@ -5736,6 +5773,7 @@ function whereSearchHTML() {
 function whereNote(msg) {
   const el = document.getElementById('whereNote');
   if (el) el.textContent = msg || '';
+  if (msg === AREA_NOTE) pinDragHint();
 }
 function whereClose() {
   const list = document.getElementById('whereList'),
@@ -6231,6 +6269,7 @@ function pdsHTML() {
 function pdsNote(msg) {
   const el = document.getElementById('pdsNote');
   if (el) el.textContent = msg || '';
+  if (msg === AREA_NOTE) pinDragHint();
 }
 function pdsClose() {
   const list = document.getElementById('pdsList'),
@@ -6666,6 +6705,7 @@ function shareAddSpot(pl) {
   saveAddDraft();
   setTimeout(() => reverseGeocode(pl.lat, pl.lng), 100);
   showToast(pl.approx ? AREA_NOTE : 'Pin placed from the shared link. Drag it if it needs adjusting.');
+  if (pl.approx) pinDragHint();
 }
 // Fills the address and place from the pin, but never over what someone typed:
 // only when the field is empty or still holds the last auto-filled value.
@@ -12335,6 +12375,7 @@ function hideSplash() {
     s.classList.add('hide');
     setTimeout(function () {
       if (s.parentNode) s.parentNode.removeChild(s);
+      inappBannerShow();
     }, 550);
   }, wait);
 }
@@ -16375,7 +16416,7 @@ const INSTALL_TEXT = {
     en: 'The menu usually has **Add to home screen**, but the icon may open in that browser rather than as an app. For the full app, open bachoi.app in Chrome.',
     vi: 'Menu thường có **Thêm vào màn hình chính**, nhưng biểu tượng có thể mở bằng trình duyệt đó chứ không phải như một ứng dụng. Để có ứng dụng đầy đủ, hãy mở bachoi.app bằng Chrome.',
   },
-  // D. Inside Zalo, Facebook, Messenger or Instagram
+  // D. Inside Zalo, Facebook, Messenger, Instagram or TikTok
   inappTitle: { en: 'Open Bác Hơi in your browser', vi: 'Mở Bác Hơi bằng trình duyệt' },
   inappBody: {
     en: 'You’re inside {app}, which can’t install apps. Open this page in Safari or Chrome, then install it from there.',
@@ -16402,6 +16443,10 @@ const INSTALL_TEXT = {
   inInstagram: {
     en: 'Tap {dots} at the top right, then **Open in external browser**.',
     vi: 'Bấm {dots} ở góc trên bên phải, rồi chọn **Mở bằng trình duyệt ngoài**.',
+  },
+  inTikTok: {
+    en: 'Tap {dots} at the top right, then **Open in browser**.',
+    vi: 'Bấm {dots} ở góc trên bên phải, rồi chọn **Mở bằng trình duyệt**.',
   },
   inOther: {
     en: 'Tap **Copy link**, open Safari or Chrome, and paste it in the address bar.',
@@ -16460,7 +16505,9 @@ function installEnv() {
         ? 'Facebook'
         : /Instagram/.test(ua)
           ? 'Instagram'
-          : '';
+          : /musical_ly|BytedanceWebview|TikTok|trill_\d/i.test(ua)
+            ? 'TikTok'
+            : '';
   if (inApp) return { kind: 'inapp', app: inApp, android, ios };
   if (android && _installPrompt) return { kind: 'prompt' };
   if (android) {
@@ -16521,7 +16568,7 @@ function installStepsHTML(env) {
         cant
       );
     case 'inapp': {
-      const how = { Zalo: 'inZalo', Facebook: 'inFacebook', Messenger: 'inMessenger', Instagram: 'inInstagram' }[env.app] || 'inOther';
+      const how = inappHowKey(env.app);
       return (
         '<div class="inst-card">' +
         '<div class="inst-card-title">' +
@@ -16551,6 +16598,18 @@ function installStepsHTML(env) {
       return '<div id="instQr" class="inst-qr"></div><p class="inst-lead inst-center">' + esc(itx('qr')) + '</p>';
   }
 }
+// Which "how to leave this app" line fits (the sheet and the top banner).
+function inappHowKey(app) {
+  return (
+    {
+      Zalo: 'inZalo',
+      Facebook: 'inFacebook',
+      Messenger: 'inMessenger',
+      Instagram: 'inInstagram',
+      TikTok: 'inTikTok',
+    }[app] || 'inOther'
+  );
+}
 // Opens this page straight in Chrome on Android.
 function chromeIntentUrl() {
   return (
@@ -16561,9 +16620,10 @@ function chromeIntentUrl() {
     '#Intent;scheme=https;package=com.android.chrome;end'
   );
 }
-function installCopyLink() {
+// quiet: no toast (the in-app banner says "Link copied." itself).
+function installCopyLink(quiet) {
   const url = location.origin + location.pathname + location.search;
-  const done = () => showToast(esc(itx('copied')));
+  const done = () => quiet || showToast(esc(itx('copied')));
   if (navigator.clipboard && navigator.clipboard.writeText)
     navigator.clipboard.writeText(url).then(done, () => copyFallback(url, done));
   else copyFallback(url, done);
@@ -16635,6 +16695,7 @@ function installPicker() {
     ['inapp:Facebook', 'Facebook'],
     ['inapp:Messenger', 'Messenger'],
     ['inapp:Instagram', 'Instagram'],
+    ['inapp:TikTok', 'TikTok'],
     ['desktop', itx('desktopName')],
   ];
   const box = document.querySelector('#modal .inst');
@@ -16750,3 +16811,80 @@ window.addEventListener('appinstalled', () => {
   } catch (e) {}
   if (!seen) setTimeout(() => showToast(ic('success-full') + ' ' + esc(itx('done')), 5000), 2500);
 })();
+
+/* ── IN-APP BROWSER BANNER ──
+   Opened inside Zalo, Facebook, Messenger, Instagram or TikTok (installEnv's
+   "inapp"), a small banner at the top suggests the real browser. Android opens
+   Chrome straight away (the same intent link as the install sheet); iPhone, or
+   Android if Chrome didn't open, copies the link and shows that app's steps.
+   It shows after the splash, and once × is tapped never again on this device.
+   Never in a normal browser or the installed app. */
+const INAPP_BANNER_KEY = 'bhInappBanner';
+function inappBannerShow() {
+  const env = installEnv();
+  if (env.kind !== 'inapp' || document.getElementById('inappBanner')) return;
+  try {
+    if (localStorage.getItem(INAPP_BANNER_KEY)) return;
+  } catch (e) {}
+  const browser = env.ios ? 'Safari' : 'Chrome';
+  const el = document.createElement('div');
+  el.id = 'inappBanner';
+  el.setAttribute('role', 'region');
+  el.setAttribute('aria-label', 'Open in ' + browser);
+  el.innerHTML =
+    '<div class="iab-row"><span class="iab-ico">' +
+    ic('link') +
+    '</span><span class="iab-text">Opened in ' +
+    esc(env.app) +
+    '? Open in ' +
+    browser +
+    ' for the full app</span>' +
+    '<button type="button" class="iab-x" aria-label="Close" onclick="inappBannerClose()">' +
+    ic('close') +
+    '</button></div>' +
+    (env.android
+      ? '<a class="iab-go" href="' + esc(chromeIntentUrl()) + '" onclick="inappBannerWent()">Open in Chrome</a>'
+      : '<button type="button" class="iab-go" onclick="inappBannerSteps()">Open in ' + browser + '</button>') +
+    '<div class="iab-steps" id="inappSteps" aria-live="polite"></div>';
+  document.body.appendChild(el);
+  inappBannerFit();
+}
+// Copies the link and shows how to leave this app for the browser.
+function inappBannerSteps() {
+  const box = document.getElementById('inappSteps');
+  if (!box) return;
+  const env = installEnv();
+  installCopyLink(true);
+  box.innerHTML = '<b>Link copied.</b> ' + itxHTML(itx(inappHowKey(env.app)));
+  box.classList.add('show');
+  inappBannerFit();
+}
+// Android: if Chrome didn't open (still here a moment later), offer the steps.
+function inappBannerWent() {
+  setTimeout(() => {
+    if (document.visibilityState === 'visible') inappBannerSteps();
+  }, 1500);
+}
+function inappBannerClose() {
+  try {
+    localStorage.setItem(INAPP_BANNER_KEY, '1');
+  } catch (e) {}
+  const el = document.getElementById('inappBanner');
+  if (el) el.remove();
+  document.documentElement.classList.remove('iab-on');
+}
+// Just below the header, so the logo, Sign in and the menu stay usable; the
+// welcome card moves down to clear it.
+function inappBannerFit() {
+  const el = document.getElementById('inappBanner');
+  if (!el) return;
+  const hd = document.querySelector('header');
+  const below = hd && hd.offsetHeight ? hd.getBoundingClientRect().bottom : 0;
+  if (below > 0) el.style.top = Math.round(below + 8) + 'px';
+  const h = document.documentElement;
+  h.style.setProperty('--iab-h', Math.round(el.getBoundingClientRect().bottom) + 'px');
+  h.classList.add('iab-on');
+}
+// After the splash (hideSplash calls it); a fallback in case that never comes.
+setTimeout(inappBannerShow, 8000);
+window.addEventListener('resize', inappBannerFit);
