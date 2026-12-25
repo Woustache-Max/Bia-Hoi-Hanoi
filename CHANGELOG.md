@@ -8,6 +8,19 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.46.0 (2026-12-25, cache v154)
+
+**Added**
+- **Menu photos.** Each spot now has Photos and Menu tabs. In the Menu tab, "Add a menu photo" shows a quick tip (hold the phone straight over the menu, whole page in the frame, no flash glare) before you pick the photo. Menu photos show newest first with the day they were added, and any older than six months say "May be out of date".
+- **Move a photo between Photos and Menu.** In the full-screen viewer, whoever added a photo (or an admin) can tap "Move to Menu" or "Move to Photos", with Undo. If the cover photo moves to Menu, the spot picks a new top photo.
+- **Menu on spot pages.** Each spot's page has a Menu section with its latest menu photos and dates, linking straight to the Menu tab in Bác Hơi.
+
+**Changed**
+- Menu photos don't take part in Photo of the Month, and are never a spot's cover.
+- Menu photos get the same three sizes as other photos, so they stay light to load.
+
+---
+
 ## v0.45.0 (2026-12-25, cache v153)
 
 **Changed**
