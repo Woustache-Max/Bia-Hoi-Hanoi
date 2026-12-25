@@ -8,6 +8,20 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.45.0 (2026-12-25, cache v153)
+
+**Changed**
+- **Photos load much faster and use far less data.** Every photo now comes in three sizes: a small one (about 400px) for lists, map cards, the photo strip and spot pages; a middle one (about 800px) for the big photo at the top of a spot and the cover on its page; and the full one, which only loads when you open a photo full screen. A typical visit now downloads about 0.7 MB of photos instead of about 17 MB, and a spot page about 0.1 MB instead of 2.7 MB.
+- The full-screen viewer opens at once with the photo you tapped, then sharpens when the full one arrives.
+- Photos and profile pictures are now kept in your phone's cache for a year, so they don't download again.
+
+**Ops**
+- Existing photos got their small and middle sizes, and 44 very large older photos and profile pictures were shrunk to the app's usual size (60 MB of photos down to about 15 MB in all). Links didn't change.
+- Deleting a photo, or an account, removes every size.
+- Automated tests and screenshots never download real photos.
+
+---
+
 ## v0.44.3 (2026-12-25, cache v152)
 
 **Added**
