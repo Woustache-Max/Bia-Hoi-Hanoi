@@ -93,6 +93,14 @@ Besides the app, every spot has its own static page at `/spot/<slug>/`, every pr
 - In the app, Share on a spot uses the spot's page link once `data/slugs.json` has it; `?spot=ID` links keep working. `/?place=<province>` and `/?place=<province>/<place>` (from the place pages) open the map on that province or place, as does the older `/?area=<slug>` (for this visit only).
 - The rating and review rules on the pages mirror `countedReviews`, `scoredReviews` and `spotAvg` in `app.js`; change them together.
 
+## 7b. Table sticker addresses
+`/s/` and `/s/gold/`, `/s/cream/`, `/s/green/` are the addresses behind the table stickers' QR codes. Each is a tiny page (`s/<code>/index.html`, identical apart from `CODE`) that shows the first moment of the splash (its colour and bubbles, no text), loads the same Cloudflare Web Analytics beacon as the app, and opens the app with `location.replace('/')` once the beacon's page view has gone (it watches the beacon's request finish, or its `sendBeacon`), or after 1.5 s at most, or at once if the beacon is blocked. So each sticker shows in Cloudflare as its own path, Back never returns to it, and the address bar ends at `bachoi.app/`.
+
+- `/s/gold` (no slash) gets GitHub Pages' 301 to `/s/gold/`. Capitals (`/S/GOLD`) and unknown codes (`/s/xyz`) reach `404.html`, whose first script sends them on to the right page (`/s/` for an unknown code).
+- The pages are `noindex`, never in the sitemap, and not blocked in `robots.txt` (so the `noindex` can be read).
+- The service worker never caches them and always fetches them from the network; offline it opens the app.
+- A new sticker: copy `s/gold/` to `s/<code>/`, change `CODE`, and add the code to the list in `404.html`.
+
 ## 8. Capacity notes
 On the Supabase free tier the practical limits are **photo storage (1 GB)** and **monthly egress (5 GB)** — not the database (text data is tiny). Client-side image compression and the thumbnails are what keep both in check. Storage photos are served through Supabase's CDN, which counts as **Cached Egress** (its own 5 GB a month). See `STATUS-AND-ROADMAP.md` for the plan to move to a paid tier + custom domain + Cloudflare when traffic grows.
 

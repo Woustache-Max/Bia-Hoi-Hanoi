@@ -2,6 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>
+// A table sticker's address typed in capitals (/S/GOLD, as some QR readers
+// send it) or with a code we don't know (/s/xyz): on to the sticker page,
+// which counts the visit and opens the app. Runs before the rest of this page.
+(function () {
+  var m = /^\/s(?:\/([^\/]*)(?:\/.*)?)?$/i.exec(location.pathname);
+  if (!m) return;
+  var c = (m[1] || '').toLowerCase();
+  location.replace('/s/' + (/^(gold|cream|green)$/.test(c) ? c + '/' : ''));
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · Bác Hơi</title>
 <link rel="icon" href="/favicon.ico">

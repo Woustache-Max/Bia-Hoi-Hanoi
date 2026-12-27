@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<!--
+  Bác Hơi: a table sticker's address (/s/).
+  Counts one page view in Cloudflare Web Analytics under this address, then
+  opens the app at bachoi.app/ in its place. Every sticker page is the same
+  apart from CODE; unknown codes and capital letters come through 404.html.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5b301">
+<title>Bác Hơi</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preconnect" href="https://static.cloudflareinsights.com" crossorigin>
+<link rel="preconnect" href="https://cloudflareinsights.com" crossorigin>
+<noscript><meta http-equiv="refresh" content="0;url=/"></noscript>
+<style>
+  /* The first moment of the app's splash (styles.css .splash), the same in
+     light and dark: its colour and rising bubbles. The app's splash then
+     brings in the logo, so the two read as one screen. */
+  html,body{margin:0;height:100%;background:#a86e12;overflow:hidden}
+  .b{position:fixed;inset:0}
+  .b span{position:absolute;bottom:-14px;border-radius:50%;opacity:0;animation:r 4s ease-in infinite}
+  @keyframes r{0%{transform:translateY(0) scale(.8);opacity:0}12%{opacity:.9}85%{opacity:.6}100%{transform:translateY(-110vh) scale(1);opacity:0}}
+</style>
+<script>
+(function () {
+  var CODE = '';
+  var PATH = '/s/' + (CODE ? CODE + '/' : '');
+  var MAX_MS = 1500; // blocked or slow: open the app anyway, this long after the scan
+  var gone = false;
+  function go() {
+    if (gone) return;
+    gone = true;
+    // replace: Back from the app never returns here.
+    location.replace('/');
+  }
+  window.bhStickerGo = go;
+  // One address per sticker in Cloudflare, however it was typed.
+  try {
+    if (location.pathname !== PATH) history.replaceState(null, '', PATH + location.hash);
+  } catch (e) {}
+  // The counter sends its page view just after the load event. Move on once
+  // it has gone: an ordinary request is waited for (leaving would cancel it);
+  // sendBeacon and keepalive requests outlive the page, so those go at once.
+  var RUM = /\/cdn-cgi\/rum/;
+  try {
+    var X = XMLHttpRequest.prototype, xo = X.open, xs = X.send;
+    X.open = function (m, u) {
+      this._bhRum = RUM.test(String(u));
+      return xo.apply(this, arguments);
+    };
+    X.send = function () {
+      if (this._bhRum) this.addEventListener('loadend', go);
+      return xs.apply(this, arguments);
+    };
+  } catch (e) {}
+  try {
+    var sb = navigator.sendBeacon;
+    if (sb)
+      navigator.sendBeacon = function (u) {
+        var ok = sb.apply(navigator, arguments);
+        if (RUM.test(String(u))) setTimeout(go, 0);
+        return ok;
+      };
+  } catch (e) {}
+  try {
+    var f = window.fetch;
+    if (f)
+      window.fetch = function (u, o) {
+        var p = f.apply(window, arguments);
+        if (RUM.test(String((u && u.url) || u))) {
+          if (o && o.keepalive) setTimeout(go, 0);
+          else p.then(go, go);
+        }
+        return p;
+      };
+  } catch (e) {}
+  var t0 = window.performance && performance.now ? performance.now() : 0;
+  setTimeout(go, Math.max(0, MAX_MS - t0));
+  // Came back to this page from the browser's memory: straight on.
+  addEventListener('pageshow', function (e) {
+    if (e.persisted) location.replace('/');
+  });
+})();
+</script>
+<!-- Cloudflare Web Analytics, as in index.html; blocked, it opens the app at once. -->
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "9c590fe19bb64b30bb0cc5b94f323eb5"}' onerror="bhStickerGo()"></script>
+</head>
+<body>
+<div class="b" id="b" aria-hidden="true"></div>
+<script>
+(function () {
+  var w = document.getElementById('b');
+  for (var i = 0; i < 28; i++) {
+    var b = document.createElement('span');
+    var sz = 4 + Math.random() * 7;
+    var d = 2.8 + Math.random() * 2.8;
+    b.style.width = b.style.height = sz + 'px';
+    b.style.left = Math.random() * 100 + '%';
+    b.style.background = Math.random() < 0.4 ? 'rgba(255,255,255,.55)' : 'rgba(255,240,205,.6)';
+    b.style.animationDuration = d + 's';
+    b.style.animationDelay = -Math.random() * d + 's';
+    w.appendChild(b);
+  }
+})();
+</script>
+</body>
+</html>

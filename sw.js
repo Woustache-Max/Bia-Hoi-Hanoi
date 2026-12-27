@@ -59,6 +59,14 @@ self.addEventListener('fetch', e => {
   // night: always straight from the network, never precached or cached here.
   if (url.hostname === self.location.hostname && /^\/(spot|place|area|spots|guide)\//.test(url.pathname)) return;
 
+  // Table sticker addresses (/s/, /s/gold/...): always from the network, never
+  // cached, so every scan reaches the page that counts it. Offline, the app.
+  if (url.hostname === self.location.hostname && /^\/s(\/|$)/i.test(url.pathname)) {
+    if (e.request.mode === 'navigate')
+      e.respondWith(fetch(e.request).catch(() => Response.redirect('/', 302)));
+    return;
+  }
+
   // CDN assets (Leaflet, fonts) — cache-first
   if (CDN_HOSTS.includes(url.hostname)) {
     e.respondWith(
