@@ -156,7 +156,7 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
     <div class="ms-bar" id="msBar" role="search" aria-label="Search the map">
       <div class="ms-box">
         <svg class="ic ms-glass" aria-hidden="true" focusable="false"><use href="#bh-search"/></svg>
-        <input id="msBox" class="ms-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="msDrop" aria-label="Search spots and places, or paste a map link" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search or paste a map link" oninput="msInput()" onkeydown="msKey(event)" onfocus="msFocus()">
+        <input id="msBox" class="ms-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="msDrop" aria-label="Search spots and places, or paste a map link" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search or paste a map link" oninput="msInput()" onkeydown="msKey(event)" onfocus="msFocus()" onmouseup="msMouseUp(event)">
         <button type="button" class="ms-clear" id="msClear" hidden onclick="msClear()" aria-label="Clear search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
         <div class="ms-drop" id="msDrop" role="listbox" aria-label="Search results" hidden></div>
       </div>

@@ -10879,8 +10879,8 @@ function placePick(i) {
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.remove('show');
   placesReset();
-  msSync();
   window._placeOrigin = { lat: it.lat, lng: it.lng, title: it.title };
+  msSync(); // the map's Search box shows the place, with its x
   if (window._placeMarker) window._placeMarker.remove();
   window._placeMarker = L.marker([it.lat, it.lng], {
     icon: L.divIcon({
@@ -10905,6 +10905,8 @@ function placePick(i) {
   const sc = document.getElementById('sidebar');
   if (sc) sc.scrollTop = 0;
 }
+// The picked place goes: its pin, "Nearest to" in the panel and its name in the
+// map's Search box, together. The map stays where it is.
 function placeClear(noRender) {
   if (!window._placeOrigin && !window._placeMarker) return;
   window._placeOrigin = null;
@@ -10912,6 +10914,7 @@ function placeClear(noRender) {
     window._placeMarker.remove();
     window._placeMarker = null;
   }
+  msSync();
   if (!noRender) renderList();
 }
 
@@ -10923,7 +10926,8 @@ function placeClear(noRender) {
    the Places lookup and the map-link code), so both always hold the same words.
    Results drop down: up to 5 spots, up to 3 places, then "Open the full list".
    A spot opens the panel on it; a place moves the map and the panel stays
-   closed. Hidden while a pin is being placed (CSS). */
+   closed. A picked place then shows in the box (the panel's "Nearest to"),
+   and the box's x or Escape removes it. Hidden while a pin is being placed (CSS). */
 const MS_SPOTS = 5;
 let _msOpen = false,
   _msItems = [],
@@ -10934,13 +10938,24 @@ function msOn() {
   return !isPhoneLayout() && document.documentElement.classList.contains('side-hidden');
 }
 // The panel's box changed (typed there, cleared, a place or link opened): copy it.
+// With nothing typed, a picked place shows by name (msPlaced), as "Nearest to"
+// does in the panel.
+function msPlaced() {
+  return !(val('searchBox') || '') && window._placeOrigin ? window._placeOrigin.title : '';
+}
 function msSync() {
   const box = document.getElementById('msBox');
   const q = val('searchBox') || '';
   if (!box) return;
-  if (box.value !== q) box.value = q;
+  const place = msPlaced();
+  const v = q || place;
+  if (box.value !== v) box.value = v;
+  box.classList.toggle('ms-placed', !!place);
   const clr = document.getElementById('msClear');
-  if (clr) clr.hidden = !q;
+  if (clr) {
+    clr.hidden = !v;
+    clr.setAttribute('aria-label', place ? 'Remove ' + place + ' from the map' : 'Clear search');
+  }
   if (!q.trim()) msClose();
   else if (_msOpen) msPaintSoon();
 }
@@ -10948,6 +10963,8 @@ function msInput() {
   const box = document.getElementById('msBox');
   const sb = document.getElementById('searchBox');
   if (!box || !sb) return;
+  // Typing over a picked place replaces it (onSearch); emptying the box removes it.
+  if (!box.value && msPlaced()) return placeClear();
   sb.value = box.value;
   onSearch();
   const clr = document.getElementById('msClear');
@@ -10958,12 +10975,25 @@ function msInput() {
   else msClose();
 }
 function msFocus() {
+  // A picked place is never searched again by itself: its name is selected, so
+  // typing replaces it (a click on it selects it too: msMouseUp).
+  if (msPlaced()) {
+    const box = document.getElementById('msBox');
+    if (box) box.select();
+    return;
+  }
   if (searchQuery() && !_msOpen) {
     _msOpen = true;
     msPaint();
   }
 }
+function msMouseUp(e) {
+  if (!msPlaced()) return;
+  e.preventDefault();
+  e.target.select();
+}
 function msClear() {
+  placeClear(); // the x on a picked place removes it; the map stays
   clearSearch();
   placesReset();
   _sl = null;
@@ -11112,6 +11142,9 @@ function msPick(n) {
   } else if (it.kind === 'place') {
     msClose();
     placePick(it.i); // moves the map; the panel stays closed
+    // The box now shows the place: selected, so typing replaces it.
+    const box = document.getElementById('msBox');
+    if (box && document.activeElement === box) box.select();
   } else {
     msClose();
     openExplore(); // the panel, with the same words searched
@@ -11124,6 +11157,11 @@ function msKey(e) {
       e.preventDefault();
       e.stopPropagation();
       msClose();
+    } else if (msPlaced()) {
+      // Results closed: Escape removes a picked place, as the x does.
+      e.preventDefault();
+      e.stopPropagation();
+      placeClear();
     }
     return;
   }
