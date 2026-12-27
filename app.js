@@ -216,7 +216,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.46.0';
+const APP_VERSION = '0.46.1';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -2150,9 +2150,8 @@ function drawMarkers() {
   cluster.clearLayers();
   window._spotMarkers = {};
   visibleSpots().forEach((s) => {
-    // Districts view, zoomed out: one pin per district stands in for its spots.
-    // Zoomed out, the places view's circles stand in for the spots.
-    if (plHidesSpots()) return;
+    // Zoomed out (or in the Districts view), the circles and pins stand in for the spots.
+    if (plHidesSpot(s)) return;
     const closed = s.status !== 'active',
       unverified = !s.verified;
     const m = L.marker([s.lat, s.lng], {
@@ -11812,12 +11811,20 @@ var _distLoading = null;
 const _distPane = map.createPane('districts');
 _distPane.style.zIndex = 350; // over the tiles, under the pins
 const distPolys = L.layerGroup();
+// 'dist' while the Districts view is on (the layers button), whatever the zoom.
 function plLevel() {
+  if (_distOn) return 'dist';
   const z = map.getZoom();
   return z >= PL_SPOT_Z ? 'spots' : z < PL_PROV_Z ? 'prov' : 'place';
 }
 function plHidesSpots() {
   return plLevel() !== 'spots';
+}
+// One spot: in the Districts view, only the spots of the district or place
+// you've just picked (See all, Show me the nearest) show.
+function plHidesSpot(s) {
+  if (_distOn) return !(_distFocus && distKeyOf(s) === _distFocus.key);
+  return plHidesSpots();
 }
 // Shared with the add-a-spot form (oldDistrictAt). Fetched the first time only.
 async function loadDistrictShapes() {
@@ -11860,7 +11867,8 @@ function ensureDistShapes() {
       });
       poly.on('click', () => {
         if (adding || plLevel() === 'spots') return;
-        plZoomArea(name);
+        if (_distOn) openDistSheet('a:' + name);
+        else plZoomArea(name);
       });
       distPolys.addLayer(poly);
       out[name] = { rings, bounds: poly.getBounds(), poly };
@@ -11936,7 +11944,7 @@ function plCircleHTML(g, been) {
     (empty ? 'empty' : sz) +
     '" role="button" aria-label="' +
     esc(g.name) +
-    (empty ? ', no spots yet' : ', ' + nSpots(n) + ', zoom in') +
+    (empty ? ', no spots yet' : ', ' + nSpots(n) + (_distOn ? '' : ', zoom in')) +
     '"><span class="pc-dot">' +
     (empty ? '+' : n) +
     (visited ? '<span class="pc-been" aria-hidden="true">' + ic('confirm') + '</span>' : '') +
@@ -11949,8 +11957,9 @@ function plRender() {
   plLayer.clearLayers();
   const lvl = plLevel();
   _plLvl = lvl;
-  plOutlines(lvl === 'place');
+  plOutlines(lvl === 'place' || lvl === 'dist');
   plCardSync();
+  if (lvl === 'dist') return distRender();
   if (lvl === 'spots') return;
   const been = plBeen();
   const mk = (g, onTap, z) => {
@@ -11968,7 +11977,15 @@ function plRender() {
   // Busier circles on top, so their names stay readable; dashed ones underneath.
   plEmpties(lvl).forEach((g) => mk(g, () => plEmptyOpen(g), -1000));
   plGroups(lvl).forEach((g) => mk(g, () => plTap(g), 1000 + g.spots.length * 100));
+  plDeclutterSoon();
+}
+// Now, and again once the pins have finished sliding to the new zoom (the
+// cluster layer animates every marker on the map for 0.3s after a zoom).
+let _plDeclT = null;
+function plDeclutterSoon() {
   plDeclutter();
+  clearTimeout(_plDeclT);
+  _plDeclT = setTimeout(plDeclutter, 380);
 }
 // Circles that would sit on a busier one keep the count and lose the name. A
 // dashed one that would hide under a circle with spots waits for a closer zoom.
@@ -11977,17 +11994,26 @@ function plDeclutter() {
   plLayer.eachLayer((m) => m._icon && ms.push(m));
   ms.forEach((m) => {
     m._icon.style.display = '';
-    const p = m._icon.querySelector('.pcirc');
-    if (p) p.classList.remove('pc-c');
+    const p = m._icon.querySelector('.pcirc, .dpin');
+    if (p) p.classList.remove('pc-c', 'dpin-c');
   });
   ms.sort((a, b) => b._plN - a._plN);
   const placed = [];
   const hits = (r) =>
     placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 2 && r.bottom > q.top - 2);
   ms.forEach((m) => {
-    const p = m._icon.querySelector('.pcirc');
+    const p = m._icon.querySelector('.pcirc, .dpin');
     if (!p) return;
     let r = p.getBoundingClientRect();
+    // A district's pin shrinks to its count (or tick); an empty one to a dashed dot.
+    if (p.classList.contains('dpin')) {
+      if (hits(r)) {
+        p.classList.add('dpin-c');
+        r = p.getBoundingClientRect();
+      }
+      placed.push(r);
+      return;
+    }
     if (hits(r)) {
       const dot = p.querySelector('.pc-dot').getBoundingClientRect();
       if (!m._plN && hits(dot)) {
@@ -12008,7 +12034,7 @@ function plOutlines(on) {
     return;
   }
   if (!_distShapes) {
-    ensureDistShapes().then((ok) => ok && plLevel() === 'place' && plOutlines(true));
+    ensureDistShapes().then((ok) => ok && /^(place|dist)$/.test(plLevel()) && plOutlines(true));
     return;
   }
   if (!map.hasLayer(distPolys)) distPolys.addTo(map);
@@ -12098,8 +12124,13 @@ function plShowAll() {
   });
 }
 map.on('zoomend', () => {
+  // Zooming well out of a district picked with See all hides its spots again.
+  if (_distOn && _distFocus && map.getZoom() < _distFocus.zoom - 1) {
+    _distFocus = null;
+    return drawMarkers();
+  }
   if (plLevel() !== _plLvl) drawMarkers(); // redraws the circles too
-  else if (_plLvl !== 'spots') plDeclutter();
+  else if (_plLvl !== 'spots') plDeclutterSoon();
 });
 
 /* ── The small card while places show ──
@@ -12110,6 +12141,7 @@ function plCardSync() {
   const near = document.getElementById('nearChip');
   const show =
     plLevel() !== 'spots' &&
+    !_distOn &&
     !adding &&
     !window._editPin &&
     !lsGet('bhPlacesCardOff') &&
@@ -12158,6 +12190,372 @@ function plCardOff() {
   lsSet('bhPlacesCardOff', '1');
   const el = document.getElementById('placesCard');
   if (el) popHide(el, () => (el.hidden = true));
+}
+
+/* ── The Districts view: the layers button (top right of the map) ──
+   A second way to see the map, at any zoom: Hanoi's 12 old districts outlined
+   and tinted, with a count pin each (dashed when empty), and beyond them the
+   place circles and the dashed northern provinces. Tapping one opens its sheet.
+   Spots stays the default; the choice is remembered on this phone. */
+// var, not let: drawMarkers can read these before this part of the file runs.
+var _distOn = lsGet('bhLayer') === 'districts';
+var _distFocus = null; // { key, zoom }: that district's spots show on the map
+// The key a spot is counted under: 'a:Tây Hồ' for Hanoi's 12, 'i:<place id>' for
+// any other approved place, 'p:<province>' for a spot still without one.
+function distKeyOf(s) {
+  const p = placeOf(s);
+  if (p) return p.province === 'Hanoi' && URBAN_DISTRICTS.includes(p.name) ? 'a:' + p.name : 'i:' + p.id;
+  return 'p:' + (spotProvince(s) || 'Vietnam');
+}
+// What a key stands for: its name, colour and where its pin goes.
+function distInfo(key) {
+  const k = String(key || '');
+  const v = k.slice(2);
+  if (k.startsWith('a:')) {
+    const p = plHanoiPlace(v);
+    return { key: k, name: v, title: v, color: DISTRICT_COLORS[v] || 'var(--gold)', where: p ? { id: p.id } : null, lat: p && p.lat, lng: p && p.lng };
+  }
+  if (k.startsWith('i:')) {
+    const p = _plById[+v];
+    if (!p) return null;
+    return { key: k, name: p.name, title: placeLabel(p), color: 'var(--gold)', where: { id: p.id }, lat: p.lat, lng: p.lng };
+  }
+  if (!k.startsWith('p:') || !v) return null;
+  const c = whereCentre({ prov: v });
+  return { key: k, name: v, title: v, color: 'var(--gold)', where: PROVINCES.includes(v) ? { prov: v } : null, lat: c && c.lat, lng: c && c.lng };
+}
+// Per key: the spots passing the filters, every spot not closed for good, and
+// (signed in, once your check-ins are known) where you've been.
+function distStats() {
+  const shown = {},
+    all = {};
+  const add = (o, s) => {
+    const k = distKeyOf(s);
+    (o[k] || (o[k] = [])).push(s);
+  };
+  visibleSpots().forEach((s) => add(shown, s));
+  spots.forEach((s) => s.status !== 'perm_closed' && add(all, s));
+  const been = cur && myVisitsKnown(cur.id) ? visitsBy(cur.id, distKeyOf) : null;
+  return { shown, all, been };
+}
+function distLook(key, st) {
+  if (!(st.all[key] || []).length) return 'empty';
+  if (!st.been || st.been[key]) return 'been'; // signed out: everything in colour
+  return 'notyet';
+}
+function distPinHTML(name, st) {
+  const key = 'a:' + name;
+  const look = distLook(key, st);
+  const n = (st.shown[key] || []).length;
+  const visited = look === 'been' && st.been;
+  const mark = visited
+    ? '<span class="dpin-mark" aria-hidden="true">' + ic('confirm') + '</span>'
+    : look === 'empty'
+      ? ''
+      : '<span class="dpin-n">' + n + '</span>';
+  const sub = visited ? 'Visited · ' + nSpots(n) : look === 'empty' ? 'No spots yet' : '';
+  return (
+    '<div class="dpin dpin-' +
+    look +
+    '" style="--dc:' +
+    DISTRICT_COLORS[name] +
+    '" role="button" aria-label="' +
+    esc(name) +
+    ', ' +
+    (look === 'empty' ? 'no spots yet' : nSpots(n)) +
+    (visited ? ', visited' : '') +
+    '">' +
+    mark +
+    '<span class="dpin-t"><b>' +
+    esc(name) +
+    '</b>' +
+    (sub ? '<small>' + sub + '</small>' : '') +
+    '</span></div>'
+  );
+}
+// The Districts view's markers, into the same layer as the places circles.
+function distRender() {
+  // Signed in: the ticks and tints need your check-ins; redraw once they're here.
+  if (cur && !myVisitsKnown(cur.id))
+    ensureMyVisits().then(() => _distOn && cur && myVisitsKnown(cur.id) && drawMarkers());
+  const st = distStats();
+  const focus = _distFocus && _distFocus.key;
+  const mk = (lat, lng, html, cls, title, key, n, z) => {
+    if (lat == null || lng == null || key === focus) return;
+    const m = L.marker([lat, lng], {
+      icon: L.divIcon({ className: cls, html, iconSize: null }),
+      keyboard: true,
+      title,
+      riseOnHover: true,
+      zIndexOffset: z,
+    });
+    m.on('click', () => !adding && openDistSheet(key));
+    m._plN = n;
+    plLayer.addLayer(m);
+  };
+  // Beyond Hanoi's 12: a circle per place (or province), and the dashed provinces.
+  const been = st.been ? { places: {}, prov: {} } : null;
+  if (been)
+    Object.keys(st.been).forEach((k) => {
+      if (k.startsWith('i:')) been.places[k.slice(2)] = st.been[k];
+    });
+  plEmpties('prov').forEach((g) =>
+    mk(g.lat, g.lng, plCircleHTML(g, null), 'pc-wrap', g.name, 'p:' + g.prov, 0, -1000),
+  );
+  plGroups('place').forEach((g) => {
+    const key = g.place ? distKeyOf(g.spots[0]) : g.key;
+    if (key.startsWith('a:')) return; // drawn as a district pin below
+    mk(g.lat, g.lng, plCircleHTML(g, been), 'pc-wrap', g.name, key, g.spots.length, 1000 + g.spots.length * 100);
+  });
+  // Hanoi's 12 districts: a pin each, dashed when there's nothing there yet.
+  URBAN_DISTRICTS.forEach((name) => {
+    const p = plHanoiPlace(name);
+    if (!p) return;
+    const n = (st.shown['a:' + name] || []).length;
+    mk(p.lat, p.lng, distPinHTML(name, st), 'dpin-wrap', name, 'a:' + name, n, 2000 + n * 100);
+  });
+  plDeclutterSoon();
+}
+function markLayersBtn() {
+  const b = document.getElementById('layersBtn');
+  if (!b) return;
+  b.classList.toggle('on', !!_distOn);
+  b.setAttribute('aria-pressed', _distOn ? 'true' : 'false');
+  b.title = _distOn ? 'Districts view is on. Tap to see spots' : 'Show districts';
+}
+// The layers button: Districts on, or back to the spots.
+function toggleDistricts() {
+  setDistricts(!_distOn);
+  showToast(_distOn ? 'Districts view. Tap a district or place to see its spots.' : 'Back to the spots.', 2600);
+}
+function setDistricts(on) {
+  _distOn = !!on;
+  _distFocus = null;
+  lsSet('bhLayer', _distOn ? 'districts' : null);
+  markLayersBtn();
+  if (_distOn) {
+    ensureDistShapes();
+    if (cur) ensureMyVisits().then(() => _distOn && drawMarkers());
+  }
+  drawMarkers();
+}
+const LayersCtl = L.Control.extend({
+  options: { position: 'topright' },
+  onAdd() {
+    const el = L.DomUtil.create('div', 'layers-ctl');
+    el.innerHTML =
+      '<button type="button" class="layers-btn" id="layersBtn" onclick="toggleDistricts()" aria-label="Districts view" aria-pressed="false">' +
+      ic('layers') +
+      '<span class="lb-lbl" aria-hidden="true">Districts</span></button>';
+    L.DomEvent.disableClickPropagation(el);
+    L.DomEvent.disableScrollPropagation(el);
+    return el;
+  },
+});
+map.addControl(new LayersCtl());
+markLayersBtn();
+
+/* ── The district sheet (the same bottom sheet as spots) ── */
+function distFiltersOn() {
+  return activeFilterNames().length > 0 || !!searchFold(val('searchBox'));
+}
+// The spot to suggest: the nearest you haven't tried, else the newest.
+function distPick(key, me) {
+  const st = distStats();
+  const tried = st.been && st.been[key] ? st.been[key].spots : new Set();
+  const pool = (st.shown[key] || []).filter((s) => s.status === 'active' && !tried.has(s.id));
+  if (!pool.length) return null;
+  if (me) {
+    let best = null,
+      bd = Infinity;
+    pool.forEach((s) => {
+      const d = dist(me[0], me[1], s.lat, s.lng);
+      if (d < bd) {
+        bd = d;
+        best = s;
+      }
+    });
+    return { s: best, km: bd };
+  }
+  const t = (s) => Date.parse(s.createdAt || '') || 0;
+  return { s: pool.slice().sort((a, b) => t(b) - t(a))[0], km: null };
+}
+function distPickHTML(key, me) {
+  if (!cur) return '';
+  const st = distStats();
+  const pick = distPick(key, me);
+  if (!pick)
+    return st.been && st.been[key] && !distFiltersOn()
+      ? '<div class="dsv-near">You\'ve tried every spot here. Nice work.</div>'
+      : '';
+  return pick.km != null
+    ? '<div class="dsv-near">The nearest spot here you haven\'t tried is <b>' + fmtDist(pick.km) + '</b> away.</div>'
+    : '';
+}
+function distBtnsHTML(key, me) {
+  const pick = cur ? distPick(key, me) : null;
+  const k = esc(jsStr(key));
+  return (
+    '<div class="dsv-btns">' +
+    (pick
+      ? '<button type="button" class="btn-gold" onclick="distShowPick(\'' + k + '\')">Show me the nearest spot you haven\'t tried</button>'
+      : '') +
+    '<button type="button" class="btn-line" onclick="distSeeAll(\'' + k + '\')">See all</button></div>'
+  );
+}
+function distSheetHTML(key, me) {
+  const d = distInfo(key);
+  const st = distStats();
+  const all = (st.all[key] || []).length;
+  const n = (st.shown[key] || []).length;
+  const k = esc(jsStr(key));
+  const head =
+    '<div class="panel dsv" data-district="' +
+    esc(key) +
+    '" style="--dc:' +
+    d.color +
+    '"><button type="button" class="dsv-x" onclick="distSheetClose()" aria-label="Close">' +
+    ic('close') +
+    '</button><h2 class="dsv-name"><span class="dsv-dot" aria-hidden="true"></span>' +
+    esc(d.title) +
+    '</h2>';
+  if (!all)
+    return (
+      head +
+      emptyStateHTML({
+        icon: ic('pin'),
+        title: 'No spots yet',
+        text: 'No bia hơi here yet. Know one? Add the first.',
+        cta: 'Add the first',
+        onclick: "distAddFirst('" + k + "')",
+      }) +
+      '</div>'
+    );
+  const v = st.been && st.been[key];
+  const count = distFiltersOn()
+    ? nSpots(n) + ' match' + (n === 1 ? 'es' : '') + ' your filters'
+    : nSpots(n) + ' here';
+  const been = !st.been
+    ? ''
+    : v
+      ? v.times === 1
+        ? "You've been once"
+        : "You've been " + v.times + ' times'
+      : "You haven't been yet";
+  const tried = v ? st.all[key].filter((s) => v.spots.has(s.id)).length : 0;
+  return (
+    head +
+    '<div class="dsv-meta">' +
+    count +
+    (been ? ' · ' + been : '') +
+    '</div>' +
+    (st.been
+      ? '<div class="dsv-bar" role="progressbar" aria-label="Spots tried" aria-valuemin="0" aria-valuemax="' +
+        all +
+        '" aria-valuenow="' +
+        tried +
+        '"><span style="width:' +
+        Math.round((tried / all) * 100) +
+        '%"></span></div><div class="dsv-prog">' +
+        tried +
+        ' of ' +
+        nSpots(all) +
+        ' tried</div>'
+      : '') +
+    '<div class="dsv-pick">' +
+    distPickHTML(key, me) +
+    '</div><div class="dsv-btnbox">' +
+    distBtnsHTML(key, me) +
+    '</div></div>'
+  );
+}
+// Your position if you've already allowed location (never asks).
+function distKnownPos() {
+  return window._me || (_distMe && Date.now() - _distMe.t < 120000 ? _distMe.p : null);
+}
+async function openDistSheet(key) {
+  const d = distInfo(key);
+  if (!d) return;
+  clearMarkerHighlight();
+  window._peekSpotId = null;
+  const sb = document.getElementById('sidebar');
+  const body = document.getElementById('sidebarBody');
+  if (cur) await ensureMyVisits();
+  navPush('dist:' + key);
+  body.innerHTML = distSheetHTML(key, distKnownPos());
+  if (svMobile()) {
+    if (!svShown(sb)) svSlideOnly(sb);
+    sb.classList.remove('open');
+    sb.classList.add('peek');
+    sb.scrollTop = 0;
+    setSheetDim('peek');
+    const isl = document.getElementById('floatingIsland');
+    if (isl) isl.style.display = 'none';
+    // Keep the district's pin above the sheet, as for a spot.
+    if (d.lat != null)
+      setTimeout(() => {
+        const pt = map.latLngToContainerPoint([d.lat, d.lng]);
+        if (pt.y > innerHeight * 0.45)
+          map.panBy([0, pt.y - innerHeight * 0.3], { animate: !motionReduced(), duration: 0.3 });
+      }, 300);
+  }
+  // Location already allowed: the distance arrives once the position does.
+  if (!cur || distKnownPos()) return;
+  const me = await distMyPos();
+  if (!me) return;
+  const box = document.querySelector('#sidebarBody .dsv[data-district="' + CSS.escape(key) + '"]');
+  if (!box) return;
+  box.querySelector('.dsv-pick').innerHTML = distPickHTML(key, me);
+  box.querySelector('.dsv-btnbox').innerHTML = distBtnsHTML(key, me);
+}
+function distSheetClose() {
+  if (svMobile()) closeSpotSheet();
+  else bhBack();
+}
+// Asks for your location here (a tap, so the browser may ask), then shows the
+// nearest spot you haven't tried; without it, the newest.
+function distShowPick(key) {
+  const go = (me) => {
+    const pick = distPick(key, me);
+    if (!pick) return;
+    const s = pick.s;
+    if (!me) showToast("Couldn't get your location, so here's the newest spot you haven't tried.", 3500);
+    map.setView([s.lat, s.lng], Math.max(map.getZoom(), 16), { animate: false });
+    _distFocus = { key, zoom: map.getZoom() };
+    drawMarkers();
+    if (svMobile()) peekDetail(s.id);
+    else showDetail(s.id);
+  };
+  const known = distKnownPos();
+  if (known || !navigator.geolocation) return go(known);
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      _distMe = { p: [p.coords.latitude, p.coords.longitude], t: Date.now() };
+      go(_distMe.p);
+    },
+    () => go(null),
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 },
+  );
+}
+// The list, filtered to this district or place, with its spots on the map.
+function distSeeAll(key) {
+  const d = distInfo(key);
+  if (!d || !d.where) return;
+  if (svMobile()) closeSpotSheet();
+  window._wpView = 'list';
+  _where = d.where;
+  saveFilters();
+  frameWhere();
+  _distFocus = { key, zoom: map.getZoom() };
+  navPush('list');
+  openSidebar();
+  renderList();
+}
+function distAddFirst(key) {
+  const d = distInfo(key);
+  if (svMobile()) closeSpotSheet();
+  if (d && d.lat != null) map.setView([d.lat, d.lng], 15, { animate: false });
+  startAdd();
 }
 
 /* ── Desktop: hide or show the side panel (top right of the map) ── */

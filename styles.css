@@ -5908,24 +5908,206 @@ html.drawer-on .drawer .dr-foot {
   width: 24px;
   height: 24px;
 }
-.dsug-dot {
+/* The layers button: Districts view on or off. On, it turns gold and says so. */
+.leaflet-top.leaflet-right .layers-ctl {
+  margin: 12px 12px 0 0;
+}
+.layers-ctl,
+.dpin {
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+}
+.layers-btn .lb-lbl {
+  display: none;
+  font-size: 13px;
+  font-weight: 800;
+}
+.layers-btn.on {
+  width: auto;
+  gap: 6px;
+  padding: 0 13px 0 10px;
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #0a0800;
+}
+.layers-btn.on .lb-lbl {
+  display: inline;
+}
+.layers-btn:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.dsug-dot,
+.dsv-dot {
   flex-shrink: 0;
   width: 13px;
   height: 13px;
   border-radius: 50%;
   background: var(--dc);
 }
-.pp-bar {
+.pp-bar,
+.dsv-bar {
   height: 8px;
   border-radius: var(--r-pill);
   background: var(--line);
   overflow: hidden;
 }
-.pp-bar span {
+.pp-bar span,
+.dsv-bar span {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--dc, var(--gold));
+}
+
+/* District pins (Districts view): name and count, a tick once you've been. */
+.dpin-wrap {
+  background: none;
+  border: 0;
+}
+.dpin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--dc);
+  border-radius: var(--r-pill);
+  box-shadow: var(--sh-md);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dpin-n,
+.dpin-mark {
+  flex-shrink: 0;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: var(--dc);
+  /* Near-black, as on the clusters: at least 4.8:1 on all twelve colours. */
+  color: #0a0800;
+  font-size: 12px;
+  font-weight: 800;
+}
+.dpin-mark .ic {
+  width: 14px;
+  height: 14px;
+}
+.dpin-t {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.dpin-t b {
+  font-size: 12px;
+  font-weight: 800;
+}
+.dpin-t small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.dpin-notyet {
+  border-color: color-mix(in srgb, var(--dc) 55%, var(--card));
+}
+.dpin-empty {
+  padding: 4px 12px;
+  border-style: dashed;
+  box-shadow: var(--sh-sm);
+}
+.dpin-empty .dpin-t b {
+  color: var(--muted);
+}
+/* Shrunk so it doesn't cover a busier district's pin (plDeclutter). */
+.dpin.dpin-c {
+  padding: 3px;
+}
+.dpin.dpin-c .dpin-t {
+  display: none;
+}
+.dpin-empty.dpin-c {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+}
+
+/* The district sheet: the spot sheet's peek, sized to what it holds. */
+#sidebar.dsheet > .toolbar,
+#sidebar.dsheet > .filters,
+#sidebar.dsheet > .result-bar,
+#sidebar.dsheet > .sheet-handle,
+#sidebar.dsheet > .sidebar-close {
+  display: none !important;
+}
+#sidebar.dsheet #sidebarBody {
+  padding-bottom: 0;
+}
+.dsv.panel {
+  position: relative;
+  padding: 20px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+.dsv-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  color: var(--ink);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.dsv-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 48px 4px 0;
+  font-size: 21px;
+  font-weight: 800;
+}
+.dsv-meta {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.dsv-prog {
+  margin: 6px 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.dsv-near {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  background: var(--tint-gold);
+  border-radius: var(--r-md);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.dsv-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dsv-btns > button {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 12px 14px;
+}
+.dsv-btns > .btn-gold {
+  flex-basis: 100%;
 }
 
 /* The passport, on your own profile. */
@@ -7907,7 +8089,7 @@ div.wp-row {
   position: absolute;
   top: 12px;
   left: 62px;
-  right: 12px;
+  right: 66px; /* clear of the layers button */
   z-index: 1400;
   max-width: 420px;
   margin: 0 auto;
@@ -7922,9 +8104,6 @@ div.wp-row {
   font-size: 12.5px;
   line-height: 1.4;
   animation: popIn var(--t-enter) var(--ease);
-}
-html.lay-desk .places-card {
-  right: 66px; /* clear of the side-panel button */
 }
 .places-card[hidden] {
   display: none;

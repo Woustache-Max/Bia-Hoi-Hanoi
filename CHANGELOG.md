@@ -8,6 +8,19 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.46.1 (2026-12-27, cache v155)
+
+**Added**
+- **The Districts button is back.** The layers button returns to the top right of the map. Tap it for the Districts view at any zoom: Hanoi's 12 districts outlined and tinted, a count pin for each (dashed where there are no spots yet), and beyond Hanoi the place circles and the dashed northern provinces. While it's on, the button turns gold and says "Districts". Tap it again for the spots. Your choice is remembered on this phone.
+- **District sheet.** In the Districts view, tapping a district or place opens a sheet with its name and number of spots, "See all" (the list for that place, with its spots on the map), and, when you're signed in, "Show me the nearest spot you haven't tried". Places with no spots yet offer "Add the first".
+
+**Changed**
+- With the button off, the map works as in v0.44.0: province and place circles when zoomed out, spots when zoomed in.
+- The places tip card now leaves room for the layers button.
+
+**Fixed**
+- Circles and pins that overlap on the zoomed-out map now shrink properly after zooming, instead of sometimes staying on top of each other.
+
 ## v0.46.0 (2026-12-25, cache v154)
 
 **Added**
