@@ -8,6 +8,20 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.49.0 (2026-12-27, cache v159)
+
+**Added**
+- **Table sticker addresses.** bachoi.app/s/ and /s/gold/, /s/cream/ and /s/green/ (with or without the last slash) open the app and the map exactly as bachoi.app does, after counting the visit in our cookieless Cloudflare Web Analytics under that address. The moment in between looks like the start of the splash, with no text. If the counter is blocked the app opens at once, and if it's slow it waits 1.5 seconds at most. Capital letters (/S/GOLD) and unknown codes (/s/xyz) open the app too. The address bar ends at bachoi.app, so Back never returns to the sticker address and a shared or bookmarked link isn't counted as a sticker. New visitors still see the welcome card.
+- The sticker addresses stay out of Google, and the app never answers them from its cache; offline they open the app.
+
+**Fixed**
+- On slow phone data, the end of start-up could replace a spot, a form, Drop a pin or a menu panel someone had just opened with the list, losing what they had typed. Start-up now leaves whatever is open alone (the list catches up when it's closed), and only moves the map, shows an announcement or reopens a saved draft if nothing has been opened.
+- A map link pasted in Search while the app was still starting showed the loading list on desktop until start-up ended. It now shows "Opening the link…" straight away on phone and desktop, and on slow data waits for the spots, so a spot already on the map opens rather than being offered as new.
+
+**Changed**
+- **Brave on Android** now gets "For the full app, open bachoi.app in Chrome" in Install app and Help, instead of Chrome's steps: Brave only adds a shortcut, not the app, so Bác Hơi never shows in the Share menu. "Android, Brave" is in "Show steps for another phone" too.
+- Help, Add a spot from Google Maps: Share to Bác Hơi needs it installed from Chrome, and pasting the link into Search works on any phone or browser.
+
 ## v0.48.0 (2026-12-27, cache v158)
 
 **Added**
