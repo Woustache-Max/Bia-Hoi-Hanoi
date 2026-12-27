@@ -17235,7 +17235,7 @@ function showHelp() {
       ) +
       s(
         ic('droppin') + ' Add a spot from Google Maps',
-        '<b>Android</b> (with Bác Hơi installed): open the place in Google Maps, tap <b>Share</b>, then pick <b>Bác Hơi</b>. It opens at that place: the spot if it’s already on the map, or Add a spot with the pin and name filled in.<br><br><b>iPhone</b>: in Google Maps, tap <b>Share</b>, then <b>Copy</b>. Open Add a spot and paste the link in <b>Where is it?</b><br><br>You can also paste a Google Maps link straight into <b>Search</b>: it opens the spot, or Add a spot if it’s new. Many links only give the address: then check the pin is at the door before you confirm.',
+        '<b>Android</b> (with Bác Hơi installed from Chrome): open the place in Google Maps, tap <b>Share</b>, then pick <b>Bác Hơi</b>. It opens at that place: the spot if it’s already on the map, or Add a spot with the pin and name filled in. Installed from another browser, Bác Hơi isn’t in the Share menu.<br><br><b>iPhone</b>: in Google Maps, tap <b>Share</b>, then <b>Copy</b>. Open Add a spot and paste the link in <b>Where is it?</b><br><br><b>Any phone or browser</b>: copy the Google Maps link and paste it into <b>Search</b>: it opens the spot, or Add a spot if it’s new. Many links only give the address: then check the pin is at the door before you confirm.',
       ) +
       s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Tap the <b>' + ic('pin-full') + ' Where</b> chip at the top of a list to pick a province or a place, like Cát Bà, Sa Pa or Tây Hồ: the lists and the map show only its spots, and the map moves there. Zoomed out, the map shows places instead of single pins: a gold circle with the number of spots in each province or place. Tap one to zoom in. Dashed circles are places with no spots yet: tap one to add the first. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
       s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. On a phone, <b>Drop a pin</b> has a search box too: type an address or place name (accents optional) and pick it from the list. Spots can only be added in Vietnam. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
@@ -17812,6 +17812,7 @@ const INSTALL_TEXT = {
     { en: 'Tap **Add page to**, then **Home screen**.', vi: 'Bấm **Thêm trang vào**, rồi chọn **Màn hình chờ**.' },
     { en: 'Tap **Add**.', vi: 'Bấm **Thêm**.' },
   ],
+  braveName: { en: 'Android, Brave', vi: 'Android, Brave' },
   otherName: { en: 'Android, other browsers', vi: 'Android, trình duyệt khác' },
   other: {
     en: 'The menu usually has **Add to home screen**, but the icon may open in that browser rather than as an app. For the full app, open bachoi.app in Chrome.',
@@ -17910,6 +17911,10 @@ function installEnv() {
             ? 'TikTok'
             : '';
   if (inApp) return { kind: 'inapp', app: inApp, android, ios };
+  // Brave looks like Chrome to websites, but on Android it only makes a home
+  // screen shortcut (with a Brave badge), not the app, so it never shows in
+  // the Share menu. Before the prompt: Brave may offer one too.
+  if (android && navigator.brave) return { kind: 'brave' };
   if (android && _installPrompt) return { kind: 'prompt' };
   if (android) {
     if (/SamsungBrowser/i.test(ua)) return { kind: 'samsung' };
@@ -17955,8 +17960,9 @@ function installStepsHTML(env) {
     case 'chrome':
     case 'samsung':
       return named(env.kind) + steps(env.kind) + cant;
+    case 'brave':
     case 'other':
-      return named('other') + '<p class="inst-lead">' + itxHTML(itx('other')) + '</p>';
+      return named(env.kind) + '<p class="inst-lead">' + itxHTML(itx('other')) + '</p>';
     case 'ios26':
     case 'ios18':
     case 'iosChrome':
@@ -18091,6 +18097,7 @@ function installPicker() {
     ['iosChrome', itx('iosChromeName')],
     ['chrome', itx('chromeName')],
     ['samsung', itx('samsungName')],
+    ['brave', itx('braveName')],
     ['other', itx('otherName')],
     ['inapp:Zalo', 'Zalo'],
     ['inapp:Facebook', 'Facebook'],
