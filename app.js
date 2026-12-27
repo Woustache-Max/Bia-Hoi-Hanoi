@@ -216,7 +216,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.46.1';
+const APP_VERSION = '0.47.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -686,7 +686,7 @@ function checkInLabel(spotId) {
 }
 async function checkIn(spotId) {
   if (!cur) {
-    authModal(false);
+    joinPrompt('checkin', spotId);
     return;
   }
   const s = byId(spotId);
@@ -1810,7 +1810,7 @@ function spotViewHTML(s) {
       <div class="sv-full-only">
         <div class="sv-more">
           ${canVerify ? `<button class="btn-verify" onclick="verifySpot('${id}')">${ic('verified')} Verify spot</button>` : ''}
-          ${cur ? `<button id="bk-btn-${id}" class="btn-line btn-sm btn-bk${bookmarked ? ' on' : ''}" onclick="toggleBookmark('${id}')">${bookmarked ? ic('save-full') + ' Saved' : ic('save') + ' Save'}</button>` : ''}
+          <button id="bk-btn-${id}" class="btn-line btn-sm btn-bk${bookmarked ? ' on' : ''}" onclick="toggleBookmark('${id}')">${bookmarked ? ic('save-full') + ' Saved' : ic('save') + ' Save'}</button>
           <button class="btn-line btn-sm" onclick="spotMoreMenu('${id}')">${ic('more')} More</button>
         </div>
         ${s.desc ? `<div class="desc">${esc(s.desc)}</div>` : ''}
@@ -3753,10 +3753,10 @@ function reviewFormHTML(id) {
   if (!cur) {
     return `<div>
       <div class="rv-box">
-        <p>Been here? Sign in to rate it<br><span>It's free and takes seconds.</span></p>
+        <p>Been here? Create a free account to rate this spot<br><span>It's free and takes a minute.</span></p>
         <div style="display:flex;gap:7px;flex-shrink:0">
-          <button class="btn-gold btn-sm" onclick="authModal(true)">Join free</button>
-          <button class="btn-line btn-sm" onclick="authModal(false)">Sign in</button>
+          <button class="btn-gold btn-sm" onclick="joinGo(true,'rate','${id}')">Create a free account</button>
+          <button class="btn-line btn-sm" onclick="joinGo(false,'rate','${id}')">Sign in</button>
         </div>
       </div>
     </div>`;
@@ -3874,7 +3874,7 @@ async function saveReviewEdit() {
 
 async function submitReview(id) {
   if (!cur) {
-    authModal(true);
+    joinPrompt('review', id);
     return;
   }
   const s = byId(id);
@@ -4004,7 +4004,7 @@ async function delReview(sid, rid) {
 
 /* ── PHOTOS: upload, lightbox, likes ── */
 async function uploadPhoto(spotId) {
-  if (!cur) return authModal(false);
+  if (!cur) return joinPrompt('photo', spotId);
   if (cur.role !== 'active' && cur.role !== 'admin') {
     if (myPhotoCount(cur.id) >= NEWCOMER_PHOTO_LIMIT)
       return alert(
@@ -4024,7 +4024,11 @@ async function uploadPhoto(spotId) {
 // "Add a menu photo" in the Menu tab: the same upload, saved as a menu photo,
 // after a short tip on taking one that can be read.
 function uploadMenuPhoto(spotId) {
-  if (!cur) return authModal(false);
+  if (!cur) {
+    joinPrompt('photo', spotId);
+    window._joinNext.kind = 'menuphoto'; // same card; back to the Menu upload after
+    return;
+  }
   if (photoAddLeft() <= 0)
     return alert(
       `You've used all ${NEWCOMER_PHOTO_LIMIT} photo uploads available as a newcomer. Write ${QUEST_A_REVIEWS} reviews to become an Active member and upload unlimited photos!`,
@@ -4601,7 +4605,7 @@ function lbBgClick(e) {
 /* ── SOCIAL: bookmarks ── */
 async function toggleBookmark(id) {
   if (!cur) {
-    showToast('Sign in to save spots');
+    joinPrompt('save', id);
     return;
   }
   const bk = cur.bookmarks || [];
@@ -5714,7 +5718,7 @@ function startAdd(editId) {
   const _pc = document.getElementById('placesCard');
   if (_pc) _pc.hidden = true; // the places card steps aside while adding
   if (!editId && !cur) {
-    authModal(true);
+    joinPrompt('add');
     return;
   }
   if (!editId) {
@@ -7583,7 +7587,8 @@ function setFlair(badgeId) {
    ============================================================ */
 function showSaved() {
   if (!cur) {
-    authModal(false);
+    joinPrompt('save');
+    window._joinNext.kind = 'saved'; // back to the Saved tab after
     return;
   }
   navPush('saved');
@@ -8359,25 +8364,120 @@ async function resendConfirmation() {
   showAuthError('Confirmation email sent to ' + email + '. Check your spam folder too.');
   document.getElementById('authErr').style.color = 'var(--green)';
 }
+// Arrived from a friend's ?ref= link (kept until sign-up). Their name is never shown.
+function hasInviteRef() {
+  try {
+    return !!localStorage.getItem('bhRefCode');
+  } catch (e) {
+    return false;
+  }
+}
 function authModal(signup) {
+  const field = 'width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px';
   modal(`<h2>${signup ? 'Create a free account ' + ic('glass-full') : 'Welcome back ' + ic('glass-full')}</h2>
-   <p>${signup ? 'Free to join. Rate spots, write reviews, and track your contributions.' : 'Sign in to your account.'}</p>
+   <p style="margin-bottom:6px">${signup ? 'Free to join. Rate spots, write reviews, and track your contributions.' : 'Sign in to your account.'}</p>
+   <p class="auth-switch">${signup ? 'Have an account? <a onclick="authModal(false)">Sign in</a>' : 'New here? <a onclick="authModal(true)">Create a free account</a>'}</p>
+   ${signup && hasInviteRef() ? `<p class="auth-friend">${ic('invite-full')} A friend invited you. You're all set, no code needed.</p>` : ''}
    <form class="auth-form" novalidate onsubmit="${signup ? 'doSignup()' : 'doLogin()'};return false">
-     ${signup ? '<input id="a_name" type="text" autocomplete="nickname" placeholder="Display name" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">' : ''}
-     <input id="a_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">
+     ${signup ? `<input id="a_name" type="text" autocomplete="nickname" placeholder="Display name" style="${field}">` : ''}
+     <input id="a_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="${field}">
      ${pwField('a_pw', 'Password', '6px', signup ? 'new-password' : 'current-password', signup)}
      ${signup ? `${pwField('a_pw2', 'Confirm password', '6px')}` : ''}
-     ${signup ? '<input id="a_code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invite code (optional)" placeholder="Invite code (optional)" style="width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px">' : ''}
      <div id="cfTurnstile" style="margin:8px 0;display:flex;justify-content:center"></div>
      <button type="submit" class="btn-gold" style="width:100%;margin-bottom:8px">
        ${signup ? 'Create account' : 'Sign in'}
      </button>
      <div id="authErr" class="auth-err" role="alert"></div>
-     <p style="text-align:center;margin:0;font-size:13px">${signup ? 'Have an account? <a style="color:var(--tone-gold);cursor:pointer" onclick="authModal(false)">Sign in</a>' : 'New here? <a style="color:var(--tone-gold);cursor:pointer" onclick="authModal(true)">Create a free account</a>'}</p>
      ${!signup ? '<p style="text-align:center;margin:6px 0 0;font-size:13px"><a style="color:var(--tone-gold);cursor:pointer" onclick="forgotPasswordModal()">Forgot password?</a></p>' : ''}
+     ${
+       signup
+         ? `<div class="auth-code"><button type="button" class="auth-code-link" id="a_codeLink" onclick="showSpecialCode()" aria-expanded="false" aria-controls="a_codeBox">Have a special code?</button>
+     <div id="a_codeBox" hidden><input id="a_code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Special code" placeholder="Special code" style="${field};margin:6px 0 0"></div></div>`
+         : ''
+     }
      <p style="text-align:center;margin:9px 0 0;font-size:11px;color:var(--muted)">By continuing you agree to our <a style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="showTerms()">Terms</a> and <a style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="showPrivacy()">Privacy Policy</a>.</p>
    </form>`);
   renderCaptcha();
+}
+// "Have a special code?" under the sign-up form: shows the box for one.
+function showSpecialCode() {
+  const box = document.getElementById('a_codeBox');
+  const link = document.getElementById('a_codeLink');
+  if (!box) return;
+  box.hidden = false;
+  if (link) {
+    link.setAttribute('aria-expanded', 'true');
+    link.hidden = true;
+  }
+  const inp = document.getElementById('a_code');
+  if (inp) inp.focus();
+}
+
+/* ── Joining from a signed-out tap ──
+   Add, Save, Check in, Rate, a review or a photo, signed out: one short card,
+   worded for what they tapped, with Create a free account and Sign in. Only ever
+   on a tap. After signing in (or confirming the email), they're taken back. */
+const JOIN_TITLES = {
+  add: 'Create a free account to add spots',
+  save: 'Create a free account to save spots',
+  checkin: 'Create a free account to check in',
+  rate: 'Create a free account to rate spots',
+  review: 'Create a free account to write a review',
+  photo: 'Create a free account to add photos',
+};
+// Where to go back to: { kind, spot }. Kept on this device for half a day, so the
+// email confirmation link (often a new tab) can pick it up too.
+const JOIN_RESUME_MS = 12 * 3600 * 1000;
+function joinResumeSet(r) {
+  lsSet('bhResume', r ? JSON.stringify(Object.assign({}, r, { t: Date.now() })) : null);
+}
+// The header's Join free, the menu and the welcome card: a fresh start.
+function openJoin(signup) {
+  joinResumeSet(null);
+  authModal(!!signup);
+}
+function joinPrompt(kind, spotId) {
+  window._joinNext = { kind, spot: spotId || null };
+  modal(
+    '<div class="join-card"><div class="es-ico">' +
+      ic('glass-full') +
+      '</div><h2>' +
+      (JOIN_TITLES[kind] || JOIN_TITLES.save) +
+      '</h2><p>It\'s free and takes a minute. You can keep looking around without one.</p>' +
+      '<button type="button" class="btn-gold" onclick="joinGo(true)">Create a free account</button>' +
+      '<button type="button" class="btn-line" onclick="joinGo(false)">Sign in</button></div>',
+  );
+}
+function joinGo(signup, kind, spotId) {
+  joinResumeSet(kind ? { kind, spot: spotId || null } : window._joinNext);
+  authModal(!!signup);
+}
+// Called once someone has really signed in.
+function joinResumeRun(tries) {
+  let r = null;
+  try {
+    r = JSON.parse(lsGet('bhResume') || 'null');
+  } catch (e) {}
+  if (!r || !cur) return;
+  if (!r.t || Date.now() - r.t > JOIN_RESUME_MS) return joinResumeSet(null);
+  // A confirmation link signs in while the spots are still loading: wait for them.
+  if (r.spot && !byId(r.spot)) {
+    if ((tries || 0) < 40) setTimeout(() => joinResumeRun((tries || 0) + 1), 300);
+    else joinResumeSet(null);
+    return;
+  }
+  joinResumeSet(null);
+  if (r.kind === 'add') return startAdd();
+  if (r.kind === 'saved') return showSaved();
+  const s = r.spot && byId(r.spot);
+  if (!s) return;
+  map.setView([s.lat, s.lng], Math.max(map.getZoom(), 16), { animate: false });
+  Promise.resolve(showDetail(s.id)).then(() => {
+    if (r.kind === 'save' && !(cur.bookmarks || []).includes(s.id)) toggleBookmark(s.id);
+    else if (r.kind === 'rate' || r.kind === 'review') setTimeout(goToReviewForm, 350);
+    else if (r.kind === 'photo') uploadPhoto(s.id);
+    else if (r.kind === 'menuphoto') uploadMenuPhoto(s.id);
+  });
 }
 
 const TURNSTILE_SITEKEY = '0x4AAAAAADyihgbkjaSQ4Co_';
@@ -8643,8 +8743,14 @@ async function submitSignup() {
   }
   closeModal();
   modal(`<h2>Welcome, ${esc(name)}! ${ic('glass-full')}</h2>
-    <p>Check your email for a confirmation link, then sign in to start contributing.</p>
-    <button class="btn-gold" style="width:100%" onclick="closeModal()">Got it ${ic('areas-full')}</button>`);
+    <p style="margin:0 0 12px"><b>One more step:</b> confirm your email address.</p>
+    <ol class="next-steps">
+      <li>We've sent an email to <b>${esc(email)}</b>. It can take a few minutes to arrive.</li>
+      <li><b>Not in your inbox? Check your spam or junk folder</b> (and Promotions in Gmail).</li>
+      <li>Tap the link in the email. It opens Bác Hơi and signs you in, ready to add, rate and save spots.</li>
+    </ol>
+    <p class="small" style="font-size:12px;color:var(--muted);margin:0 0 12px">Opened the link on another phone or browser? Come back here and sign in. No email after 10 minutes? Tap Sign in and we'll offer to send it again.</p>
+    <button class="btn-gold" style="width:100%" onclick="closeModal()">Got it</button>`);
 }
 
 // New accounts have no session until they confirm their email, so a code typed at
@@ -8664,10 +8770,10 @@ async function redeemPendingInvite(user) {
     cur.role = 'active';
     if (profilesCache[cur.id]) profilesCache[cur.id].role = 'active';
     setUserLabel();
-    showToast(ic('celebrate-full') + " Invite code accepted. You're now an Active member!", 6000);
+    showToast(ic('celebrate-full') + " Special code accepted. You're now an Active member!", 6000);
   } else if (data === 'invalid' || data === 'too many tries') {
     showToast(
-      "That invite code didn't work, so you've joined as a Newcomer. Review 2 spots to become Active.",
+      "That special code didn't work, so you've joined as a Newcomer. Review 2 spots to become Active.",
       7000,
     );
   }
@@ -8849,7 +8955,7 @@ function setUserLabel() {
   const el = document.getElementById('userLabel');
   if (!cur) {
     el.innerHTML =
-      '<button class="btn-ghost btn-sm" onclick="authModal(false)">Sign in</button>' +
+      '<button type="button" class="btn-gold btn-sm hdr-join" onclick="openJoin(true)">Join free</button>' +
       '<button type="button" class="hdr-round" id="userMenuBtn" onclick="openDrawer()" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="drawer">' +
       ic('menu') +
       '</button>';
@@ -9005,8 +9111,9 @@ function renderDrawer() {
       '</div></div>';
   else
     h +=
-      '<div class="dr-head dr-head-out"><div class="dr-who"><div class="dr-name">Bác Hơi</div><div class="dr-note">Sign in to add spots, write reviews and save your favourites.</div>' +
-      '<button type="button" class="btn-gold btn-sm dr-signin" onclick="drawerGo(function(){authModal(false)})">Sign in</button></div></div>';
+      '<div class="dr-head dr-head-out"><div class="dr-who"><div class="dr-name">Bác Hơi</div><div class="dr-note">Create a free account to add spots, write reviews and save your favourites.</div>' +
+      '<div class="dr-join"><button type="button" class="btn-gold btn-sm dr-signin" onclick="drawerGo(function(){openJoin(true)})">Join free</button>' +
+      '<button type="button" class="btn-ghost btn-sm dr-signin" onclick="drawerGo(function(){openJoin(false)})">Sign in</button></div></div></div>';
   // Dark mode first, above every section; then Admin, for admins.
   h +=
     '<button type="button" class="dr-item dr-dark" id="drDark" onclick="menuDarkToggle()" role="switch" aria-checked="' +
@@ -9036,7 +9143,7 @@ function renderDrawer() {
     drawerItem('candle', 'Lost spots', 'showLostSpots()', '<span class="dr-meta" id="archiveStat"></span>'),
     drawerItem('games', 'Games', 'openGames()'),
   );
-  if (cur) bachoi.push(drawerItem('invite', 'Invite a friend', 'showInvite()'), drawerItem('share', 'Share Bác Hơi', 'openShare()'));
+  bachoi.push(drawerItem('invite', 'Invite friends', 'inviteFriends()'));
   if (window.bhCanInstall && window.bhCanInstall()) bachoi.push(drawerItem('install', itx('menu'), 'bhInstall()'));
   bachoi.push(drawerItem('help', 'Help &amp; FAQ', 'showHelp()'), drawerItem('info', 'About', 'showAbout()'));
   settings.push(drawerItem('motion', 'Appearance', 'showAppearance()'));
@@ -9836,12 +9943,26 @@ function forfeitRate(id) {
     Promise.resolve(showDetail(id)).then(() => setTimeout(goToReviewForm, 350));
   });
 }
-/* ── Share Bác Hơi (app-level share/QR, not a single spot) ── */
+/* ── Invite friends (the menu item) ──
+   Signed in: the Invite friends page (showInvite), with your own invite link
+   (bachoi.app/?ref=YOURCODE) as a QR code, Share and Copy link, so friends who
+   join from it count as your invites. Signed out: this plain share card. */
+function inviteUrl(code) {
+  return 'https://bachoi.app/?ref=' + encodeURIComponent(code);
+}
+function plainShareUrl() {
+  return location.origin + location.pathname;
+}
+function inviteFriends() {
+  if (cur) showInvite();
+  else openShare();
+}
 function openShare() {
+  if (cur) return showInvite();
   const nativeBtn = navigator.share
     ? `<button class="btn-gold" style="width:100%;margin-top:12px" onclick="nativeShare()">Share via…</button>`
     : '';
-  modal(`<h2 style="margin:0 0 6px">${ic('share-full')} Share Bác Hơi</h2>
+  modal(`<h2 style="margin:0 0 6px">${ic('invite-full')} Invite friends</h2>
     <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Show this QR for someone to scan, or copy the link.</p>
     <div id="qrBox" style="display:flex;justify-content:center;min-height:170px;align-items:center"></div>
     ${nativeBtn}
@@ -9849,22 +9970,23 @@ function openShare() {
     <button class="btn-line" style="width:100%;margin-top:6px" onclick="closeModal()">Close</button>`);
   renderShareQR();
 }
+// Sharing your invite link counts toward the "Share your invite link" step.
+function markInviteShared() {
+  if (lsGet('bhInviteShared')) return;
+  lsSet('bhInviteShared', '1');
+  checkBadges();
+}
 function nativeShare() {
-  const url = location.origin + location.pathname;
   if (navigator.share)
     navigator
-      .share({
-        title: 'Bác Hơi',
-        text: 'Find the best bia hơi in Vietnam 🍺',
-        url,
-      })
+      .share({ title: 'Bác Hơi', text: 'Find the best bia hơi in Vietnam 🍺', url: plainShareUrl() })
       .catch(function () {});
 }
 function renderShareQR() {
   const box = document.getElementById('qrBox');
-  if (box) renderQR(box, location.origin + location.pathname);
+  if (box) renderQR(box, plainShareUrl());
 }
-// A QR code for url in box (Share Bác Hơi, and Install on a computer).
+// A QR code for url in box (Invite friends, and Install on a computer).
 function renderQR(box, url) {
   const go = () => {
     box.innerHTML = '';
@@ -9894,7 +10016,7 @@ function renderQR(box, url) {
   document.head.appendChild(sc);
 }
 function copyShareLink() {
-  const url = location.origin + location.pathname;
+  const url = plainShareUrl();
   if (navigator.clipboard && navigator.clipboard.writeText)
     navigator.clipboard.writeText(url).then(
       function () {
@@ -11811,10 +11933,11 @@ var _distLoading = null;
 const _distPane = map.createPane('districts');
 _distPane.style.zIndex = 350; // over the tiles, under the pins
 const distPolys = L.layerGroup();
-// 'dist' while the Districts view is on (the layers button), whatever the zoom.
+// 'dist' (or 'distprov' below PL_PROV_Z) while the Districts view is on.
 function plLevel() {
-  if (_distOn) return 'dist';
   const z = map.getZoom();
+  // Districts view zoomed right out ('distprov'): Hanoi is one circle, as in the places view.
+  if (_distOn) return z < PL_PROV_Z ? 'distprov' : 'dist';
   return z >= PL_SPOT_Z ? 'spots' : z < PL_PROV_Z ? 'prov' : 'place';
 }
 function plHidesSpots() {
@@ -11944,7 +12067,7 @@ function plCircleHTML(g, been) {
     (empty ? 'empty' : sz) +
     '" role="button" aria-label="' +
     esc(g.name) +
-    (empty ? ', no spots yet' : ', ' + nSpots(n) + (_distOn ? '' : ', zoom in')) +
+    (empty ? ', no spots yet' : ', ' + nSpots(n) + (_distOn && !g.zoomIn ? '' : ', zoom in')) +
     '"><span class="pc-dot">' +
     (empty ? '+' : n) +
     (visited ? '<span class="pc-been" aria-hidden="true">' + ic('confirm') + '</span>' : '') +
@@ -11958,6 +12081,7 @@ function plRender() {
   const lvl = plLevel();
   _plLvl = lvl;
   plOutlines(lvl === 'place' || lvl === 'dist');
+  if (lvl === 'distprov') return distRender(true);
   plCardSync();
   if (lvl === 'dist') return distRender();
   if (lvl === 'spots') return;
@@ -12274,7 +12398,9 @@ function distPinHTML(name, st) {
   );
 }
 // The Districts view's markers, into the same layer as the places circles.
-function distRender() {
+// prov: zoomed right out (below PL_PROV_Z), Hanoi's districts and places fold into
+// one "Hanoi" circle with the full count; tapping it zooms in to the districts.
+function distRender(prov) {
   // Signed in: the ticks and tints need your check-ins; redraw once they're here.
   if (cur && !myVisitsKnown(cur.id))
     ensureMyVisits().then(() => _distOn && cur && myVisitsKnown(cur.id) && drawMarkers());
@@ -12305,8 +12431,26 @@ function distRender() {
   plGroups('place').forEach((g) => {
     const key = g.place ? distKeyOf(g.spots[0]) : g.key;
     if (key.startsWith('a:')) return; // drawn as a district pin below
+    if (prov && g.prov === 'Hanoi') return; // inside the one Hanoi circle
     mk(g.lat, g.lng, plCircleHTML(g, been), 'pc-wrap', g.name, key, g.spots.length, 1000 + g.spots.length * 100);
   });
+  if (prov) {
+    const list = visibleSpots().filter((s) => spotProvince(s) === 'Hanoi');
+    if (list.length) {
+      const g = { name: 'Hanoi', prov: 'Hanoi', place: null, spots: list, zoomIn: true };
+      const m = L.marker(HANOI, {
+        icon: L.divIcon({ className: 'pc-wrap', html: plCircleHTML(g, been), iconSize: null }),
+        keyboard: true,
+        title: 'Hanoi',
+        riseOnHover: true,
+        zIndexOffset: 1000 + list.length * 100,
+      });
+      m.on('click', () => !adding && distZoomHanoi(list));
+      m._plN = list.length;
+      plLayer.addLayer(m);
+    }
+    return plDeclutterSoon();
+  }
   // Hanoi's 12 districts: a pin each, dashed when there's nothing there yet.
   URBAN_DISTRICTS.forEach((name) => {
     const p = plHanoiPlace(name);
@@ -12315,6 +12459,10 @@ function distRender() {
     mk(p.lat, p.lng, distPinHTML(name, st), 'dpin-wrap', name, 'a:' + name, n, 2000 + n * 100);
   });
   plDeclutterSoon();
+}
+// The Hanoi circle: in to where its districts' pins show (at least PL_PROV_Z).
+function distZoomHanoi(list) {
+  plZoomTo(list, PL_PROV_Z + 2);
 }
 function markLayersBtn() {
   const b = document.getElementById('layersBtn');
@@ -14787,7 +14935,7 @@ async function referralBadgesFor(uid) {
   return earned;
 }
 async function showInvite() {
-  if (!cur) return authModal(false);
+  if (!cur) return openShare();
   navPush('invite');
   openSidebar();
   {
@@ -14799,21 +14947,22 @@ async function showInvite() {
   const code = await ensureReferralCode();
   const count = await referralCount(cur.id);
   await checkBadges();
-  const url = code
-    ? 'https://bachoi.app/?ref=' +
-      encodeURIComponent(code)
-    : '';
+  // If the code can't be made, the plain link, so there's still something to share.
+  const url = code ? inviteUrl(code) : plainShareUrl();
   const nextGoal = count < 1 ? 1 : count < 3 ? 3 : count < 5 ? 5 : null;
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel">' +
     '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span>' +
-    '<h2 style="margin:4px 0 2px">' + ic('invite-full') + ' Invite a friend</h2>' +
-    '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Share your link. When a friend joins Bác Hơi, you get credit.</p>' +
-    (url
-      ? '<div style="background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;word-break:break-all;margin-bottom:10px">' +
-        esc(url) +
-        '</div><button class="btn-gold" style="width:100%;margin-bottom:16px" onclick="shareInvite()">' + ic('share-full') + ' Share invite link</button>'
-      : '<div class="txt-muted" style="padding:12px 2px;margin-bottom:16px">Could not generate your invite link. Please try again.</div>') +
+    '<h2 style="margin:4px 0 2px">' + ic('invite-full') + ' Invite friends</h2>' +
+    '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Share your link, or let a friend scan the QR code. When a friend joins Bác Hơi, you get credit.</p>' +
+    '<div style="background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;word-break:break-all;margin-bottom:10px">' +
+    esc(url) +
+    '</div><div id="inviteQr" class="invite-qr" aria-label="QR code for ' + (code ? 'your invite link' : 'Bác Hơi') + '"></div>' +
+    (code
+      ? '<p class="share-inv">Friends who scan it or open the link and join count as your invites.</p>'
+      : "<p class=\"share-inv\">Couldn't make your invite link just now, so this is the plain link. Try again later to get credit for friends who join.</p>") +
+    '<button class="btn-gold" style="width:100%;margin-bottom:8px" onclick="shareInvite()">' + ic('share-full') + (code ? ' Share invite link' : ' Share link') + '</button>' +
+    '<button class="btn-line" style="width:100%;margin-bottom:16px" onclick="copyInviteLink()">' + ic('link') + ' Copy link</button>' +
     '<div class="factbox"><div class="factrow"><b>Friends invited</b><span>' +
     count +
     '</span></div></div>' +
@@ -14826,18 +14975,28 @@ async function showInvite() {
       : '<div style="font-size:12px;color:var(--muted);margin-top:8px">' + ic('leaderboard-full') + ' You’ve earned every invite badge!</div>') +
     '</div>';
   document.getElementById('sidebar').scrollTop = 0;
+  const qr = document.getElementById('inviteQr');
+  if (qr) renderQR(qr, url);
+}
+// Your invite link, or the plain one if no code could be made.
+function myInviteLink() {
+  return cur && cur.referral_code ? inviteUrl(cur.referral_code) : plainShareUrl();
+}
+async function copyInviteLink() {
+  const url = myInviteLink();
+  const invite = !!(cur && cur.referral_code);
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(ic('link') + (invite ? ' Invite link copied!' : ' Link copied!'));
+    if (invite) markInviteShared();
+  } catch (e) {
+    showToast(url);
+  }
 }
 async function shareInvite() {
-  if (!cur || !cur.referral_code) return;
-  const url =
-    'https://bachoi.app/?ref=' +
-    encodeURIComponent(cur.referral_code);
-  const markShared = () => {
-    if (!localStorage.getItem('bhInviteShared')) {
-      localStorage.setItem('bhInviteShared', '1');
-      checkBadges();
-    }
-  };
+  if (!cur) return;
+  const url = myInviteLink();
+  const markShared = cur.referral_code ? markInviteShared : () => {};
   if (navigator.share) {
     try {
       await navigator.share({
@@ -15838,7 +15997,7 @@ async function badgeNeedsHTML(b, x) {
       badgeBarHTML(n, g, Math.min(n, g) + ' of ' + g + (g === 1 ? ' friend' : ' friends') + ' joined') +
       '<button type="button" class="btn-line bc-act" onclick="closeModal();showInvite()">' +
       ic('invite') +
-      ' Invite a friend</button>'
+      ' Invite friends</button>'
     );
   }
   if (b.id === 'hall_of_fame') {
@@ -16453,6 +16612,7 @@ function afterSignInGo() {
   } catch (e) {}
   if (go === 'delete-account' && cur) setTimeout(showDeleteAccount, 300);
   if (go === 'share' && cur) setTimeout(shareRun, 300);
+  else if (cur) setTimeout(joinResumeRun, 300); // back to what they tapped, signed out
 }
 
 /* ============================================================
@@ -16472,20 +16632,22 @@ function dismissWelcome() {
   maybeShowEmailVerified();
 }
 // Both buttons on the card confirm age: the wording above them says so.
-function acceptWelcome(signIn) {
+// how: nothing (look around / continue), true (Sign in) or 'signup' (Create a
+// free account, straight to the sign-up form).
+function acceptWelcome(how) {
   try {
     localStorage.setItem('bhAge18', '1');
   } catch (e) {}
   dismissWelcome();
   checkAnnouncement();
   const share = shareGet();
-  if (signIn) {
+  if (how) {
     if (share) {
       try {
         sessionStorage.setItem('bhAfterSignIn', 'share');
       } catch (e) {}
     }
-    authModal(false);
+    openJoin(how === 'signup');
   } else if (share) setTimeout(shareRun, 300);
 }
 // One-time celebration after the signup email-confirmation link signs the
@@ -16592,7 +16754,7 @@ function showHelp() {
       s(ic('save-full') + ' Saved spots', 'Tap ' + ic('save-full') + ' Save on any spot to bookmark it, then find your saved spots from the <b>Saved</b> button or your profile. Saving is for spots you want to keep; ' + ic('like-full') + ' Like is only for photos, to tell the photographer you enjoyed it.') +
       s(ic('bell-full') + ' Notifications', 'The ' + ic('bell-full') + ' bell lights up when someone likes your photo, marks your review helpful, replies to you, verifies your spot, or follows you.') +
       s(ic('candle-full') + ' Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the menu: tap your picture or ' + ic('menu') + ' at the top right) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ' + ic('more') + ' More ' + ic('next') + ' Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
-      s(ic('games-full') + ' Games & sharing', 'The menu (top right) has table games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use ' + ic('install-full') + ' Share, or a spot’s Share button, to send friends a link or QR code.') +
+      s(ic('games-full') + ' Games & sharing', 'The menu (top right) has table games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use ' + ic('invite-full') + ' <b>Invite friends</b> in the menu, or a spot’s Share button, to send friends a link or QR code. Signed in, Invite friends gives your own invite link, so friends who join from it count as your invites.') +
       s(ic('dark-full') + ' Dark mode', 'Open the menu (tap your picture or ' + ic('menu') + ' at the top right) and use the <b>Dark mode</b> switch at the top. Animations and Layout are in Settings ' + ic('next') + ' Appearance.') +
       s(ic('report-full') + ' Reporting & safety', 'See something wrong, like a closed spot, wrong location, or bad content? Open the spot ' + ic('next') + ' ' + ic('more') + ' More ' + ic('next') + ' Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
       s(ic('private-full') + ' Privacy', 'We only collect what’s needed to run the app, and we never sell your data. Read the full <a onclick="showPrivacy()" style="color:var(--gold-dark);cursor:pointer">Privacy Policy</a> and <a onclick="showTerms()" style="color:var(--gold-dark);cursor:pointer">Terms of Use</a>.') +
@@ -16795,10 +16957,23 @@ function showWelcomeGate() {
   if (!w) return;
   w.classList.toggle('wc-short', !full);
   w.classList.toggle('wc-age-ok', ageOk);
-  const btn = document.getElementById('welcomeMainBtn');
-  if (btn) {
-    if (ageOk) btn.innerHTML = 'Explore the map ' + ic('glass-full');
-    else if (!full) btn.innerHTML = "I'm 18+, continue " + ic('glass-full');
+  // The first visit leads with joining: "Create a free account", then "Look around
+  // first". Shared spot and list links keep the short card: continue, or sign in.
+  if (!full) {
+    const btn = document.getElementById('welcomeMainBtn');
+    const btn2 = document.getElementById('welcomeSecondBtn');
+    const line = document.getElementById('welcomeAgeLine');
+    if (btn) {
+      btn.innerHTML = (ageOk ? 'Continue ' : "I'm 18+, continue ") + ic('glass-full');
+      btn.setAttribute('onclick', 'acceptWelcome()');
+    }
+    if (btn2) {
+      btn2.textContent = 'Sign in';
+      btn2.setAttribute('onclick', 'acceptWelcome(true)');
+    }
+    if (line)
+      line.innerHTML =
+        "By continuing you confirm you're 18 or older and agree to our <a onclick=\"showTerms()\">Terms of Use</a> and <a onclick=\"showPrivacy()\">Privacy Policy</a>. Please enjoy responsibly.";
   }
   w.classList.remove('hidden');
 }

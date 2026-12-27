@@ -8,6 +8,23 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.47.0 (2026-12-27, cache v156)
+
+**Added**
+- **Getting started is quicker.** The first-visit card now leads with "Create a free account", which opens the sign-up form straight away, with "Look around first" as the quieter choice. The card says plainly that either button confirms you're 18 or older; "I'm under 18" is still there. Shared spot and list links keep the short card.
+- **Join free in the top bar.** Signed out, a gold "Join free" button opens sign-up. "Have an account? Sign in" now sits right under the title of the sign-up form.
+- **One short card when you need an account.** Signed out, tapping Add, Save, Check in, Rate, a review or a photo shows a single card worded for what you tapped ("Create a free account to save spots"), with Create a free account and Sign in. After signing in, or confirming your email, you're taken back to that spot, and a save you asked for is made. Nothing pops up on a timer.
+- **Friends' links.** Arriving from a friend's invite link, the sign-up form says "A friend invited you. You're all set, no code needed."
+- **Invite friends.** Share Bác Hơi and Invite a friend are now one menu item, Invite friends, for everyone. Signed in, it opens your invite page: your own invite link with a QR code under it, Share invite link and Copy link, so friends who scan it or join from the link count as your invites. Signed out, it's the share card with the plain link. Help and the invite badges point to it.
+
+**Changed**
+- The sign-up form no longer shows an invite code box. A small "Have a special code?" link at the bottom opens it for anyone who has one.
+- After signing up, the confirmation card says what happens next, step by step, and to check the spam or junk folder.
+- The Save button now shows on spots when you're signed out.
+- The menu, signed out, offers Join free and Sign in.
+- QR codes have a white border in dark mode so phones can scan them.
+- In the Districts view zoomed right out, Hanoi is one circle with its full count, as in the places view, instead of a stack of district pins. Tapping it zooms in to the districts.
+
 ## v0.46.1 (2026-12-27, cache v155)
 
 **Added**

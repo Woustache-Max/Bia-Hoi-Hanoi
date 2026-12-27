@@ -129,7 +129,7 @@ Use it in the redesign's icons stage and badges stage. Nothing here is secret, s
 | `download` | ⬇ 📥 | Backup, export CSV |  | phosphor:download-simple |
 | `profile` | 👤 | Profile, avatar placeholder | yes | phosphor:user |
 | `community` | 👥 | Community, Users tab | yes | phosphor:users |
-| `invite` | 👥 | Invite a friend | yes | phosphor:user-plus |
+| `invite` | 👥 | Invite friends | yes | phosphor:user-plus |
 | `admin` | 👑 | Admin | yes | phosphor:shield-star |
 | `bell` | 🔔 | Notifications | yes | phosphor:bell |
 | `announce` | 📣 | Announcements | yes | phosphor:megaphone |

@@ -205,10 +205,10 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
     <div class="welcome-features">
       <div class="wf"><span class="wf-icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-areas-full"/></svg></span><div class="wf-text"><strong>Explore the map</strong><span>Find bia hơi spots near you across Vietnam</span></div></div>
       <div class="wf"><span class="wf-icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-review-full"/></svg></span><div class="wf-text"><strong>Add &amp; rate spots</strong><span>Pin a spot we're missing and share your honest take</span></div></div>    </div>
-    <button type="button" class="btn-welcome" id="welcomeMainBtn" onclick="acceptWelcome()">I'm 18+, explore the map <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-glass-full"/></svg></button>
-    <button type="button" class="btn-welcome-2" onclick="acceptWelcome(true)">Sign in</button>
+    <p class="welcome-age-line" id="welcomeAgeLine">Bác Hơi is for adults. Choosing either button confirms you're 18 or older and that you agree to our <a onclick="showTerms()">Terms of Use</a> and <a onclick="showPrivacy()">Privacy Policy</a>. Please enjoy responsibly.</p>
+    <button type="button" class="btn-welcome" id="welcomeMainBtn" onclick="acceptWelcome('signup')">Create a free account <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-glass-full"/></svg></button>
+    <button type="button" class="btn-welcome-2" id="welcomeSecondBtn" onclick="acceptWelcome()">Look around first</button>
     <div class="welcome-age">
-      <p>By continuing you confirm you're 18 or older and agree to our <a onclick="showTerms()">Terms of Use</a> and <a onclick="showPrivacy()">Privacy Policy</a>. Please enjoy responsibly.</p>
       <button type="button" class="welcome-under18" onclick="denyAge()">I'm under 18</button>
     </div>
   </div>
