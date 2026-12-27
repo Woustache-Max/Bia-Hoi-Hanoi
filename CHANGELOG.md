@@ -8,6 +8,11 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.50.2 (2026-12-27, cache v163)
+
+**Fixed**
+- **Spaces in the Search box on the map.** On a computer with the side panel hidden, the spacebar did nothing at the end of the text in the map's Search box (since v0.50.0), so "bia hoi" couldn't be typed normally. Spaces now stay where they're typed, and the map's box and the panel's box always hold exactly the same text. Only the search itself ignores spaces at the ends. Other text boxes were checked and didn't have this problem.
+
 ## v0.50.1 (2026-12-27, cache v162)
 
 **Fixed**

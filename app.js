@@ -233,7 +233,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.50.1';
+const APP_VERSION = '0.50.2';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -2244,8 +2244,9 @@ function onSearch() {
   const q = document.getElementById('searchBox').value;
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.toggle('show', q.length > 0);
-  // A new search replaces "Nearest to" a place picked earlier.
-  if (q.trim()) placeClear(true);
+  // Typing replaces "Nearest to" a place picked earlier (a space too, so the
+  // map's box, which shows the place, never holds both).
+  if (q) placeClear(true);
   if (_sl && _sl.q !== q.trim()) _sl = null; // the text changed: drop the old link's answer
   placesSchedule(q.trim());
   msSync();
@@ -11084,13 +11085,18 @@ function msOn() {
 }
 // The panel's box changed (typed there, cleared, a place or link opened): copy it.
 // With nothing typed, a picked place shows by name (msPlaced), as "Nearest to"
-// does in the panel.
+// does in the panel. The text is copied exactly, spaces included (never val(),
+// which trims): the box being typed in already holds it, so it's never
+// rewritten under the cursor. Only the search itself ignores the spaces.
+function msRaw() {
+  return (document.getElementById('searchBox') || {}).value || '';
+}
 function msPlaced() {
-  return !(val('searchBox') || '') && window._placeOrigin ? window._placeOrigin.title : '';
+  return !msRaw() && window._placeOrigin ? window._placeOrigin.title : '';
 }
 function msSync() {
   const box = document.getElementById('msBox');
-  const q = val('searchBox') || '';
+  const q = msRaw();
   if (!box) return;
   const place = msPlaced();
   const v = q || place;
