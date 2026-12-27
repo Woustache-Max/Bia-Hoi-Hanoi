@@ -54,7 +54,7 @@ Roles: `newcomer` → `active` → `admin`.
 - Admin is granted only by an existing admin (there is deliberately no admin invite code in the client).
 
 ## 6. Backend (Supabase)
-**Project:** a single Supabase project (Postgres + Auth + Storage). URL + anon key are near the top of `app.js`.
+**Project:** a single Supabase project (Postgres + Auth + Storage). URL + publishable key (`sb_publishable_...`, sent in the `apikey` header only) are near the top of `app.js`. Signed out, requests run as the `anon` role; signed in, the person's own session token goes in `Authorization`.
 
 **Tables (all with RLS):** `spots`, `reviews`, `review_replies`, `profiles`, `photos`, `photo_likes`, `follows`, `check_ins`, `announcements`, `app_settings`, `monthly_awards`, `notifications`.
 

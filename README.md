@@ -58,7 +58,7 @@ The app is hosted on **GitHub Pages** from the `main` branch, on the custom doma
 - Auth is email + password. User records live in the `profiles` table; roles are `newcomer`, `active`, `admin`.
 - Data lives in Postgres tables (spots, reviews, photos, follows, check-ins, etc.) — all protected by **Row-Level Security (RLS)**.
 - Photos live in a Storage bucket named **`spot-photos`** (avatars live under an `avatars/` path in the same bucket). Uploads are compressed in the browser before storing.
-- The Supabase **URL and anon (public) key** are near the top of `app.js`. The anon key is meant to be public; security is enforced by RLS, not by hiding the key.
+- The Supabase **URL and publishable key** (`sb_publishable_...`) are near the top of `app.js`. The publishable key is meant to be public; security is enforced by RLS, not by hiding the key. It is sent in the `apikey` header only, never as a Bearer token.
 - The `*.sql` files are the setup scripts, run once each in the Supabase SQL editor. See `ARCHITECTURE.md` for the full table + RPC list.
 
 ## Other docs

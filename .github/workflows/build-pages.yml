@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 20
 
-      # Reads only public data, with the app's public key from app.js. If the
+      # Reads only public data, with the app's publishable key from app.js. If the
       # read fails, it stops without touching the pages.
       - name: Build the pages
         run: node scripts/build-pages.mjs

@@ -8,9 +8,9 @@
 //   node scripts/build-pages.mjs --out <folder>  writes a preview copy there instead
 //
 // Uses only data a signed-out visitor can already see in the app, read with the
-// app's public key (taken from app.js, not copied here). Never on the pages:
-// emails, member ids, per-person check-ins, suggestions, reports, blocks or
-// anything from Admin. No npm packages: Node 18 or later.
+// app's publishable key (taken from app.js, not copied here, and sent in the
+// apikey header only). Never on the pages: emails, member ids, per-person
+// check-ins, suggestions, reports, blocks or anything from Admin. No npm packages: Node 18 or later.
 //
 // URLs never change: data/slugs.json maps each spot id to its slug. A new spot
 // gets a slug once; a renamed spot keeps its old one. A deleted spot's page goes
@@ -38,7 +38,10 @@ const pick = (re, what) => {
   return m[1];
 };
 const SUPABASE_URL = pick(/const SUPABASE_URL = '([^']+)'/, 'SUPABASE_URL');
-const SUPABASE_ANON = pick(/const SUPABASE_ANON =\s*'([^']+)'/, 'SUPABASE_ANON');
+const SUPABASE_KEY = pick(/const SUPABASE_KEY = '([^']+)'/, 'SUPABASE_KEY');
+// Only ever the publishable key: anything stronger would skip the rules that
+// keep private data off these public pages.
+if (!SUPABASE_KEY.startsWith('sb_publishable_')) throw new Error('app.js must hold the publishable key (sb_publishable_...)');
 const URBAN = [...pick(/const URBAN_DISTRICTS = \[([^\]]+)\]/, 'URBAN_DISTRICTS').matchAll(/'([^']+)'/g)].map((m) => m[1]);
 const OUTER = pick(/const OUTER_HANOI = '([^']+)'/, 'OUTER_HANOI');
 const OUTSIDE = pick(/const OUTSIDE_HANOI = '([^']+)'/, 'OUTSIDE_HANOI');
@@ -82,7 +85,7 @@ async function rest(pathAndQuery) {
   const rows = [];
   for (let from = 0; ; from += 1000) {
     const r = await fetch(SUPABASE_URL + '/rest/v1/' + pathAndQuery, {
-      headers: { apikey: SUPABASE_ANON, Authorization: 'Bearer ' + SUPABASE_ANON, Range: from + '-' + (from + 999) },
+      headers: { apikey: SUPABASE_KEY, Range: from + '-' + (from + 999) },
     });
     if (!r.ok) throw new Error(pathAndQuery.split('?')[0] + ': HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
     const page = await r.json();
@@ -94,7 +97,7 @@ async function rpc(name) {
   try {
     const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
       method: 'POST',
-      headers: { apikey: SUPABASE_ANON, Authorization: 'Bearer ' + SUPABASE_ANON, 'Content-Type': 'application/json' },
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: '{}',
     });
     return r.ok ? await r.json() : [];

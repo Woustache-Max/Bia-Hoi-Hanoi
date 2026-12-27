@@ -2,14 +2,25 @@
    CONFIG — Supabase keys, constants, lookup tables
    ============================================================ */
 const SUPABASE_URL = 'https://genqahabkjsmnoqbnkob.supabase.co';
-const SUPABASE_ANON =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdlbnFhaGFia2pzbW5vcWJua29iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5ODYzMzQsImV4cCI6MjA5NjU2MjMzNH0.66pxak3FnH-U5DPSvKMh3pybhQi-qtWV-FYLwnSoRH4';
+// The project's publishable key: public by design (RLS protects the data).
+// It goes in the apikey header only, never as "Authorization: Bearer".
+const SUPABASE_KEY = 'sb_publishable_bcIJSvJqoIzLGaM97VMYRQ_7Dv2TlLW';
 // Read before createClient: Supabase strips the #access_token…&type=signup
 // hash once it has stored the session from the email-confirmation link.
 const ARRIVED_FROM_EMAIL_CONFIRM = /(?:^#|&)type=signup(?:&|$)/.test(
   location.hash,
 );
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+// supabase-js also sends the key as a Bearer token while nobody is signed in.
+// Drop that copy, so the key only travels in apikey. A signed-in person's own
+// session token still goes in Authorization, as before.
+function keyOnlyFetch(input, init = {}) {
+  const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+  if (headers.get('Authorization') === 'Bearer ' + SUPABASE_KEY) headers.delete('Authorization');
+  return fetch(input, { ...init, headers });
+}
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  global: { fetch: keyOnlyFetch },
+});
 
 const NEWCOMER_CHAR_LIMIT = 250;
 const QUEST_A_REVIEWS = 2;
@@ -216,7 +227,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.47.0';
+const APP_VERSION = '0.47.1';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -6137,8 +6148,7 @@ async function unwrapMapLinkOnce(u) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SUPABASE_ANON,
-        Authorization: 'Bearer ' + SUPABASE_ANON,
+        apikey: SUPABASE_KEY,
       },
       body: JSON.stringify({ url: String(u).trim() }),
       signal: ctl.signal,

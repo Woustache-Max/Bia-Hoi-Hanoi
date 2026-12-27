@@ -92,7 +92,7 @@ If a release needs a database change, the SQL is run by hand in the Supabase SQL
 
 This repository is public. Never commit:
 
-- Secrets, passwords, service-role keys, or personal details (names, emails) of the maintainer or users. The Supabase URL, anon key and other browser keys in `app.js` are public by design; security comes from RLS, not from hiding them.
+- Secrets, passwords, service-role keys, or personal details (names, emails) of the maintainer or users. The Supabase URL, publishable key and other browser keys in `app.js` are public by design; security comes from RLS, not from hiding them.
 - `*.sql` files, user data backups (`APP BACKUPS/`), internal planning docs (`*.docx`, `PROGRESS-CHECKLIST.md`, specs, roadmaps) or the private review in `docs/`. These are all listed in `.gitignore`; check `git status` before committing and never force-add them.
 - Details of how the database is secured (policies, functions, admin setup) in commit messages, the changelog or docs. Describe the user-facing effect instead.
 

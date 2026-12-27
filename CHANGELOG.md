@@ -8,6 +8,15 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.47.1 (2026-12-27, cache v157)
+
+**Changed**
+- The app now connects with Supabase's new public key (the publishable key), ahead of Supabase retiring the old keys in early 2027. Nothing changes on screen, and anyone signed in stays signed in. The key is sent only as the API key, never as a sign-in token.
+
+**Ops**
+- The nightly page build reads with the new key too, and stops if `app.js` ever holds anything but a publishable key.
+- The short Google Maps link reader now checks the app's key itself, and accepts both this version and older installed copies.
+
 ## v0.47.0 (2026-12-27, cache v156)
 
 **Added**
