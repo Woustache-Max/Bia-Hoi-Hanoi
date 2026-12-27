@@ -22,7 +22,8 @@ This README is the **start-here** for anyone (including a future developer) pick
 | `app.js` | All application code (one classic, non-module script — see note below). |
 | `sw.js` | Service worker (offline cache). Its `SHELL_CACHE` version is bumped on every deploy. |
 | `manifest.json` | PWA manifest. |
-| `icon-192.png`, `icon-512.png`, `LOGO.png` | App icons / logo. |
+| `icon-192.png`, `icon-512.png`, `LOGO.png` | App icons / logo (the iPhone icon, the website and the app's own logo). |
+| `icon-maskable-192.png`, `icon-maskable-512.png` | The installed app's icon on Android, which trims it to a circle or other shape: the whole logo sits inside the centre circle Android always keeps (40% radius). Only the browser uses them, at install and update, so they aren't precached in `sw.js`. A new picture needs a new file name, or installed copies keep the old one. |
 | `scripts/build-pages.mjs`, `scripts/pages/` | Builds the public pages: one per spot (`/spot/<slug>/`), per province and place (`/place/<province>/<place>/`), redirects from the old `/area/<slug>/` pages, `/spots/`, the guides (`/guide/…`) and `sitemap.xml`. Run nightly by `.github/workflows/build-pages.yml`. Place intros and guide texts are in `scripts/pages/content.mjs`. |
 | `data/slugs.json` | Spot id to page slug. Slugs never change once given. |
 | `assets/pages.css`, `assets/pages.js` | Styles and the small script for those pages. |
