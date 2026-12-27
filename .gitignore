@@ -1,13 +1,7 @@
-# Local tooling
+# Kept on this computer only, never in the repository
 .claude/
-
-# Data backups (contain real user data — never publish)
 APP BACKUPS/
-
-# DB migrations / schema & security internals (run manually in Supabase, not for public repo)
 *.sql
-
-# Internal docs, planning, specs
 *.docx
 BACKUP-LOG.md
 BADGES-PLAN.md
@@ -22,9 +16,11 @@ Bac Hoi Tech Brief/
 Working Index/
 splash-preview.html
 docs/bachoi-ux-review-2026-10-31.md
-
-# Unused source images (not referenced by the deployed site)
 LOGO.png
 ADMIN PFP.png
 CORE USERS PFP.png
 NEW CARD.png
+CLAUDE.md
+CLAUDE.local.md
+ARCHITECTURE.md
+CHANGELOG.md
