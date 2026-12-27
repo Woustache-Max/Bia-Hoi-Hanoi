@@ -6519,8 +6519,8 @@ function roughPinAsk(then) {
   modal(
     '<h2 style="margin:0 0 8px">Is the pin at the door?</h2>' +
       '<p style="font-size:14px;line-height:1.5;margin:0 0 14px">We only found the street, so the pin may be some way from the place. Drag it to the door if it isn’t there.</p>' +
-      '<button class="btn-gold" style="width:100%" onclick="roughPinYes()">Yes, it’s right</button>' +
-      '<button class="btn-line" style="width:100%;margin-top:8px" onclick="roughPinMove()">Move the pin</button>',
+      '<button class="btn-gold" style="width:100%" onclick="roughPinMove()">Move the pin</button>' +
+      '<button class="btn-line" style="width:100%;margin-top:8px" onclick="roughPinYes()">Yes, it’s right</button>',
   );
 }
 function roughPinYes() {
