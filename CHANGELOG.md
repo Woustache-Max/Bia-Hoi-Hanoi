@@ -8,6 +8,15 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.49.1 (2026-12-27, cache v160)
+
+**Fixed**
+- **Android app icon.** The installed app's icon and opening screen no longer cut off the bottom left of "Bác Hơi". Android trims the icon to a circle or other shape; the app now has a separate icon for that, with the whole logo inside the part Android always keeps. The website, the iPhone icon and the logo in the app are unchanged. Phones that already have the app get the new icon through Chrome's app update (on Android, Chrome may offer it as "Review app update" in its menu); nobody needs to reinstall.
+- A map link pasted in Search while the spots were loading stayed on "Opening the link…" if they then failed to load. It now shows "We couldn't open that link. Check your connection and try again." with Try again.
+
+**Changed**
+- Visits are counted in Cloudflare Web Analytics only on bachoi.app, so local copies and test runs no longer show up there. Visits and table sticker scans on bachoi.app are counted as before, with no added wait.
+
 ## v0.49.0 (2026-12-27, cache v159)
 
 **Added**
