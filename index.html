@@ -89,6 +89,19 @@ window.bhLayoutApply();
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<!-- Cloudflare Web Analytics: only on bachoi.app, so local copies and tests are
+     never counted. Added here, before the stylesheets, so it starts loading as
+     early as a plain tag would; it then counts the visit after the page loads. -->
+<script>
+(function () {
+  if (location.hostname !== 'bachoi.app') return;
+  var s = document.createElement('script');
+  s.type = 'module';
+  s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  s.setAttribute('data-cf-beacon', '{"token": "9c590fe19bb64b30bb0cc5b94f323eb5"}');
+  document.head.appendChild(s);
+})();
+</script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
@@ -224,6 +237,5 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
     <button type="button" class="pwa-install" id="pwaInstallBtn">Install</button>
   </div>
 </div>
-<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "9c590fe19bb64b30bb0cc5b94f323eb5"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

@@ -25,6 +25,7 @@ python -m http.server 8080
 - The local site talks to the **live** Supabase backend, so data and sign-in are real. Be careful with writes (use a test account, clean up test spots/reviews).
 - Use a private/incognito window, or DevTools > Application > "Update on reload", so the service worker doesn't serve you stale files while developing.
 - Playwright scripts have been used for one-off verification in the past; they are not part of the repo.
+- **Never count local visits or tests in Cloudflare Web Analytics.** The counter only runs on `bachoi.app`: `index.html` and the sticker pages in `s/` add it only when `location.hostname` is `bachoi.app`, so a local copy never loads it. Keep that check on any page that gets the counter. Automated tests must still block or stub every request to `cloudflareinsights.com`. A test that needs the counter (the sticker pages) opens the pages as `https://bachoi.app`, pointed at the local copy, with the counter stubbed. It must never use the real site or the real counter.
 - **Never download real photos in automated runs.** Every automated test, screenshot and Lighthouse run must block or stub image requests to Supabase Storage (`**/storage/v1/object/**`), routing them to a local placeholder image. Photos count against Supabase's egress quota (we went over the free 5 GB in December 2026). To know a photo's size, use a HEAD request (headers only), never a GET.
 
 ## Branch workflow

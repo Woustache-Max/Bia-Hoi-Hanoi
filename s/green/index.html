@@ -86,8 +86,20 @@
   });
 })();
 </script>
-<!-- Cloudflare Web Analytics, as in index.html; blocked, it opens the app at once. -->
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "9c590fe19bb64b30bb0cc5b94f323eb5"}' onerror="bhStickerGo()"></script>
+<!-- Cloudflare Web Analytics, as in index.html: only on bachoi.app, so local
+     copies and tests are never counted (there it opens the app at once).
+     Blocked, it opens the app at once too. -->
+<script>
+(function () {
+  if (location.hostname !== 'bachoi.app') return bhStickerGo();
+  var s = document.createElement('script');
+  s.type = 'module';
+  s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  s.setAttribute('data-cf-beacon', '{"token": "9c590fe19bb64b30bb0cc5b94f323eb5"}');
+  s.onerror = bhStickerGo;
+  document.head.appendChild(s);
+})();
+</script>
 </head>
 <body>
 <div class="b" id="b" aria-hidden="true"></div>

@@ -98,6 +98,7 @@ Besides the app, every spot has its own static page at `/spot/<slug>/`, every pr
 `/s/` and `/s/gold/`, `/s/cream/`, `/s/green/` are the addresses behind the table stickers' QR codes. Each is a tiny page (`s/<code>/index.html`, identical apart from `CODE`) that shows the first moment of the splash (its colour and bubbles, no text), loads the same Cloudflare Web Analytics beacon as the app, and opens the app with `location.replace('/')` once the beacon's page view has gone (it watches the beacon's request finish, or its `sendBeacon`), or after 1.5 s at most, or at once if the beacon is blocked. So each sticker shows in Cloudflare as its own path, Back never returns to it, and the address bar ends at `bachoi.app/`.
 
 - `/s/gold` (no slash) gets GitHub Pages' 301 to `/s/gold/`. Capitals (`/S/GOLD`) and unknown codes (`/s/xyz`) reach `404.html`, whose first script sends them on to the right page (`/s/` for an unknown code).
+- The beacon only loads on `bachoi.app` (a `location.hostname` check, as in `index.html`), so local copies and tests are never counted; there the page opens the app at once. A test that needs the counter opens the page as `https://bachoi.app` pointed at the local copy, with the counter stubbed.
 - The pages are `noindex`, never in the sitemap, and not blocked in `robots.txt` (so the `noindex` can be read).
 - The service worker never caches them and always fetches them from the network; offline it opens the app.
 - A new sticker: copy `s/gold/` to `s/<code>/`, change `CODE`, and add the code to the list in `404.html`.
