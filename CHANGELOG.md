@@ -11,11 +11,18 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 ## v0.48.0 (2026-12-27, cache v158)
 
 **Added**
-- **Paste a map link in Search.** A Google Maps link (short or full, or an Apple Maps or OpenStreetMap link) pasted in the Search box now opens the place instead of searching for the link's words. While it opens, the results say "Opening the link…". A spot already on Bác Hơi opens; a new place opens Add a spot with the pin, name and address filled in (or, signed out, the "Add this place to Bác Hơi?" card, kept through signing in). A link with only an address shows the "Is this the place?" choices. It works when the link comes with the name and address Google Maps shares with it. The box empties once the place opens, and links are never kept in Recent searches. Changing or clearing the box while a link opens drops it.
+- **Paste a map link in Search.** A Google Maps link (short or full, or an Apple Maps or OpenStreetMap link) pasted in the Search box now opens the place instead of searching for the link's words. While it opens, the results say "Opening the link…". A spot already on Bác Hơi opens; a new place opens Add a spot with the pin, name and address filled in (or, signed out, the "Add this place to Bác Hơi?" card, kept through signing in). It works when the link comes with the name and address Google Maps shares with it. The box empties once the place opens, and links are never kept in Recent searches. Changing or clearing the box while a link opens drops it.
 - The Search placeholder says "Search or paste a map link" on phones and tablets, and "Search or paste a link" in the narrower desktop box. Help mentions it under "Add a spot from Google Maps".
 
 **Changed**
 - Search, Share to Bác Hơi, "Where is it?" and Drop a pin now read links with the same code, so the same link gives the same place everywhere. "Where is it?" and Drop a pin now fill in the name and address from a link with a location too (only when those fields are empty), and read a link pasted together with other words.
+- **Links with only a name and address** (most links the Google Maps app shares) no longer ask "Is this the place?" with bus stops and bike stations to pick from. Instead, in Search, Share, "Where is it?" and Drop a pin:
+  - Search and Share first check whether the place is already on Bác Hơi, comparing names without accents and without general words like "nhà hàng", "quán" or "bia hơi", with the street and area as extra evidence. Possible matches are offered as "Is it one of these?" with "No, it's a new place" underneath; nothing opens on the name alone. A name of only general words is matched on the street and house number.
+  - Signed out, the "Add this place to Bác Hơi?" card comes straight after that, and the address is looked up after signing in or joining.
+  - When the map has the house number on the right street, the pin goes there straight away.
+  - Otherwise the pin goes on the right street in the right area, at the nearest house number on the same side of the street (lane names count: "Ngõ 447" starts at no. 447), with "We found the street, not the exact door. Drag the pin to the right place." The first Confirm or Submit without moving it asks "Is the pin at the door?".
+  - Only a street of the same name in more than one area, with nothing in the link to tell them apart, asks "Which street?", showing the area for each.
+  - When nothing is found, the message stays the same, and Search and Share also offer "Drop a pin myself", which opens Add a spot with the name and address filled in.
 - When a link can't be opened, all of them say "We couldn't open that link. Check your connection and try again." with a **Try again** button, so nobody has to paste twice. A link with no place in it, or one our server turns down, says "We couldn't find a place in that link." instead, without blaming the connection.
 
 ## v0.47.1 (2026-12-27, cache v157)
