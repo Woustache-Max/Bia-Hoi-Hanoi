@@ -5548,6 +5548,61 @@ header .user {
 :root {
   --dr-w: min(240px, 64vw);
 }
+/* Menu colours. Light mode: the list panel's cream, dark brown text, a deeper
+   gold for the icons and switches (3:1 or more on the cream and on hover) and the Dark mode row as a
+   lighter card. Dark mode: the dark menu as before. Only colours change between
+   the two, so switching Dark mode in the menu changes it at once, with nothing
+   moving. */
+:root {
+  --mn-bg: var(--card);
+  --mn-ink: var(--ink);
+  --mn-strong: var(--ink);
+  --mn-note: var(--muted);
+  --mn-muted: var(--muted);
+  --mn-chev: var(--muted);
+  --mn-sec-hover: var(--ink);
+  --mn-icon: #b06e00;
+  --mn-beer: var(--mn-icon);
+  --mn-beer-edge: color-mix(in srgb, var(--mn-icon) 75%, var(--ink));
+  --mn-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  --mn-raised: #fcf9f3;
+  --mn-raised-hover: color-mix(in srgb, var(--ink) 5%, var(--mn-raised));
+  --mn-chip: color-mix(in srgb, var(--ink) 9%, var(--card));
+  --mn-chip-ink: color-mix(in srgb, var(--ink) 82%, var(--card));
+  --mn-close: color-mix(in srgb, var(--ink) 9%, var(--card));
+  --mn-close-ink: var(--ink);
+  --mn-switch-off: color-mix(in srgb, var(--ink) 55%, var(--card));
+  --mn-switch-on: var(--mn-icon);
+  --mn-ghost-ink: var(--ink);
+  --mn-ghost-line: color-mix(in srgb, var(--ink) 40%, var(--card));
+  --mn-ghost-hover: color-mix(in srgb, var(--ink) 7%, transparent);
+  --mn-app-shadow: 0 0 0 1px var(--line), -12px 0 44px rgba(30, 20, 5, 0.24);
+}
+[data-theme='dark'] {
+  --mn-bg: var(--nav-bg);
+  --mn-ink: #f3ece0;
+  --mn-strong: #fff;
+  --mn-note: rgba(255, 255, 255, 0.66);
+  --mn-muted: rgba(255, 255, 255, 0.5);
+  --mn-chev: rgba(255, 255, 255, 0.55);
+  --mn-sec-hover: rgba(255, 255, 255, 0.78);
+  --mn-icon: var(--gold);
+  --mn-beer: #f5b301;
+  --mn-beer-edge: #d99400;
+  --mn-hover: rgba(255, 255, 255, 0.06);
+  --mn-raised: rgba(255, 255, 255, 0.06);
+  --mn-raised-hover: rgba(255, 255, 255, 0.1);
+  --mn-chip: rgba(255, 255, 255, 0.12);
+  --mn-chip-ink: rgba(255, 255, 255, 0.72);
+  --mn-close: rgba(255, 255, 255, 0.1);
+  --mn-close-ink: #fff;
+  --mn-switch-off: rgba(255, 255, 255, 0.22);
+  --mn-switch-on: var(--gold);
+  --mn-ghost-ink: #fff;
+  --mn-ghost-line: rgba(255, 255, 255, 0.4);
+  --mn-ghost-hover: rgba(255, 255, 255, 0.12);
+  --mn-app-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), -12px 0 44px rgba(0, 0, 0, 0.5);
+}
 #app {
   position: relative;
   z-index: 0;
@@ -5562,7 +5617,7 @@ html.drawer-on #app {
   transform: translateX(calc(-1 * var(--dr-w) - 22px)) scale(0.84) perspective(1400px) rotateY(10deg);
   border-radius: 26px;
   overflow: hidden;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), -12px 0 44px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--mn-app-shadow);
   transition: transform 320ms var(--ease), border-radius 320ms var(--ease);
 }
 .drawer-scrim {
@@ -5580,9 +5635,11 @@ html.drawer-on .drawer-scrim {
   inset: 0;
   z-index: 0;
   overflow-y: auto;
-  background: var(--nav-bg);
-  color: #f3ece0;
-  --bh-surface: var(--nav-bg);
+  background: var(--mn-bg);
+  color: var(--mn-ink);
+  --bh-surface: var(--mn-bg);
+  --bh-beer: var(--mn-beer);
+  --bh-beer-edge: var(--mn-beer-edge);
 }
 .drawer[hidden] {
   display: none;
@@ -5598,8 +5655,8 @@ html.drawer-on .drawer-scrim {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: var(--mn-close);
+  color: var(--mn-close-ink);
   z-index: 1;
 }
 .dr-panel {
@@ -5626,7 +5683,7 @@ html.drawer-on .drawer-scrim {
 .dr-name {
   font-size: 17px;
   font-weight: 800;
-  color: #fff;
+  color: var(--mn-strong);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -5638,7 +5695,7 @@ html.drawer-on .drawer-scrim {
   margin: 4px 0 10px;
   font-size: 12.5px;
   line-height: 1.4;
-  color: rgba(255, 255, 255, 0.66);
+  color: var(--mn-note);
 }
 .dr-sec {
   margin: 14px 0 2px;
@@ -5646,7 +5703,7 @@ html.drawer-on .drawer-scrim {
   font-weight: 800;
   letter-spacing: 0.8px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--mn-muted);
 }
 .dr-item {
   display: flex;
@@ -5659,18 +5716,18 @@ html.drawer-on .drawer-scrim {
   background: none;
   border: none;
   border-radius: var(--r-sm);
-  color: #f3ece0;
+  color: var(--mn-ink);
   font-size: 15px;
   font-weight: 600;
 }
 .dr-item > .ic {
   width: 20px;
   height: 20px;
-  color: var(--gold);
+  color: var(--mn-icon);
 }
 .dr-item:hover,
 .dr-item:focus-visible {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--mn-hover);
 }
 .dr-lbl {
   flex: 1;
@@ -5679,7 +5736,7 @@ html.drawer-on .drawer-scrim {
 .dr-meta {
   font-size: 11px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--mn-muted);
 }
 .dr-count {
   min-width: 20px;
@@ -5699,7 +5756,7 @@ html.drawer-on .drawer-scrim {
   border-bottom: none;
   font-size: 15px;
   font-weight: 600;
-  color: #f3ece0;
+  color: var(--mn-ink);
 }
 .dr-row #motionLbl {
   display: flex;
@@ -5709,7 +5766,7 @@ html.drawer-on .drawer-scrim {
 .dr-row #motionLbl .ic {
   width: 20px;
   height: 20px;
-  color: var(--gold);
+  color: var(--mn-icon);
 }
 .dr-foot {
   display: flex;
@@ -5719,7 +5776,7 @@ html.drawer-on .drawer-scrim {
   margin-top: 20px;
   padding-left: 6px;
   font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--mn-muted);
 }
 .dr-foot a {
   color: inherit; /* real links too, not the browser's blue */
@@ -5746,12 +5803,20 @@ html.drawer-on .drawer .dr-foot {
   transition: opacity var(--t-enter) var(--ease) calc(70ms + var(--i, 0) * 18ms),
     transform 300ms var(--ease) calc(70ms + var(--i, 0) * 18ms);
 }
-/* The switch's off track, visible on the dark menu. */
+/* The switch's off track, visible on the menu. */
 .drawer .dm-switch {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--mn-switch-off);
+}
+/* Sign in, signed out: an outline button in the menu's colours. */
+.drawer .btn-ghost {
+  color: var(--mn-ghost-ink);
+  border-color: var(--mn-ghost-line);
+}
+.drawer .btn-ghost:hover {
+  background: var(--mn-ghost-hover);
 }
 .drawer .dm-switch.on {
-  background: var(--gold);
+  background: var(--mn-switch-on);
 }
 
 /* Password fields: Show / Hide instead of an eye emoji. */
@@ -7565,7 +7630,7 @@ html.lay-desk.side-hidden .near-chip {
 .dr-row .dr-row-lbl .ic {
   width: 20px;
   height: 20px;
-  color: var(--gold);
+  color: var(--mn-icon);
 }
 /* A faint ring keeps the darkest pictures (squid on near-black) off dark cards. */
 [data-theme='dark'] .av-gen {
@@ -7578,7 +7643,7 @@ img.av-img {
 /* Menu icons with a glyph inside a full glass (Help, About): the glyph takes
    the menu's colour so it reads as cut out of the gold. */
 .dr-item .ic.ic-cut {
-  color: var(--nav-bg);
+  color: var(--mn-bg);
 }
 /* Phone layout on a wide screen (an iPad in landscape, a big tablet): the
    sheet (list, search, a spot) stays a readable 640px, centred, instead of
@@ -7778,15 +7843,15 @@ img.av-img {
 }
 
 /* ── Menu: Dark mode at the top, and sections that fold ──
-   The menu is dark in both themes, so colours are for a dark background. */
+   Colours are the menu's own (--mn-*), set for each theme. */
 .dr-item.dr-dark {
   margin: 2px 0 4px;
   padding: 10px 10px 10px 6px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--mn-raised);
 }
 .dr-item.dr-dark:hover,
 .dr-item.dr-dark:focus-visible {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--mn-raised-hover);
 }
 button.dr-sec {
   position: relative;
@@ -7807,8 +7872,8 @@ button.dr-sec {
 }
 button.dr-sec:hover,
 button.dr-sec:focus-visible {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.78);
+  background: var(--mn-hover);
+  color: var(--mn-sec-hover);
 }
 .dr-sec-n {
   display: none;
@@ -7819,8 +7884,8 @@ button.dr-sec:focus-visible {
   border-radius: var(--r-pill);
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.72);
+  background: var(--mn-chip);
+  color: var(--mn-chip-ink);
   font-size: 10.5px;
   letter-spacing: 0;
 }
@@ -7854,7 +7919,7 @@ button.dr-sec:focus-visible {
   width: 16px;
   height: 16px;
   margin-left: auto;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--mn-chev);
   transition: transform var(--t-state) var(--ease);
 }
 .dr-sec[aria-expanded='false'] .dr-chev {
