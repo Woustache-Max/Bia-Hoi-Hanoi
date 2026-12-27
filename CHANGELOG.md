@@ -8,6 +8,20 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.50.0 (2026-12-27, cache v161)
+
+**Added**
+- **Search and Near me on the map.** On a computer, with the side panel hidden, a Search box and a Near me button now sit at the top left of the map, next to the zoom buttons. Before, there was no sign of either until the panel came back. They go when the panel is shown, where the same two are at the top. Phones and tablets are unchanged.
+- Search drops down up to 5 spots (the same matches, in the same order, as the panel's list), up to 3 places, then "Open the full list". A spot opens the panel on it; a place moves the map and the panel stays closed; "Open the full list" opens the panel with the same words searched. The two boxes always hold the same words. A Google Maps link works as it does in the panel, with "Opening the link…", Try again and "Is it one of these?". Arrow keys, Enter and Escape work in the results, and screen readers hear how many were found.
+- Near me there turns gold and shows the distance ("Within 1 km"), which can be changed, with an x to turn it off.
+
+**Changed**
+- **The menu follows light mode.** In light mode the menu is now the same cream as the list panel, with dark brown text, a deeper gold for the icons and switches, and the Dark mode row as a lighter card. Dark mode looks exactly as before. Switching Dark mode in the menu changes it at once.
+- **No more special code at sign-up.** The sign-up form no longer has "Have a special code?". New members start as Newcomer and become Active after 2 reviews, as before. Invite links from friends work as before.
+
+**Fixed**
+- On a computer with the side panel hidden, opening a spot from the map, Add a spot or a screen from the menu happened out of sight in the hidden panel. The panel now comes back to show it.
+
 ## v0.49.1 (2026-12-27, cache v160)
 
 **Fixed**
