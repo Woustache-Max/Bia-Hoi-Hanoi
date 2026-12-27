@@ -8827,3 +8827,103 @@ button.qi-cap:focus-visible {
   width: 13px;
   height: 13px;
 }
+
+/* Not on Bác Hơi yet: a bar or cafe from the map data, picked in Search. One
+   small card at the bottom of the map, with its pin; phones: above the tab bar,
+   where the Near me card goes (that one waits while this shows). */
+.np-card {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  margin-inline: auto;
+  max-width: 420px;
+  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px 8px 10px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-md);
+}
+.np-card[hidden] {
+  display: none;
+}
+:where(html.lay-desk) .np-card {
+  position: absolute;
+  right: auto;
+  bottom: 28px;
+  left: calc((100% - min(390px, 44vw)) / 2);
+  width: min(420px, calc(100% - min(390px, 44vw) - 32px));
+  margin: 0;
+  transform: translateX(-50%);
+}
+html.lay-desk.side-hidden .np-card {
+  left: 50%;
+  width: min(420px, calc(100% - 32px));
+}
+.np-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.np-txt b {
+  font-size: 14px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.np-add {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.np-x {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.np-x:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+.np-add:focus-visible,
+.np-x:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+body:has(.np-card:not([hidden])) .near-card {
+  display: none !important;
+}
+/* While a pin is being placed, card and pin step aside together. */
+.main:has(.add-pin) .np-card,
+.main:has(.add-pin) .np-pin,
+body:has(#pinDropBanner) .np-card,
+body:has(#pinDropBanner) .np-pin,
+body:has(#pinConfirmBar) .np-card,
+body:has(#pinConfirmBar) .np-pin {
+  display: none;
+}
+/* "Add it" at the end of a Search row (phones) */
+.place-side {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--muted);
+}

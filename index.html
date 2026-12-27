@@ -153,6 +153,7 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
       <button type="button" class="near-chip-x" onclick="nearOff()" aria-label="Turn off Near me"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
     </div>
     <button type="button" class="near-card" id="nearCard" hidden onclick="nearCardTap()"></button>
+    <div class="np-card" id="npCard" role="group" aria-labelledby="npName" aria-describedby="npNote" hidden onkeydown="npKey(event)"></div>
     <div class="ms-bar" id="msBar" role="search" aria-label="Search the map">
       <div class="ms-box">
         <svg class="ic ms-glass" aria-hidden="true" focusable="false"><use href="#bh-search"/></svg>

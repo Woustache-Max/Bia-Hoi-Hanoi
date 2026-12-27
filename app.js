@@ -6673,6 +6673,9 @@ function whereLabel(p) {
   return { title, sub };
 }
 const HIGHWAY_POINTS = new Set(['bus_stop', 'platform', 'crossing', 'traffic_signals', 'stop', 'give_way', 'street_lamp', 'turning_circle', 'elevator', 'speed_camera', 'milestone']);
+// Bars, pubs, beer gardens, restaurants and cafes: in Search these may be places
+// to add, so they're listed apart from streets and areas ("Not on Bác Hơi yet").
+const VENUE_TYPES = new Set(['bar', 'pub', 'biergarten', 'restaurant', 'cafe']);
 // Places in Vietnam from Photon, near `c` (the map, or Hanoi). Results are cached,
 // so the Search tab and "Where is it?" share one lookup for the same words.
 // many: up to 40 results instead of 6, for a link's address (addrPlace).
@@ -6714,6 +6717,7 @@ async function photonPlaces(q, c, signal, many) {
         ...whereLabel(p),
         street,
         kind: street ? 'street' : area ? 'area' : 'place',
+        venue: p.osm_key === 'amenity' && VENUE_TYPES.has(p.osm_value),
         hn: p.housenumber || '',
         road: p.street || '',
         nm: p.name || '',
@@ -6815,6 +6819,12 @@ async function nominatimPlaces(q, c) {
       sub: [street !== title ? street : '', a.suburb || a.city_district, a.city || a.state].filter(Boolean).join(', '),
       street: !a.house_number && x.class === 'highway',
       kind: !a.house_number && x.class === 'highway' ? 'street' : x.class === 'place' || x.class === 'boundary' ? 'area' : 'place',
+      venue: x.class === 'amenity' && VENUE_TYPES.has(x.type),
+      hn: a.house_number || '',
+      road: a.road || '',
+      nm: x.name || '',
+      area: a.suburb || a.city_district || a.quarter || '',
+      city: a.city || a.state || '',
     };
   });
 }
@@ -7370,6 +7380,7 @@ function shareAddAsk(pl) {
 function shareAddSpot(pl) {
   if (!pl) return;
   window._sharePlace = null;
+  npClear(); // a "Not on Bác Hơi yet" card: Add a spot takes over its pin
   if (cur) draftClear(addDraftKey());
   clearEditPin();
   window._addFormData = { name: pl.name || '', addr: pl.addr || '' };
@@ -7402,7 +7413,13 @@ function shareAddSpot(pl) {
   if (pl.rough) window._pinChecked = true; // the door question (roughPinAsk) covers it
   saveAddDraft();
   setTimeout(() => reverseGeocode(pl.lat, pl.lng), 100);
-  showToast(pl.rough ? ROUGH_NOTE : 'Pin placed from the shared link. Drag it if it needs adjusting.');
+  showToast(
+    pl.rough
+      ? ROUGH_NOTE
+      : pl.from === 'map'
+        ? 'Pin placed. Drag it if it needs adjusting.'
+        : 'Pin placed from the shared link. Drag it if it needs adjusting.',
+  );
   if (pl.rough) pinDragHint();
 }
 // Fills the address and place from the pin, but never over what someone typed:
@@ -10812,7 +10829,9 @@ async function placesLookup(q) {
   if (!navigator.onLine) return placesSet(q, [], 'offline');
   _placesCtl = new AbortController();
   try {
-    const items = await photonPlaces(q, placesBias(), _placesCtl.signal);
+    const found = await photonPlaces(q, placesBias(), _placesCtl.signal);
+    if (searchQuery() !== q) return;
+    const items = await placesKeep(found);
     if (searchQuery() !== q) return;
     placesSet(q, items.slice(0, PLACES_MAX), items.length ? 'ok' : 'none');
   } catch (e) {
@@ -10824,12 +10843,40 @@ async function placesWide(q) {
   _places.wide = true;
   placesSet(q, [], 'wide');
   try {
-    const items = await nominatimPlaces(q, placesBias());
+    const found = await nominatimPlaces(q, placesBias());
+    if (searchQuery() !== q) return;
+    const items = await placesKeep(found);
     if (searchQuery() !== q) return;
     placesSet(q, items.slice(0, PLACES_MAX), items.length ? 'ok' : 'none');
   } catch (e) {
     placesSet(q, [], 'error');
   }
+}
+/* Bars and cafes from the map data that are already on Bác Hơi are left out:
+   a spot of ours within about 50 m, or one "Is it one of these?" would offer
+   for the name and address (spotMatches). A name of only general words
+   ("Bia Hơi") can't be told apart, so one of ours within 100 m, or on the same
+   street within 1 km, counts too. Without our spots (start-up failed) none are
+   listed: when it isn't clear, leave it out rather than list a duplicate. */
+async function placesKeep(items) {
+  if (!items.some((it) => it.venue)) return items;
+  const have = await spotsReady;
+  return items.filter((it) => !it.venue || (have && !venueKnown(it)));
+}
+function venueAddr(it) {
+  return [[it.hn, it.road].filter(Boolean).join(' '), it.area, it.city].filter(Boolean).join(', ');
+}
+function venueKnown(it) {
+  const live = spots.filter((s) => s.status !== 'perm_closed');
+  const km = (s) => dist(it.lat, it.lng, s.lat, s.lng);
+  if (live.some((s) => km(s) <= 0.05)) return true;
+  const name = it.nm || it.title;
+  if (spotMatches({ name, addr: venueAddr(it) }).length) return true;
+  if (nameCore(name).length) return false;
+  const key = it.road ? streetKey(it.road) : '';
+  return live.some(
+    (s) => km(s) <= 0.1 || (!!key && km(s) <= 1 && (' ' + searchFold(s.address || '') + ' ').includes(' ' + key + ' ')),
+  );
 }
 function placesSet(q, items, state) {
   const wide = _places.q === q && _places.wide;
@@ -10856,14 +10903,16 @@ function placesHTML() {
   if (_places.state === 'wide') return note('Searching more widely…');
   if (_places.state === 'none')
     return note(_places.wide ? 'No places found.' : 'No places found. Press Enter to search more widely.');
+  const row = (it, i) =>
+    it.venue
+      ? `<button type="button" class="place-row" onclick="venuePick(${i})"><span class="place-ic">${ic('addspot')}</span><span class="place-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span><span class="place-side">Add it</span></button>`
+      : `<button type="button" class="place-row" onclick="placePick(${i})"><span class="place-ic">${ic('pin')}</span><span class="place-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span></button>`;
+  const all = _places.items.map(row);
+  const plain = all.filter((h, i) => !_places.items[i].venue);
+  const venues = all.filter((h, i) => _places.items[i].venue);
   return (
-    head +
-    _places.items
-      .map(
-        (it, i) =>
-          `<button type="button" class="place-row" onclick="placePick(${i})"><span class="place-ic">${ic('pin')}</span><span class="place-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span></button>`,
-      )
-      .join('') +
+    (plain.length ? head + plain.join('') : '') +
+    (venues.length ? '<div class="sx-sec"><span>Not on Bác Hơi yet</span></div>' + venues.join('') : '') +
     '<div class="places-credit">© OpenStreetMap contributors</div>'
   );
 }
@@ -10879,6 +10928,7 @@ function placePick(i) {
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.remove('show');
   placesReset();
+  npClear();
   window._placeOrigin = { lat: it.lat, lng: it.lng, title: it.title };
   msSync(); // the map's Search box shows the place, with its x
   if (window._placeMarker) window._placeMarker.remove();
@@ -10916,6 +10966,101 @@ function placeClear(noRender) {
   }
   msSync();
   if (!noRender) renderList();
+}
+
+/* ── NOT ON BÁC HƠI YET ──
+   A bar or cafe from the map data (OpenStreetMap) that isn't on Bác Hơi. Picked
+   in Search, the map moves there with a pin, and one small card at the bottom
+   of the map says so, with "Add it" and an x. Card and pin always go together
+   (both hide while a pin is being placed: CSS). The data can be out of date, so
+   nothing here says the place is open or worth a visit. */
+let _np = null;
+function venuePick(i, keys) {
+  const it = _places.items[i];
+  if (!it || !it.venue) return;
+  addRecentSearch(searchQuery());
+  const box = document.getElementById('searchBox');
+  if (box) {
+    box.value = '';
+    box.blur();
+  }
+  const clr = document.getElementById('searchClear');
+  if (clr) clr.classList.remove('show');
+  placesReset();
+  placeClear(true);
+  msSync();
+  // Phones: the Search sheet closes, so the map, the pin and the card show.
+  if (isPhoneLayout() && document.getElementById('sidebar').classList.contains('open')) {
+    closeSidebar();
+    navDrop('search');
+  }
+  renderList();
+  npShow(it);
+  if (keys) {
+    const add = document.querySelector('#npCard .np-add');
+    if (add) add.focus({ preventScroll: true });
+  }
+}
+function npShow(it) {
+  npClear();
+  const marker = L.marker([it.lat, it.lng], {
+    icon: L.divIcon({
+      className: 'place-pin np-pin',
+      html: '<span>' + ic('pin-full') + '</span>',
+      iconSize: [34, 34],
+      iconAnchor: [17, 32],
+    }),
+    keyboard: false,
+    interactive: false,
+  }).addTo(map);
+  _np = { it, marker };
+  const card = document.getElementById('npCard');
+  if (card) {
+    card.innerHTML =
+      `<span class="place-ic">${ic('addspot')}</span>` +
+      `<span class="np-txt"><b id="npName">${esc(it.title)}</b><span id="npNote">This isn't on Bác Hơi yet.</span></span>` +
+      '<button type="button" class="btn-gold np-add" onclick="npAdd()">Add it</button>' +
+      `<button type="button" class="np-x" onclick="npClear(true)" aria-label="Remove ${esc(it.title)} from the map">${ic('close')}</button>`;
+    card.hidden = false;
+  }
+  map.setView([it.lat, it.lng], Math.max(map.getZoom(), 17), { animate: !motionReduced() });
+}
+function npClear(back) {
+  if (!_np) return;
+  _np.marker.remove();
+  _np = null;
+  const card = document.getElementById('npCard');
+  if (card) {
+    card.hidden = true;
+    card.innerHTML = '';
+  }
+  // The x was pressed: the keyboard goes back to the map's Search box.
+  const box = document.getElementById('msBox');
+  if (back && box && msOn()) box.focus();
+}
+function npKey(e) {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  e.stopPropagation();
+  npClear(true);
+}
+// Add a spot with the pin, name and address filled in, as for a map link
+// (signed out: "Add this place to Bác Hơi?", kept through signing in).
+function npAdd() {
+  if (!_np) return;
+  const it = _np.it;
+  shareGo({
+    title: '',
+    text: '',
+    url: '',
+    t: Date.now(),
+    lat: it.lat,
+    lng: it.lng,
+    name: it.nm || it.title,
+    addr: viAddress({ road: it.road, suburb: it.area, city: it.city }),
+    checked: true, // already checked against our spots (venueKnown)
+    from: 'map',
+  });
 }
 
 /* ── SEARCH ON THE MAP (desktop, side panel hidden) ──
@@ -11062,8 +11207,12 @@ function msPaint() {
     const spotsHere = found.slice(0, MS_SPOTS);
     const places = _places.q === q && _places.state === 'ok' ? _places.items : [];
     const placesWait = q.length >= 3 && (_places.q !== q || !_places.state || _places.state === 'wide');
+    const plain = [],
+      venues = [];
+    places.forEach((it, i) => (it.venue ? venues : plain).push({ it, i }));
     spotsHere.forEach((s) => _msItems.push({ kind: 'spot', id: s.id }));
-    places.forEach((it, i) => _msItems.push({ kind: 'place', i }));
+    plain.forEach((x) => _msItems.push({ kind: 'place', i: x.i }));
+    venues.forEach((x) => _msItems.push({ kind: 'venue', i: x.i }));
     const row = (n, icon, title, sub, side) =>
       `<div class="ms-opt" role="option" id="msOpt${n}" aria-selected="false" data-i="${n}" onmousedown="event.preventDefault()" onclick="msPick(${n})">` +
       `<span class="ms-ic">${ic(icon)}</span><span class="ms-txt"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</span>` +
@@ -11087,10 +11236,16 @@ function msPaint() {
           .join('') +
         '</div>';
     }
-    if (places.length) {
+    if (plain.length) {
       h +=
         '<div role="group" aria-labelledby="msPlacesHd"><div class="ms-sec" id="msPlacesHd">Places on the map</div>' +
-        places.map((it) => row(n++, 'pin', esc(it.title), it.sub ? esc(it.sub) : '', 'Move the map here')).join('') +
+        plain.map(({ it }) => row(n++, 'pin', esc(it.title), it.sub ? esc(it.sub) : '', 'Move the map here')).join('') +
+        '</div>';
+    }
+    if (venues.length) {
+      h +=
+        '<div role="group" aria-labelledby="msNewHd"><div class="ms-sec" id="msNewHd">Not on Bác Hơi yet</div>' +
+        venues.map(({ it }) => row(n++, 'addspot', esc(it.title), it.sub ? esc(it.sub) : '', 'Add it')).join('') +
         '</div>';
     }
     if (n) {
@@ -11133,7 +11288,7 @@ function msMark() {
   if (_msActive >= 0) box.setAttribute('aria-activedescendant', 'msOpt' + _msActive);
   else box.removeAttribute('aria-activedescendant');
 }
-function msPick(n) {
+function msPick(n, keys) {
   const it = _msItems[n];
   if (!it) return;
   if (it.kind === 'spot') {
@@ -11145,6 +11300,9 @@ function msPick(n) {
     // The box now shows the place: selected, so typing replaces it.
     const box = document.getElementById('msBox');
     if (box && document.activeElement === box) box.select();
+  } else if (it.kind === 'venue') {
+    msClose();
+    venuePick(it.i, keys); // the map moves there with its card
   } else {
     msClose();
     openExplore(); // the panel, with the same words searched
@@ -11181,7 +11339,7 @@ function msKey(e) {
   e.preventDefault();
   const q = searchQuery();
   if (!q) return;
-  if (_msOpen && _msActive >= 0) return msPick(_msActive);
+  if (_msOpen && _msActive >= 0) return msPick(_msActive, true);
   if (searchLinkQ()) {
     if (_sl && _sl.q === q && _sl.state === 'net') searchLinkRetry();
     return;
