@@ -222,8 +222,9 @@ function hallOfFameEarned(list) {
    STATE — runtime variables
    ============================================================ */
 let spots = [];
-// Settles once start-up has the spots. A map link pasted in Search before then
-// waits for it, so a spot already on the map is found, not offered as new.
+// Settles once start-up has the spots (true) or can't get them (false). A map
+// link pasted in Search before then waits for it, so a spot already on the map
+// is found, not offered as new.
 let spotsIn = null,
   spotsLoaded = false;
 const spotsReady = new Promise((r) => (spotsIn = r));
@@ -10752,9 +10753,15 @@ async function searchLinkGo(q) {
   _sl = { q, state: 'opening', seq };
   const mine = () => !!_sl && _sl.seq === seq;
   const still = () => mine() && searchQuery() === q && searchLinkOnScreen();
-  await spotsReady; // pasted during start-up: wait for the spots
+  const haveSpots = await spotsReady; // pasted during start-up: wait for the spots
   if (!still()) {
     if (mine()) _sl = null;
+    return;
+  }
+  // The spots never came: without them a spot already on the map can't be found.
+  if (!haveSpots) {
+    _sl.state = 'net';
+    renderListBody();
     return;
   }
   const r = await linkPlace({ title: '', text: q, url: '' }, still);
@@ -15164,6 +15171,7 @@ function showDetailSkeleton() {
 // If loading stops with a skeleton still up, show a note in its place.
 function showLoadError() {
   spotsLoaded = true; // the list shows what there is, not the skeleton again
+  spotsIn(false); // a map link waiting in Search says it couldn't open
   const body = document.getElementById('sidebarBody');
   if (body && body.querySelector('.sk-row, .sv-skel')) {
     body.removeAttribute('aria-busy');
@@ -15264,13 +15272,16 @@ async function init() {
   if (error) {
     console.error('Load error:', error);
     spotsLoaded = true;
+    spotsIn(false); // a map link waiting in Search says it couldn't open
     document.getElementById('sidebarBody').removeAttribute('aria-busy');
-    document.getElementById('sidebarBody').innerHTML =
-      '<div class="empty-note">' + ic('warning-full') + ' ' +
-      error.message +
-      ' (' +
-      error.code +
-      ')</div>';
+    // ...and keeps its message there; otherwise the error takes the list's place.
+    if (!(searchLinkQ() && listShowing()))
+      document.getElementById('sidebarBody').innerHTML =
+        '<div class="empty-note">' + ic('warning-full') + ' ' +
+        error.message +
+        ' (' +
+        error.code +
+        ')</div>';
     return;
   }
   const [{ data: reviewsData }, { data: photosData }, { data: likesData }] =
@@ -15302,7 +15313,7 @@ async function init() {
   }));
   applyBlockedPhotos();
   spotsLoaded = true;
-  spotsIn();
+  spotsIn(true);
   {
     const { data: awardsData } = await db.from('monthly_awards').select('*');
     monthlyAwards = awardsData || [];
