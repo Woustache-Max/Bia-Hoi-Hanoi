@@ -5465,6 +5465,32 @@ header .user {
   font-size: 13px;
   color: var(--muted);
 }
+/* A map link pasted in Search: opening, or why it couldn't */
+.sl-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 18px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.sl-note > span {
+  flex: 1 1 200px;
+}
+/* "Try again" after a link note in Where is it? and Drop a pin */
+.link-retry {
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: var(--r-pill);
+  padding: 1px 9px;
+  margin-left: 2px;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+}
 .places-credit {
   padding: 6px 14px 10px;
   font-size: 10.5px;

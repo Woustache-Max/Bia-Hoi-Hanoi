@@ -227,7 +227,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.47.1';
+const APP_VERSION = '0.48.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -2230,12 +2230,16 @@ function drawMarkers() {
 /* ============================================================
    FILTERING — spot search and filter logic
    ============================================================ */
+// A map link pasted in Search, while it opens: { q, state, seq }. See SEARCH: A MAP LINK.
+var _sl = null,
+  _slSeq = 0;
 function onSearch() {
   const q = document.getElementById('searchBox').value;
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.toggle('show', q.length > 0);
   // A new search replaces "Nearest to" a place picked earlier.
   if (q.trim()) placeClear(true);
+  if (_sl && _sl.q !== q.trim()) _sl = null; // the text changed: drop the old link's answer
   placesSchedule(q.trim());
   clearTimeout(window._searchT);
   window._searchT = setTimeout(() => {
@@ -2529,7 +2533,7 @@ function spotSearchTexts(s) {
 // The spots the filters allow, then the search on top (best match first). The
 // search result is kept in window._search for the list (ranking, Closest matches).
 function visibleSpots() {
-  const raw = document.getElementById('searchBox').value;
+  const raw = searchLinkQ() ? '' : document.getElementById('searchBox').value; // a link isn't words to match
   const vibeSel = window._vibeFilter || [];
   const minR = +document.getElementById('fRating').value,
     maxP = +document.getElementById('fPrice').value;
@@ -2746,8 +2750,9 @@ function syncListTools() {
     new MutationObserver(syncListTools).observe(body, { childList: true });
 })();
 function drawListBody() {
+  if (searchLinkPaint()) return;
   let list = visibleSpots();
-  const q = (document.getElementById('searchBox').value || '').trim();
+  const q = searchLinkQ() ? '' : (document.getElementById('searchBox').value || '').trim();
   const searching = !!q;
   // Distances count from a place picked in Search, else from you (Near me).
   const place = window._placeOrigin;
@@ -6132,13 +6137,18 @@ function coordsFromLink(t) {
 function isShortMapLink(u) {
   return /^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i.test(String(u || '').trim());
 }
-// One retry after a network error or a server hiccup, not after a refusal.
+// { url } with the full link, or { fail }: 'net' when it couldn't be reached (no
+// connection, a timeout or a server hiccup), 'refused' when our server turned
+// the link down or found nothing behind it. One retry after 'net', none after
+// a refusal.
 async function unwrapMapLink(u) {
+  let r = {};
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await unwrapMapLinkOnce(u);
-    if (r.url || !r.retry) return r.url || null;
+    r = await unwrapMapLinkOnce(u);
+    if (r.url) return { url: r.url };
+    if (!r.retry) return { fail: 'refused' };
   }
-  return null;
+  return { fail: 'net' };
 }
 async function unwrapMapLinkOnce(u) {
   const ctl = new AbortController();
@@ -6164,6 +6174,14 @@ async function unwrapMapLinkOnce(u) {
 }
 // What a share or a pasted link says about a place: coordinates if it has them,
 // the short link to open if not, and a name and address from the text.
+// Links from Google Maps (full or short), Apple Maps and OpenStreetMap.
+const MAP_LINK_RE =
+  /^https?:\/\/([a-z.]*google\.[a-z.]+\/maps|maps\.google\.|maps\.apple\.com|[a-z.]*openstreetmap\.org|maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i;
+// True when the text holds a map link (or a geo: link) anywhere in it.
+function hasMapLink(t) {
+  const s = String(t || '');
+  return (s.match(/https?:\/\/[^\s<>"']+/g) || []).some((l) => MAP_LINK_RE.test(l)) || /\bgeo:-?\d/i.test(s);
+}
 function placeFromShare(title, text, url) {
   const all = [title, text, url].filter(Boolean).join('\n');
   const links = all.match(/https?:\/\/[^\s<>"']+/g) || [];
@@ -6179,8 +6197,7 @@ function placeFromShare(title, text, url) {
   };
   let slug = ''; // the name in a Google place link, often without accents
   for (const l of links) {
-    if (/^https?:\/\/([a-z.]*google\.[a-z.]+\/maps|maps\.google\.|maps\.apple\.com|[a-z.]*openstreetmap\.org)/i.test(l) || isShortMapLink(l))
-      out.mapLink = true;
+    if (MAP_LINK_RE.test(l)) out.mapLink = true;
     const place = l.match(/\/maps\/place\/([^/@?#]+)/);
     if (place && !slug) slug = dec(place[1]);
     const q = l.match(/[?&](?:q|query|address|name)=([^&#]+)/);
@@ -6261,6 +6278,64 @@ async function placeSearch(info, c, signal) {
   }
   return failed ? { failed } : null;
 }
+/* ── A MAP LINK'S PLACE ──
+   One reader for every place a link can be pasted or shared: Search, Share to
+   Bác Hơi, "Where is it?" and Drop a pin, so the same link gives the same place
+   everywhere. sh is { title, text, url } (a paste is all text). still() says if
+   the answer is still wanted; null when it isn't. say(msg) shows progress.
+   Otherwise it returns one of:
+     { at: { lat, lng }, name, addr, info }  the place (it may be outside Vietnam)
+     { items, q, info }                      only an address: the places it may be
+     { fail: 'net' }                         couldn't be opened: worth trying again
+     { fail: 'none' }                        no place in it, or our server refused it */
+const LINK_OPENING = 'Opening the link…';
+const LINK_NET_MSG = "We couldn't open that link. Check your connection and try again.";
+const LINK_NONE_MSG = "We couldn't find a place in that link. Try typing the name or address.";
+const LINK_PIN_NOTE = 'Pin placed from the link. Drag it if it needs adjusting.';
+async function linkPlace(sh, still, say) {
+  const info = placeFromShare(sh.title, sh.text, sh.url);
+  let c = info.coords;
+  let fail = '';
+  if (!c && info.shortLink) {
+    const r = await unwrapMapLink(info.shortLink);
+    if (!still()) return null;
+    if (r.url) {
+      const more = placeFromShare('', '', r.url);
+      c = more.coords;
+      if (!info.name) info.name = more.name;
+      if (!info.addr) [info.addr, info.addrFull] = [more.addr, more.addrFull];
+      if (!more.coords && more.query) info.query = more.query;
+      info.mapLink = true;
+    } else fail = r.fail === 'net' ? 'net' : 'none';
+  }
+  if (c) return { at: c, name: info.name, addr: info.addr, info };
+  // No location: search for the name and address, but only for a link from a
+  // map or text with an address ("Check this out" is not a place).
+  if ((info.mapLink || info.addr) && placeSearchTries(info).length) {
+    if (!navigator.onLine) return { fail: 'net' };
+    if (say) say('Looking up the address…');
+    let found = null;
+    try {
+      found = await placeSearch(info, placesBias());
+    } catch (e) {}
+    if (!still()) return null;
+    if (found && found.items) return { items: found.items, q: found.q, info };
+    if (found && found.failed && !fail) fail = 'net';
+  }
+  return { fail: fail || 'none' };
+}
+// A note with "Try again" after it, for a link that couldn't be opened.
+function linkNote(el, msg, retry) {
+  if (!el) return;
+  el.textContent = msg || '';
+  if (!retry) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'link-retry';
+  b.textContent = 'Try again';
+  b.addEventListener('click', retry);
+  el.append(' ', b);
+}
 const AREA_NOTE = 'Found the area. Drag the pin to the exact spot.';
 function inVietnam(lat, lng) {
   return lat > 8 && lat < 23.5 && lng > 102 && lng < 110;
@@ -6273,10 +6348,9 @@ function whereInput() {
   _whereEmpty = false;
   _whereLink = false;
   whereNote('');
-  const short = (q.match(/https?:\/\/[^\s<>"']+/g) || []).find(isShortMapLink);
-  if (short && !coordsFromLink(q)) {
+  if (hasMapLink(q) || /^https?:\/\//i.test(q)) {
     whereClose();
-    whereShortLink(q, short);
+    whereLink(q);
     return;
   }
   const c = coordsFromLink(q);
@@ -6287,14 +6361,7 @@ function whereInput() {
       return;
     }
     wherePickPoint(c.lat, c.lng, '');
-    whereNote('Pin placed from the link. Drag it if it needs adjusting.');
-    return;
-  }
-  if (/^https?:\/\//i.test(q)) {
-    whereClose();
-    const info = placeFromShare('', q, '');
-    if (info.placeLink && info.query) return whereLinkPlace(q, info);
-    whereNote("We couldn't find a place in that link. Try typing the address.");
+    whereNote(LINK_PIN_NOTE);
     return;
   }
   if (q.length < 3) {
@@ -6303,56 +6370,36 @@ function whereInput() {
   }
   _whereTimer = setTimeout(() => wherePhoton(q), 300);
 }
-// A link that names a place but has no coordinates: fill in the name, then
-// search its address and ask "Is this the place?".
-async function whereLinkPlace(q, info) {
+// A pasted link (linkPlace): the pin at its place, or "Is this the place?" from
+// its address. The name and address go in when those fields are still empty.
+async function whereLink(q) {
   const still = () => (document.getElementById('f_where') || {}).value?.trim() === q;
+  whereNote(LINK_OPENING);
+  const r = await linkPlace({ text: q }, still, whereNote);
+  if (!r) return;
+  if (r.fail === 'net') return linkNote(document.getElementById('whereNote'), LINK_NET_MSG, whereInput);
+  if (r.fail) return whereNote(LINK_NONE_MSG);
+  if (r.at && !inVietnam(r.at.lat, r.at.lng)) return whereNote(VN_ONLY_MSG);
+  whereFillFromLink(r.info);
+  if (r.at) {
+    wherePickPoint(r.at.lat, r.at.lng);
+    whereNote(LINK_PIN_NOTE);
+    return;
+  }
+  _whereQuery = r.q;
+  _whereLink = true;
+  whereShow(r.items);
+}
+function whereFillFromLink(info) {
   const nm = document.getElementById('f_name');
   if (nm && !nm.value.trim() && info.name) {
     nm.value = info.name;
     checkNickField();
-    saveAddDraft();
   }
-  whereNote('Looking up the address…');
-  let found = null;
-  try {
-    found = navigator.onLine ? await placeSearch(info, map.getCenter()) : null;
-  } catch (e) {}
-  if (!still()) return;
-  if (found && found.items) {
-    _whereQuery = found.q;
-    _whereLink = true;
-    return whereShow(found.items);
-  }
-  whereNote(
-    found && found.failed
-      ? "Search isn't working right now. Try again, or drag the pin."
-      : "We couldn't find that address on the map. Try typing the street, or drag the pin.",
-  );
-}
-// A pasted short link (maps.app.goo.gl): open it on our server, then read the
-// place from the full link, or search for its name when it has no coordinates.
-async function whereShortLink(q, short) {
-  whereNote('Opening the link…');
-  const full = await unwrapMapLink(short);
-  const still = () => (document.getElementById('f_where') || {}).value?.trim() === q;
-  if (!still()) return;
-  const info = full ? placeFromShare('', q, full) : null;
-  if (info && info.coords) {
-    if (!inVietnam(info.coords.lat, info.coords.lng)) {
-      whereNote(VN_ONLY_MSG);
-      return;
-    }
-    wherePickPoint(info.coords.lat, info.coords.lng);
-    whereNote('Pin placed from the link. Drag it if it needs adjusting.');
-    return;
-  }
-  if (info && info.query) return whereLinkPlace(q, info);
-  whereNote(
-    full
-      ? "We couldn't find a place in that link. Try typing the address."
-      : "We couldn't open that link right now. Check your connection and try again, or type the address.",
-  );
+  // Before the pin moves, so the address lookup leaves the link's address alone.
+  const ad = document.getElementById('f_addr');
+  if (ad && info.addr && (!ad.value.trim() || ad.value === _autoAddr)) ad.value = info.addr;
+  saveAddDraft();
 }
 function whereLabel(p) {
   const street = [p.housenumber, p.street].filter(Boolean).join(' ');
@@ -6586,70 +6633,37 @@ function pdsInput() {
   _pdsEmpty = false;
   _pdsLink = false;
   pdsNote('');
+  if (hasMapLink(q) || /^https?:\/\//i.test(q)) {
+    pdsClose();
+    return pdsLink(q);
+  }
   const c = coordsFromLink(q);
-  const short = (q.match(/https?:\/\/[^\s<>"']+/g) || []).find(isShortMapLink);
   if (c) {
     pdsClose();
     if (!inVietnam(c.lat, c.lng)) return pdsNote(VN_ONLY_MSG);
-    return pdsPlace(c.lat, c.lng, '', 'Pin placed from the link. Drag it if it needs adjusting.');
-  }
-  if (short) {
-    pdsClose();
-    return pdsShortLink(q, short);
-  }
-  if (/^https?:\/\//i.test(q)) {
-    pdsClose();
-    const info = placeFromShare('', q, '');
-    if (info.placeLink && info.query) return pdsLinkPlace(q, info);
-    return pdsNote("We couldn't find a place in that link. Try typing the address.");
+    return pdsPlace(c.lat, c.lng, '', LINK_PIN_NOTE);
   }
   if (q.length < 3) return pdsClose();
   _pdsTimer = setTimeout(() => pdsSearch(q), 300);
 }
-async function pdsShortLink(q, short) {
-  pdsNote('Opening the link…');
-  const full = await unwrapMapLink(short);
-  if (val('pdsInput').trim() !== q) return;
-  const info = full ? placeFromShare('', q, full) : null;
-  if (info && info.coords) {
-    if (!inVietnam(info.coords.lat, info.coords.lng)) return pdsNote(VN_ONLY_MSG);
-    return pdsPlace(
-      info.coords.lat,
-      info.coords.lng,
-      info.name,
-      'Pin placed from the link. Drag it if it needs adjusting.',
-    );
-  }
-  if (info && info.query) return pdsLinkPlace(q, info);
-  pdsNote(
-    full
-      ? "We couldn't find a place in that link. Try typing the address."
-      : "We couldn't open that link right now. Check your connection and try again, or type the address.",
-  );
-}
-// A link that names a place but has no coordinates: keep its name for the form,
-// then search its address and ask "Is this the place?".
-async function pdsLinkPlace(q, info) {
-  const fd = window._addFormData;
-  if (info.name && !(fd && fd.name)) window._addFormData = { ...(fd || {}), name: info.name };
-  if (!navigator.onLine) return pdsNote('Search needs an internet connection.');
-  pdsNote('Looking up the address…');
+// A pasted link (linkPlace): the pin at its place, or "Is this the place?" from
+// its address. Its name and address are kept for the form.
+async function pdsLink(q) {
+  const still = () => val('pdsInput').trim() === q;
+  pdsNote(LINK_OPENING);
+  const r = await linkPlace({ text: q }, still, pdsNote);
+  if (!r) return;
+  if (r.fail === 'net') return linkNote(document.getElementById('pdsNote'), LINK_NET_MSG, pdsInput);
+  if (r.fail) return pdsNote(LINK_NONE_MSG);
+  if (r.at && !inVietnam(r.at.lat, r.at.lng)) return pdsNote(VN_ONLY_MSG);
+  const fd = window._addFormData || {};
+  if ((r.info.name && !fd.name) || (r.info.addr && !fd.addr))
+    window._addFormData = { ...fd, name: fd.name || r.info.name, addr: fd.addr || r.info.addr };
+  if (r.at) return pdsPlace(r.at.lat, r.at.lng, r.info.name, LINK_PIN_NOTE);
   const c = placesBias();
-  let found = null;
-  try {
-    found = await placeSearch(info, c);
-  } catch (e) {}
-  if (val('pdsInput').trim() !== q) return;
-  if (found && found.items) {
-    _pdsQuery = found.q;
-    _pdsLink = true;
-    return pdsShow(pdsSort(found.items, c));
-  }
-  pdsNote(
-    found && found.failed
-      ? "Search isn't working right now. Try again, or tap the map."
-      : "We couldn't find that address on the map. Try typing the street, or tap the map.",
-  );
+  _pdsQuery = r.q;
+  _pdsLink = true;
+  pdsShow(pdsSort(r.items, c));
 }
 // Nearest to the bias point first, without repeats.
 function pdsSort(items, c) {
@@ -6844,39 +6858,28 @@ async function shareRun() {
       ic('wait', 'ic-spin') +
       ' Finding the shared place…</p>',
   );
-  const info = placeFromShare(sh.title, sh.text, sh.url);
-  let c = info.coords;
-  let openFailed = false;
-  if (!c && info.shortLink) {
-    const full = await unwrapMapLink(info.shortLink);
-    openFailed = !full;
-    if (full) {
-      const more = placeFromShare('', '', full);
-      c = more.coords;
-      if (!info.name) info.name = more.name;
-      if (!info.addr) [info.addr, info.addrFull] = [more.addr, more.addrFull];
-      if (!more.coords && more.query) info.query = more.query;
-      info.mapLink = true;
-    }
+  const r = await linkPlace(sh, () => !!shareGet()); // null: cancelled meanwhile
+  if (!r) return;
+  if (r.fail === 'net') {
+    // Kept, so Try again doesn't need the share again.
+    modal(
+      '<p style="font-size:15px;line-height:1.5;margin:0 0 14px">' +
+        esc(LINK_NET_MSG) +
+        '</p><button class="btn-gold" style="width:100%" onclick="closeModal();shareRun()">Try again</button>' +
+        '<button class="btn-line" style="width:100%;margin-top:8px" onclick="shareCancel()">Not now</button>',
+    );
+    return;
   }
-  if (!shareGet()) return; // cancelled meanwhile
-  if (c) return shareGo({ ...sh, lat: c.lat, lng: c.lng, name: info.name, addr: info.addr });
-  // No location: search for the name and address, but only for a share that came
-  // from a map or has an address ("Check this out" is not a place).
-  if ((info.mapLink || info.addr) && navigator.onLine) {
-    let found = null;
-    try {
-      found = await placeSearch(info, placesBias());
-    } catch (e) {}
-    if (!shareGet()) return;
-    if (found && found.items) return shareAsk(sh, { ...info, query: found.q }, found.items.slice(0, 4));
+  if (r.fail) {
+    shareClear();
+    return shareSay(LINK_NONE_MSG);
   }
-  shareClear();
-  shareSay(
-    openFailed
-      ? "We couldn't open that Google Maps link right now. Check your connection and share it again, or paste the address in Add a spot."
-      : "Couldn't find a place in that link. Try pasting the address in Add a spot.",
-  );
+  shareFound(sh, r);
+}
+// What linkPlace found, opened: the spot, Add a spot, or "Is this the place?".
+function shareFound(sh, r) {
+  if (r.items) return shareAsk(sh, { ...r.info, query: r.q }, r.items.slice(0, 4));
+  shareGo({ ...sh, lat: r.at.lat, lng: r.at.lng, name: r.name, addr: r.addr });
 }
 // No coordinates in the share: the top search results for its name and address.
 function shareAsk(sh, info, items) {
@@ -6985,8 +6988,14 @@ function shareAddSpot(pl) {
   window._pinChecked = false;
   adding = true;
   map.setView([pl.lat, pl.lng], 17, { animate: false });
-  // Phones get the Drop a pin banner, which already says to drag the pin.
+  // Phones get the Drop a pin banner, which already says to drag the pin. A link
+  // pasted in Search leaves its sheet open: it closes, so the map shows.
   if (isPhoneLayout()) {
+    const sb = document.getElementById('sidebar');
+    if (sb && sb.classList.contains('open')) {
+      closeSidebar();
+      navDrop('search');
+    }
     startPinDrop({ lat: pl.lat, lng: pl.lng });
     if (pl.approx) pdsNote(AREA_NOTE);
     saveAddDraft();
@@ -10181,7 +10190,7 @@ function openSearchTab() {
   // Focus straight away (not after a delay) so phones raise the keyboard.
   const box = document.getElementById('searchBox');
   if (box) {
-    box.placeholder = 'Search spots or places…';
+    box.placeholder = 'Search or paste a map link';
     try {
       box.focus({ preventScroll: true });
     } catch (e) {
@@ -10207,6 +10216,7 @@ function searchCancel() {
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.remove('show');
   placesReset();
+  _sl = null;
   closeSidebar();
   navDrop('search');
   renderList();
@@ -10221,13 +10231,17 @@ function searchModeOn() {
 function recentSearches() {
   try {
     const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, RECENT_MAX) : [];
+    return Array.isArray(a)
+      ? a.filter((x) => typeof x === 'string' && !/https?:\/\//i.test(x)).slice(0, RECENT_MAX)
+      : [];
   } catch (e) {
     return [];
   }
 }
 function addRecentSearch(q) {
-  q = String(q || '').trim().slice(0, 60);
+  q = String(q || '').trim();
+  if (hasMapLink(q) || /https?:\/\//i.test(q)) return; // links are never kept
+  q = q.slice(0, 60);
   if (q.length < 2) return;
   const k = searchFold(q);
   const list = [q].concat(recentSearches().filter((x) => searchFold(x) !== k)).slice(0, RECENT_MAX);
@@ -10288,6 +10302,11 @@ function searchKey(e) {
   e.preventDefault();
   const q = searchQuery();
   if (!q) return;
+  if (searchLinkQ()) {
+    if (_sl && _sl.q === q && _sl.state === 'net') searchLinkRetry();
+    e.target.blur();
+    return;
+  }
   addRecentSearch(q);
   // Photon found nothing: one wider search, only on Enter (Nominatim's rules).
   if (_places.q === q && _places.state === 'none' && !_places.wide) placesWide(q);
@@ -10303,6 +10322,76 @@ document.getElementById('sidebarBody').addEventListener(
   true,
 );
 
+/* ── SEARCH: A MAP LINK ──
+   A map link in the box (alone, or with the name and address Google Maps shares
+   with it) isn't searched as words: it opens like Share to Bác Hơi (linkPlace,
+   then shareFound): the spot if it's on the map, Add a spot if not, "Is this the
+   place?" for an address only. The box empties once the place opens. Changing or
+   clearing the box, Cancel, or leaving the list drops an answer still on its way;
+   coming back to a link still in the box opens it again. */
+function searchLinkQ() {
+  const q = searchQuery();
+  return q && hasMapLink(q) ? q : '';
+}
+function searchLinkOnScreen() {
+  const sb = document.getElementById('sidebar');
+  return listShowing() && (!isPhoneLayout() || (!!sb && sb.classList.contains('open')));
+}
+// Draws the link's state in place of the list; false when the box holds no link.
+function searchLinkPaint() {
+  const q = searchLinkQ();
+  if (!q) return false;
+  const sb = document.getElementById('sidebar');
+  if (!_sl || _sl.q !== q) {
+    if (isPhoneLayout() && !(sb && sb.classList.contains('open'))) return false;
+    searchLinkGo(q);
+  }
+  showResultBar(0, 0);
+  const body = document.getElementById('sidebarBody');
+  body.innerHTML =
+    '<div class="sl-note" role="status">' +
+    (_sl.state === 'opening'
+      ? ic('wait', 'ic-spin') + ' <span>' + LINK_OPENING + '</span>'
+      : '<span>' + esc(_sl.state === 'net' ? LINK_NET_MSG : LINK_NONE_MSG) + '</span>' +
+        (_sl.state === 'net'
+          ? '<button type="button" class="btn-line btn-sm" onclick="searchLinkRetry()">Try again</button>'
+          : '')) +
+    '</div>';
+  return true;
+}
+async function searchLinkGo(q) {
+  const seq = ++_slSeq;
+  _sl = { q, state: 'opening', seq };
+  const mine = () => !!_sl && _sl.seq === seq;
+  const still = () => mine() && searchQuery() === q && searchLinkOnScreen();
+  const r = await linkPlace({ title: '', text: q, url: '' }, still);
+  if (!r || !still()) {
+    if (mine()) _sl = null; // the box changed or the list went: drop it, start again if it comes back
+    return;
+  }
+  if (r.fail) {
+    _sl.state = r.fail === 'net' ? 'net' : 'none';
+    renderListBody();
+    return;
+  }
+  // Found: empty the box (no link kept anywhere), then open the place.
+  _sl = null;
+  const box = document.getElementById('searchBox');
+  if (box) {
+    box.value = '';
+    box.blur();
+  }
+  const clr = document.getElementById('searchClear');
+  if (clr) clr.classList.remove('show');
+  renderListBody();
+  shareFound({ title: '', text: q, url: '', t: Date.now() }, r);
+}
+function searchLinkRetry() {
+  const q = searchLinkQ();
+  if (!q) return;
+  _sl = null;
+  renderListBody();
+}
 /* Places: Photon as you type (300 ms after typing stops, from 3 characters, older
    requests cancelled, results cached), biased to the map, or Hanoi when the map
    is elsewhere. Nominatim only on Enter when Photon finds nothing. */
@@ -10318,7 +10407,7 @@ function placesBias() {
 function placesSchedule(q) {
   clearTimeout(_placesTimer);
   if (_placesCtl) _placesCtl.abort();
-  if (!searchModeOn() || q.length < 3 || /^https?:\/\//i.test(q)) {
+  if (!searchModeOn() || q.length < 3 || /^https?:\/\//i.test(q) || hasMapLink(q)) {
     _places = { q: '', items: [], state: '', wide: false };
     placesPaint();
     return;
@@ -16745,7 +16834,7 @@ function showHelp() {
       ) +
       s(
         ic('droppin') + ' Add a spot from Google Maps',
-        '<b>Android</b> (with Bác Hơi installed): open the place in Google Maps, tap <b>Share</b>, then pick <b>Bác Hơi</b>. It opens at that place: the spot if it’s already on the map, or Add a spot with the pin and name filled in.<br><br><b>iPhone</b>: in Google Maps, tap <b>Share</b>, then <b>Copy</b>. Open Add a spot and paste the link in <b>Where is it?</b>',
+        '<b>Android</b> (with Bác Hơi installed): open the place in Google Maps, tap <b>Share</b>, then pick <b>Bác Hơi</b>. It opens at that place: the spot if it’s already on the map, or Add a spot with the pin and name filled in.<br><br><b>iPhone</b>: in Google Maps, tap <b>Share</b>, then <b>Copy</b>. Open Add a spot and paste the link in <b>Where is it?</b><br><br>You can also paste a Google Maps link straight into <b>Search</b>: it opens the spot, or Add a spot if it’s new.',
       ) +
       s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Tap the <b>' + ic('pin-full') + ' Where</b> chip at the top of a list to pick a province or a place, like Cát Bà, Sa Pa or Tây Hồ: the lists and the map show only its spots, and the map moves there. Zoomed out, the map shows places instead of single pins: a gold circle with the number of spots in each province or place. Tap one to zoom in. Dashed circles are places with no spots yet: tap one to add the first. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
       s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. On a phone, <b>Drop a pin</b> has a search box too: type an address or place name (accents optional) and pick it from the list. Spots can only be added in Vietnam. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +

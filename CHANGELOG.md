@@ -8,6 +8,16 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.48.0 (2026-12-27, cache v158)
+
+**Added**
+- **Paste a map link in Search.** A Google Maps link (short or full, or an Apple Maps or OpenStreetMap link) pasted in the Search box now opens the place instead of searching for the link's words. While it opens, the results say "Opening the link…". A spot already on Bác Hơi opens; a new place opens Add a spot with the pin, name and address filled in (or, signed out, the "Add this place to Bác Hơi?" card, kept through signing in). A link with only an address shows the "Is this the place?" choices. It works when the link comes with the name and address Google Maps shares with it. The box empties once the place opens, and links are never kept in Recent searches. Changing or clearing the box while a link opens drops it.
+- The Search placeholder says "Search or paste a map link" on phones and tablets, and "Search or paste a link" in the narrower desktop box. Help mentions it under "Add a spot from Google Maps".
+
+**Changed**
+- Search, Share to Bác Hơi, "Where is it?" and Drop a pin now read links with the same code, so the same link gives the same place everywhere. "Where is it?" and Drop a pin now fill in the name and address from a link with a location too (only when those fields are empty), and read a link pasted together with other words.
+- When a link can't be opened, all of them say "We couldn't open that link. Check your connection and try again." with a **Try again** button, so nobody has to paste twice. A link with no place in it, or one our server turns down, says "We couldn't find a place in that link." instead, without blaming the connection.
+
 ## v0.47.1 (2026-12-27, cache v157)
 
 **Changed**
