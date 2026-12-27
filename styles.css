@@ -938,27 +938,6 @@ form textarea {
   width: 20px;
   height: 20px;
 }
-/* "Have a special code?" under the form, and the box it reveals. */
-.auth-code {
-  margin: 4px 0 0;
-  text-align: center;
-}
-.auth-form .auth-code-link {
-  min-height: 36px;
-  padding: 4px 8px;
-  background: none;
-  border: 0;
-  color: var(--muted);
-  font: inherit;
-  font-size: 13px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-.auth-code-link[hidden],
-#a_codeBox[hidden] {
-  display: none;
-}
 /* One short card when a signed-out tap needs an account. */
 .join-card {
   text-align: center;

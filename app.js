@@ -8795,7 +8795,7 @@ function authModal(signup) {
   modal(`<h2>${signup ? 'Create a free account ' + ic('glass-full') : 'Welcome back ' + ic('glass-full')}</h2>
    <p style="margin-bottom:6px">${signup ? 'Free to join. Rate spots, write reviews, and track your contributions.' : 'Sign in to your account.'}</p>
    <p class="auth-switch">${signup ? 'Have an account? <a onclick="authModal(false)">Sign in</a>' : 'New here? <a onclick="authModal(true)">Create a free account</a>'}</p>
-   ${signup && hasInviteRef() ? `<p class="auth-friend">${ic('invite-full')} A friend invited you. You're all set, no code needed.</p>` : ''}
+   ${signup && hasInviteRef() ? `<p class="auth-friend">${ic('invite-full')} A friend invited you. You're all set.</p>` : ''}
    <form class="auth-form" novalidate onsubmit="${signup ? 'doSignup()' : 'doLogin()'};return false">
      ${signup ? `<input id="a_name" type="text" autocomplete="nickname" placeholder="Display name" style="${field}">` : ''}
      <input id="a_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="${field}">
@@ -8807,28 +8807,9 @@ function authModal(signup) {
      </button>
      <div id="authErr" class="auth-err" role="alert"></div>
      ${!signup ? '<p style="text-align:center;margin:6px 0 0;font-size:13px"><a style="color:var(--tone-gold);cursor:pointer" onclick="forgotPasswordModal()">Forgot password?</a></p>' : ''}
-     ${
-       signup
-         ? `<div class="auth-code"><button type="button" class="auth-code-link" id="a_codeLink" onclick="showSpecialCode()" aria-expanded="false" aria-controls="a_codeBox">Have a special code?</button>
-     <div id="a_codeBox" hidden><input id="a_code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Special code" placeholder="Special code" style="${field};margin:6px 0 0"></div></div>`
-         : ''
-     }
      <p style="text-align:center;margin:9px 0 0;font-size:11px;color:var(--muted)">By continuing you agree to our <a style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="showTerms()">Terms</a> and <a style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="showPrivacy()">Privacy Policy</a>.</p>
    </form>`);
   renderCaptcha();
-}
-// "Have a special code?" under the sign-up form: shows the box for one.
-function showSpecialCode() {
-  const box = document.getElementById('a_codeBox');
-  const link = document.getElementById('a_codeLink');
-  if (!box) return;
-  box.hidden = false;
-  if (link) {
-    link.setAttribute('aria-expanded', 'true');
-    link.hidden = true;
-  }
-  const inp = document.getElementById('a_code');
-  if (inp) inp.focus();
 }
 
 /* ── Joining from a signed-out tap ──
@@ -9136,7 +9117,6 @@ async function submitSignup() {
     email = val('a_email').toLowerCase(),
     pw = val('a_pw'),
     pw2 = val('a_pw2');
-  const code = (document.getElementById('a_code') || {}).value || '';
   showAuthError('');
   if (!name || !email || !pw)
     return showAuthError('Please fill in name, email, and password.');
@@ -9148,8 +9128,6 @@ async function submitSignup() {
   if (captchaPending()) return showAuthError(CAPTCHA_PENDING_MSG);
   const ref = localStorage.getItem('bhRefCode') || '';
   const data = { name, ref };
-  // Checked by the database at first sign-in; see redeemPendingInvite().
-  if (code.trim()) data.invite = code.trim();
   const { error } = await db.auth.signUp({
     email,
     password: pw,
@@ -9169,32 +9147,6 @@ async function submitSignup() {
     </ol>
     <p class="small" style="font-size:12px;color:var(--muted);margin:0 0 12px">Opened the link on another phone or browser? Come back here and sign in. No email after 10 minutes? Tap Sign in and we'll offer to send it again.</p>
     <button class="btn-gold" style="width:100%" onclick="closeModal()">Got it</button>`);
-}
-
-// New accounts have no session until they confirm their email, so a code typed at
-// sign-up waits in the account's metadata and is redeemed at first sign-in.
-let _inviteChecked = false;
-async function redeemPendingInvite(user) {
-  const code = user && user.user_metadata && user.user_metadata.invite;
-  if (!code || !cur || _inviteChecked) return;
-  _inviteChecked = true;
-  const { data, error } = await db.rpc('redeem_invite_code', { p_code: code });
-  if (error) {
-    _inviteChecked = false; // try again next time; it may just be the connection
-    return;
-  }
-  await db.auth.updateUser({ data: { invite: null } });
-  if (data === 'active') {
-    cur.role = 'active';
-    if (profilesCache[cur.id]) profilesCache[cur.id].role = 'active';
-    setUserLabel();
-    showToast(ic('celebrate-full') + " Special code accepted. You're now an Active member!", 6000);
-  } else if (data === 'invalid' || data === 'too many tries') {
-    showToast(
-      "That special code didn't work, so you've joined as a Newcomer. Review 2 spots to become Active.",
-      7000,
-    );
-  }
 }
 
 function doLogin() {
@@ -15514,7 +15466,6 @@ async function init() {
       profilesCache[profile.id] = cur;
       await loadBlocks();
       checkBadges();
-      redeemPendingInvite(session.user);
     }
     if (ARRIVED_FROM_EMAIL_CONFIRM) {
       window._pendingVerifiedFor = session.user.id;
@@ -15560,8 +15511,6 @@ async function init() {
     if (event === 'SIGNED_IN' && cur) {
       checkBadges();
       loadPlaces(); // your own new places, still waiting for a check
-      // Outside this callback: auth calls made from inside it can hang.
-      setTimeout(() => redeemPendingInvite(session.user), 0);
       afterSignInGo();
     }
   });
