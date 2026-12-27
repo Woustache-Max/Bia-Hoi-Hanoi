@@ -8,6 +8,12 @@ Outstanding work is in the "Planned / Outstanding" section below and, with prior
 
 ---
 
+## v0.50.1 (2026-12-27, cache v162)
+
+**Fixed**
+- **A place picked on the map can be cleared there.** On a computer with the side panel hidden, picking one of "Places on the map" emptied the Search box and left the place's pin on the map, and the only x that removed it was in the hidden panel. The box now keeps showing the place's name, with an x that removes the pin and the name; the map stays where it is. Escape in the box does the same. Clicking into the box selects the name, so typing replaces it, and the box and the panel's "Nearest to" line always agree. On phones and tablets the pin already goes when the Search sheet closes.
+- **Bars that aren't on Bác Hơi no longer look like ours.** Place search on the map and in the phone Search tab now lists bars, pubs, beer gardens, restaurants and cafes from OpenStreetMap under their own heading, "Not on Bác Hơi yet", with "Add it". Streets, areas and landmarks stay under "Places on the map". Any that may already be on Bác Hơi are left out. Picking one moves the map there and shows its pin with a small card; "Add it" opens Add a spot with the pin, name and address filled in, the same way a Google Maps link does.
+
 ## v0.50.0 (2026-12-27, cache v161)
 
 **Added**
