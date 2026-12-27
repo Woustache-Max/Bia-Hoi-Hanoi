@@ -2248,6 +2248,7 @@ function onSearch() {
   if (q.trim()) placeClear(true);
   if (_sl && _sl.q !== q.trim()) _sl = null; // the text changed: drop the old link's answer
   placesSchedule(q.trim());
+  msSync();
   clearTimeout(window._searchT);
   window._searchT = setTimeout(() => {
     // A map link also takes the place of start-up's list skeleton, so
@@ -2261,6 +2262,7 @@ function clearSearch() {
   if (sb) sb.value = '';
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.remove('show');
+  msSync();
   const rb = document.getElementById('resultBar');
   if (rb) {
     rb.textContent = '';
@@ -2297,6 +2299,7 @@ function clearAllFilters() {
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.remove('show');
   clearTimeout(window._searchT);
+  msSync();
   clearFilters();
 }
 // The filters that are on, by name. Vibes count as one, however many are picked.
@@ -2782,27 +2785,11 @@ const LIST_SKELETON_HTML = (function () {
   const b = document.getElementById('sidebarBody');
   return b && b.querySelector('.sk-row') ? b.innerHTML : '';
 })();
-function drawListBody() {
-  if (searchLinkPaint()) return;
-  if (!spotsLoaded && LIST_SKELETON_HTML) {
-    document.getElementById('sidebarBody').innerHTML = LIST_SKELETON_HTML;
-    return;
-  }
-  let list = visibleSpots();
-  const q = searchLinkQ() ? '' : (document.getElementById('searchBox').value || '').trim();
-  const searching = !!q;
-  // Distances count from a place picked in Search, else from you (Near me).
-  const place = window._placeOrigin;
-  const origin = place ? [place.lat, place.lng] : window._me || null;
+// The list's order: by distance from a picked place or from you (Near me),
+// else by the sort chips; a search puts its best matches first, and Open now
+// puts confirmed hours first. The panel's list and Search on the map share it.
+function listOrder(list, origin, place) {
   const distTo = (s) => dist(origin[0], origin[1], s.lat, s.lng);
-  // A search, Near me, a picked place or the Where filter looks everywhere;
-  // otherwise show what the map shows.
-  const byArea = !searching && !origin && !_where;
-  const beforeArea = list.length;
-  if (byArea) {
-    const bounds = map.getBounds();
-    list = list.filter((s) => bounds.contains([s.lat, s.lng]));
-  }
   let dividerAt = -1;
   let farDividerAt = -1;
   if (origin) {
@@ -2865,6 +2852,33 @@ function drawListBody() {
       dividerAt = farDividerAt = -1;
     }
   }
+  return { list, dividerAt, farDividerAt, hoursDividerAt };
+}
+function drawListBody() {
+  if (searchLinkPaint()) return;
+  if (!spotsLoaded && LIST_SKELETON_HTML) {
+    document.getElementById('sidebarBody').innerHTML = LIST_SKELETON_HTML;
+    return;
+  }
+  let list = visibleSpots();
+  const q = searchLinkQ() ? '' : (document.getElementById('searchBox').value || '').trim();
+  const searching = !!q;
+  // Distances count from a place picked in Search, else from you (Near me).
+  const place = window._placeOrigin;
+  const origin = place ? [place.lat, place.lng] : window._me || null;
+  const distTo = (s) => dist(origin[0], origin[1], s.lat, s.lng);
+  // A search, Near me, a picked place or the Where filter looks everywhere;
+  // otherwise show what the map shows.
+  const byArea = !searching && !origin && !_where;
+  const beforeArea = list.length;
+  if (byArea) {
+    const bounds = map.getBounds();
+    list = list.filter((s) => bounds.contains([s.lat, s.lng]));
+  }
+  const ord = listOrder(list, origin, place);
+  list = ord.list;
+  const { dividerAt, farDividerAt, hoursDividerAt } = ord;
+  const srch = window._search;
   if (!window._weekLoaded) loadWeekPopular();
   const body = document.getElementById('sidebarBody');
   const filterNames = activeFilterNames();
@@ -10602,6 +10616,7 @@ function searchCancel() {
   if (clr) clr.classList.remove('show');
   placesReset();
   _sl = null;
+  msSync();
   closeSidebar();
   navDrop('search');
   renderList();
@@ -10721,7 +10736,13 @@ function searchLinkQ() {
 }
 function searchLinkOnScreen() {
   const sb = document.getElementById('sidebar');
+  if (msOn()) return true; // Search on the map (the panel is hidden)
   return listShowing() && (!isPhoneLayout() || (!!sb && sb.classList.contains('open')));
+}
+// The link's state changed: the panel's list and Search on the map show it.
+function searchLinkRepaint() {
+  if (listShowing()) renderListBody();
+  msRefresh();
 }
 // Draws the link's state in place of the list; false when the box holds no link.
 function searchLinkPaint() {
@@ -10761,7 +10782,7 @@ async function searchLinkGo(q) {
   // The spots never came: without them a spot already on the map can't be found.
   if (!haveSpots) {
     _sl.state = 'net';
-    renderListBody();
+    searchLinkRepaint();
     return;
   }
   const r = await linkPlace({ title: '', text: q, url: '' }, still);
@@ -10771,7 +10792,7 @@ async function searchLinkGo(q) {
   }
   if (r.fail) {
     _sl.state = r.fail === 'net' ? 'net' : 'none';
-    renderListBody();
+    searchLinkRepaint();
     return;
   }
   // Found: empty the box (no link kept anywhere) just before the place opens.
@@ -10784,7 +10805,7 @@ async function searchLinkGo(q) {
   if (res) {
     _sl.state = res.fail === 'net' ? 'net' : 'none';
     _sl.pl = res.pl; // for "Drop a pin myself"
-    renderListBody();
+    searchLinkRepaint();
   }
 }
 function searchLinkDone() {
@@ -10796,7 +10817,8 @@ function searchLinkDone() {
   }
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.remove('show');
-  renderListBody();
+  msSync();
+  searchLinkRepaint();
 }
 // The link's address couldn't be found: Add a spot with its name and address.
 function searchLinkDrop() {
@@ -10809,7 +10831,7 @@ function searchLinkRetry() {
   const q = searchLinkQ();
   if (!q) return;
   _sl = null;
-  renderListBody();
+  searchLinkRepaint();
 }
 /* Places: Photon as you type (300 ms after typing stops, from 3 characters, older
    requests cancelled, results cached), biased to the map, or Hanoi when the map
@@ -10826,7 +10848,7 @@ function placesBias() {
 function placesSchedule(q) {
   clearTimeout(_placesTimer);
   if (_placesCtl) _placesCtl.abort();
-  if (!searchModeOn() || q.length < 3 || /^https?:\/\//i.test(q) || hasMapLink(q)) {
+  if (!(searchModeOn() || msOn()) || q.length < 3 || /^https?:\/\//i.test(q) || hasMapLink(q)) {
     _places = { q: '', items: [], state: '', wide: false };
     placesPaint();
     return;
@@ -10870,6 +10892,7 @@ function placesReset() {
 function placesPaint() {
   const el = document.getElementById('placesSec');
   if (el) el.innerHTML = placesHTML();
+  msRefresh();
 }
 function placesHTML() {
   const q = searchQuery();
@@ -10904,6 +10927,7 @@ function placePick(i) {
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.remove('show');
   placesReset();
+  msSync();
   window._placeOrigin = { lat: it.lat, lng: it.lng, title: it.title };
   if (window._placeMarker) window._placeMarker.remove();
   window._placeMarker = L.marker([it.lat, it.lng], {
@@ -10938,6 +10962,278 @@ function placeClear(noRender) {
   }
   if (!noRender) renderList();
 }
+
+/* ── SEARCH ON THE MAP (desktop, side panel hidden) ──
+   With the panel hidden, a Search box and Near me sit at the top left of the
+   map, next to the zoom buttons; with it shown they go (the same two are at
+   the top of the panel). The box is a mirror of the panel's #searchBox: typing
+   here fills that box and runs its search (onSearch, visibleSpots, listOrder,
+   the Places lookup and the map-link code), so both always hold the same words.
+   Results drop down: up to 5 spots, up to 3 places, then "Open the full list".
+   A spot opens the panel on it; a place moves the map and the panel stays
+   closed. Hidden while a pin is being placed (CSS). */
+const MS_SPOTS = 5;
+let _msOpen = false,
+  _msItems = [],
+  _msActive = -1,
+  _msPaintT = null,
+  _msLiveT = null;
+function msOn() {
+  return !isPhoneLayout() && document.documentElement.classList.contains('side-hidden');
+}
+// The panel's box changed (typed there, cleared, a place or link opened): copy it.
+function msSync() {
+  const box = document.getElementById('msBox');
+  const q = val('searchBox') || '';
+  if (!box) return;
+  if (box.value !== q) box.value = q;
+  const clr = document.getElementById('msClear');
+  if (clr) clr.hidden = !q;
+  if (!q.trim()) msClose();
+  else if (_msOpen) msPaintSoon();
+}
+function msInput() {
+  const box = document.getElementById('msBox');
+  const sb = document.getElementById('searchBox');
+  if (!box || !sb) return;
+  sb.value = box.value;
+  onSearch();
+  const clr = document.getElementById('msClear');
+  if (clr) clr.hidden = !box.value;
+  _msOpen = !!box.value.trim();
+  _msActive = -1;
+  if (_msOpen) msPaintSoon();
+  else msClose();
+}
+function msFocus() {
+  if (searchQuery() && !_msOpen) {
+    _msOpen = true;
+    msPaint();
+  }
+}
+function msClear() {
+  clearSearch();
+  placesReset();
+  _sl = null;
+  msSync();
+  const box = document.getElementById('msBox');
+  if (box) box.focus();
+}
+function msClose() {
+  _msOpen = false;
+  _msItems = [];
+  _msActive = -1;
+  const drop = document.getElementById('msDrop');
+  if (drop) {
+    drop.hidden = true;
+    drop.innerHTML = '';
+  }
+  const box = document.getElementById('msBox');
+  if (box) {
+    box.setAttribute('aria-expanded', 'false');
+    box.removeAttribute('aria-activedescendant');
+  }
+}
+function msPaintSoon() {
+  clearTimeout(_msPaintT);
+  _msPaintT = setTimeout(msPaint, 120);
+}
+// Places and the map link answer later: repaint if the results are showing.
+function msRefresh() {
+  if (_msOpen && msOn()) msPaint();
+}
+function msPaint() {
+  clearTimeout(_msPaintT);
+  const drop = document.getElementById('msDrop');
+  const box = document.getElementById('msBox');
+  const q = searchQuery();
+  if (!drop || !box || !_msOpen || !q || !msOn()) return msClose();
+  _msItems = [];
+  let h = '';
+  let say = '';
+  if (searchLinkQ()) {
+    // A map link opens the way it does in the panel (SEARCH: A MAP LINK).
+    if (!_sl || _sl.q !== q) searchLinkGo(q);
+    const st = _sl ? _sl.state : 'opening';
+    h =
+      '<div class="ms-note">' +
+      (st === 'opening'
+        ? ic('wait', 'ic-spin') + ' <span>' + LINK_OPENING + '</span>'
+        : '<span>' + esc(st === 'net' ? LINK_NET_MSG : LINK_NONE_MSG) + '</span>' +
+          '<span class="ms-note-btns">' +
+          (st === 'net'
+            ? '<button type="button" class="btn-line btn-sm" onclick="searchLinkRetry()">Try again</button>'
+            : '') +
+          (_sl && _sl.pl
+            ? '<button type="button" class="btn-line btn-sm" onclick="searchLinkDrop()">Drop a pin myself</button>'
+            : '') +
+          '</span>') +
+      '</div>';
+    say = st === 'opening' ? LINK_OPENING : st === 'net' ? LINK_NET_MSG : LINK_NONE_MSG;
+  } else {
+    // The panel's own search and order, so the first rows match its list.
+    if (!listShowing()) drawMarkers(); // the panel holds something else: keep the map in step
+    const place = window._placeOrigin;
+    const origin = place ? [place.lat, place.lng] : window._me || null;
+    const found = listOrder(visibleSpots(), origin, place).list;
+    const closest = !!(window._search && window._search.mode === 'closest');
+    const spotsHere = found.slice(0, MS_SPOTS);
+    const places = _places.q === q && _places.state === 'ok' ? _places.items : [];
+    const placesWait = q.length >= 3 && (_places.q !== q || !_places.state || _places.state === 'wide');
+    spotsHere.forEach((s) => _msItems.push({ kind: 'spot', id: s.id }));
+    places.forEach((it, i) => _msItems.push({ kind: 'place', i }));
+    const row = (n, icon, title, sub, side) =>
+      `<div class="ms-opt" role="option" id="msOpt${n}" aria-selected="false" data-i="${n}" onmousedown="event.preventDefault()" onclick="msPick(${n})">` +
+      `<span class="ms-ic">${ic(icon)}</span><span class="ms-txt"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</span>` +
+      (side ? `<span class="ms-side">${side}</span>` : '') +
+      '</div>';
+    let n = 0;
+    if (spotsHere.length) {
+      h +=
+        '<div role="group" aria-label="' + (closest ? 'Closest matches' : 'Spots') + '">' +
+        (closest ? '<div class="ms-sec" aria-hidden="true">Closest matches</div>' : '') +
+        spotsHere
+          .map((s) =>
+            row(
+              n++,
+              'pin',
+              esc(spotTitle(s)),
+              s.nickname ? 'Sign: ' + esc(s.name) : s.address ? esc(s.address) : '',
+              esc(spotWhere(s)),
+            ),
+          )
+          .join('') +
+        '</div>';
+    }
+    if (places.length) {
+      h +=
+        '<div role="group" aria-labelledby="msPlacesHd"><div class="ms-sec" id="msPlacesHd">Places on the map</div>' +
+        places.map((it) => row(n++, 'pin', esc(it.title), it.sub ? esc(it.sub) : '', 'Move the map here')).join('') +
+        '</div>';
+    }
+    if (n) {
+      _msItems.push({ kind: 'all' });
+      h +=
+        `<div class="ms-opt ms-all" role="option" id="msOpt${n}" aria-selected="false" data-i="${n}" onmousedown="event.preventDefault()" onclick="msPick(${n})">Open the full list ${ic('next')}</div>`;
+      say =
+        [spotsHere.length && found.length + ' spot' + (found.length === 1 ? '' : 's'), places.length && places.length + ' place' + (places.length === 1 ? '' : 's')]
+          .filter(Boolean)
+          .join(' and ') + ' found. Use the arrow keys to choose.';
+    } else if (placesWait) {
+      h = '<div class="ms-note">' + ic('wait', 'ic-spin') + ' <span>Looking for places…</span></div>';
+    } else {
+      const wider = q.length >= 3 && _places.q === q && _places.state === 'none' && !_places.wide;
+      say = wider ? 'No spots or places found. Press Enter to search more widely.' : q.length >= 3 ? 'No spots or places found.' : 'No spots found.';
+      h = '<div class="ms-note"><span>' + say + '</span></div>';
+    }
+  }
+  if (_msActive >= _msItems.length) _msActive = -1;
+  drop.innerHTML = h;
+  drop.hidden = false;
+  box.setAttribute('aria-expanded', _msItems.length ? 'true' : 'false');
+  msMark();
+  // Read out once the results settle, not on every key.
+  clearTimeout(_msLiveT);
+  _msLiveT = setTimeout(() => {
+    const live = document.getElementById('msLive');
+    if (live && _msOpen && live.textContent !== say) live.textContent = say;
+  }, 500);
+}
+function msMark() {
+  const box = document.getElementById('msBox');
+  document.querySelectorAll('#msDrop .ms-opt').forEach((el) => {
+    const on = +el.dataset.i === _msActive;
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-selected', on ? 'true' : 'false');
+    if (on) el.scrollIntoView({ block: 'nearest' });
+  });
+  if (!box) return;
+  if (_msActive >= 0) box.setAttribute('aria-activedescendant', 'msOpt' + _msActive);
+  else box.removeAttribute('aria-activedescendant');
+}
+function msPick(n) {
+  const it = _msItems[n];
+  if (!it) return;
+  if (it.kind === 'spot') {
+    msClose();
+    showDetail(it.id); // opens the panel on the spot
+  } else if (it.kind === 'place') {
+    msClose();
+    placePick(it.i); // moves the map; the panel stays closed
+  } else {
+    msClose();
+    openExplore(); // the panel, with the same words searched
+  }
+}
+function msKey(e) {
+  const k = e.key;
+  if (k === 'Escape') {
+    if (_msOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      msClose();
+    }
+    return;
+  }
+  if (k === 'ArrowDown' || k === 'ArrowUp') {
+    e.preventDefault();
+    if (!_msOpen && searchQuery()) {
+      _msOpen = true;
+      msPaint();
+    }
+    const n = _msItems.length;
+    if (!n) return;
+    _msActive = k === 'ArrowDown' ? (_msActive + 1) % n : _msActive <= 0 ? n - 1 : _msActive - 1;
+    msMark();
+    return;
+  }
+  if (k !== 'Enter') return;
+  e.preventDefault();
+  const q = searchQuery();
+  if (!q) return;
+  if (_msOpen && _msActive >= 0) return msPick(_msActive);
+  if (searchLinkQ()) {
+    if (_sl && _sl.q === q && _sl.state === 'net') searchLinkRetry();
+    return;
+  }
+  // Nothing picked: the full list when something was found, else (as in the
+  // panel) one wider place search.
+  if (_msItems.length) return msPick(_msItems.length - 1);
+  if (_places.q === q && _places.state === 'none' && !_places.wide) {
+    _msOpen = true;
+    placesWide(q);
+  }
+}
+// Near me on the map: the same Near me as the panel's (nearUI keeps it in step).
+function msNearPaint(state) {
+  const off = document.getElementById('msNearBtn');
+  const on = document.getElementById('msNearOn');
+  if (!off || !on) return;
+  const act = document.activeElement;
+  const isOn = state === 'on';
+  // The keyboard was on the half that's about to hide.
+  const had = !!act && (isOn ? off.contains(act) : on.contains(act));
+  off.hidden = isOn;
+  on.hidden = !isOn;
+  off.innerHTML =
+    state === 'locating' ? ic('wait', 'ic-spin') + ' <span>Locating…</span>' : ic('nearme') + ' <span>Near me</span>';
+  off.setAttribute('aria-busy', state === 'locating' ? 'true' : 'false');
+  const sel = document.getElementById('msNearSel');
+  if (sel) sel.value = String(nearRadius());
+  const lbl = document.getElementById('msNearLbl');
+  if (lbl) lbl.textContent = 'Within ' + radiusLabel(nearRadius());
+  // Keep the keyboard where it was when the button swaps.
+  if (had && (isOn ? !on.hidden : !off.hidden)) (isOn ? sel : off).focus();
+}
+// A click anywhere else (the map too) closes the results; so does leaving the box.
+document.addEventListener('pointerdown', (e) => {
+  const bar = document.getElementById('msBar');
+  if (_msOpen && bar && !bar.contains(e.target)) msClose();
+});
+document.addEventListener('focusin', (e) => {
+  const bar = document.getElementById('msBar');
+  if (_msOpen && bar && !bar.contains(e.target)) msClose();
+});
 
 /* ── SAVE: the spot flies along an arc to the Saved tab ──
    Arcs are used only here. On the spot page the bar is hidden, so it rises
@@ -11356,6 +11652,7 @@ function nearUI(state) {
           : ic('nearme') + '<span class="near-lbl"> Near me</span>';
     btn.classList.toggle('btn-gold', state === 'on');
   }
+  msNearPaint(state);
   const chip = document.getElementById('nearChip');
   if (chip) chip.hidden = state !== 'on';
   const csel = document.getElementById('nearChipSel');
@@ -13694,6 +13991,8 @@ function sideToggleSync() {
   b.setAttribute('aria-label', hidden ? 'Show the side panel' : 'Hide the side panel for a full-screen map');
   b.title = hidden ? 'Show the side panel' : 'Full-screen map';
   b.innerHTML = ic(hidden ? 'sidebar-show' : 'sidebar-hide');
+  msSync();
+  if (!msOn()) msClose();
 }
 function toggleDark() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -13746,6 +14045,10 @@ function openSidebar() {
     setSheetDim('list');
     const _oi = document.getElementById('floatingIsland');
     if (_oi && !adding) _oi.style.display = '';
+  } else if (document.documentElement.classList.contains('side-hidden')) {
+    // Desktop with the panel hidden: whatever opens in it (a spot, a form, a
+    // menu screen) brings it back, or it would open out of sight.
+    toggleSidebarHidden(false);
   }
 }
 // List rows: 50 ms apart, the first 8 only, on the sheet's first open only.

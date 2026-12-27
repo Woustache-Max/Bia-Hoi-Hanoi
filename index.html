@@ -153,6 +153,23 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
       <button type="button" class="near-chip-x" onclick="nearOff()" aria-label="Turn off Near me"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
     </div>
     <button type="button" class="near-card" id="nearCard" hidden onclick="nearCardTap()"></button>
+    <div class="ms-bar" id="msBar" role="search" aria-label="Search the map">
+      <div class="ms-box">
+        <svg class="ic ms-glass" aria-hidden="true" focusable="false"><use href="#bh-search"/></svg>
+        <input id="msBox" class="ms-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="msDrop" aria-label="Search spots and places, or paste a map link" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search or paste a map link" oninput="msInput()" onkeydown="msKey(event)" onfocus="msFocus()">
+        <button type="button" class="ms-clear" id="msClear" hidden onclick="msClear()" aria-label="Clear search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
+        <div class="ms-drop" id="msDrop" role="listbox" aria-label="Search results" hidden></div>
+      </div>
+      <div class="ms-near" id="msNear">
+        <button type="button" class="ms-near-btn" id="msNearBtn" onclick="nearMe()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-nearme"/></svg> <span>Near me</span></button>
+        <div class="ms-near-on" id="msNearOn" hidden>
+          <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-nearme"/></svg>
+          <label class="near-chip-sel"><span id="msNearLbl">Within 1 km</span><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-down"/></svg><select id="msNearSel" aria-label="Near me distance" onchange="setNearRadius(this.value)"><option value="0.5">Within 500 m</option><option value="1" selected>Within 1 km</option><option value="2">Within 2 km</option><option value="5">Within 5 km</option></select></label>
+          <button type="button" class="ms-near-x" onclick="nearOff()" aria-label="Turn off Near me"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
+        </div>
+      </div>
+      <div class="ms-live" id="msLive" role="status" aria-live="polite"></div>
+    </div>
     <div id="sidebar">
       <div class="sheet-handle" onclick="closeSheet()" title="Close" role="button" aria-label="Close panel"></div>
       <button class="sidebar-close" onclick="closeSheet()" title="Close sidebar" aria-label="Close panel"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
