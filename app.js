@@ -2741,6 +2741,23 @@ function listShowing() {
   const body = document.getElementById('sidebarBody');
   return !!body && !!_listFirst && body.firstElementChild === _listFirst;
 }
+// Start-up can end after the splash has gone (slow phone data), when the person
+// may already have opened a spot, a form, Drop a pin or a panel. Its last steps
+// leave those alone: only the list (or start-up's own skeleton) is redrawn.
+function startupMayRedraw() {
+  if (adding || tmpMarker || document.getElementById('pinDropBanner')) return false;
+  const body = document.getElementById('sidebarBody');
+  return !!body && (listShowing() || !!body.querySelector('.sk-row, .sv-skel'));
+}
+// ...and nothing else is going on either: no search, menu or card open.
+function startupUntouched() {
+  if (!startupMayRedraw() || document.getElementById('modal')) return false;
+  if (document.documentElement.classList.contains('drawer-on')) return false;
+  const sb = document.getElementById('sidebar');
+  if (sb && sb.classList.contains('search-mode')) return false;
+  const box = document.getElementById('searchBox');
+  return !(box && (box.value || document.activeElement === box));
+}
 function syncListTools() {
   const sb = document.getElementById('sidebar');
   if (sb) sb.classList.toggle('not-list', !listShowing());
@@ -15199,7 +15216,11 @@ async function init() {
     setUserLabel();
     // Supabase re-sends SIGNED_IN when the page wakes up and on token refreshes.
     // Only rebuild for a real sign-in or sign-out, or the open panel gets wiped.
-    if ((cur ? cur.id : null) !== prevUserId) renderList();
+    // At start-up (INITIAL_SESSION) it leaves alone whatever the person opened.
+    if ((cur ? cur.id : null) !== prevUserId) {
+      if (event !== 'INITIAL_SESSION' || startupMayRedraw()) renderList();
+      else drawMarkers();
+    }
     loadNotifs();
     if (event === 'SIGNED_IN' && cur) {
       checkBadges();
@@ -15298,14 +15319,22 @@ async function init() {
   setupDrawerSwipe();
   setupPtrGuard();
   setTimeout(loadSpotSlugs, 2000);
-  renderList();
+  // Whatever the person opened while start-up finished stays as it is, with
+  // what they typed; the pins go on the map either way.
+  const untouched = startupUntouched();
+  if (startupMayRedraw()) renderList();
+  else {
+    drawMarkers();
+    markFiltersBtn();
+    updateLatestDot();
+  }
   document.getElementById('sidebarBody').removeAttribute('aria-busy');
-  if (!new URLSearchParams(location.search).get('spot')) {
+  if (!new URLSearchParams(location.search).get('spot') && untouched) {
     fitMapToSpots();
     frameAreaSpots(); // a saved Where filter, e.g. Cát Bà
   }
   hideSplash();
-  checkAnnouncement();
+  if (untouched) checkAnnouncement(); // otherwise next time
   // Deep-link: ?spot=ID opens that spot on load
   const params = new URLSearchParams(window.location.search);
   const deepSpot = params.get('spot');
@@ -15355,7 +15384,7 @@ async function init() {
       ageOk = !!localStorage.getItem('bhAge18');
     } catch (e) {}
     if (ageOk) setTimeout(shareRun, 700); // otherwise acceptWelcome() starts it
-  } else if (!deepSpot && !deepList) resumeWork();
+  } else if (!deepSpot && !deepList && untouched) resumeWork();
 }
 
 /* ============================================================
