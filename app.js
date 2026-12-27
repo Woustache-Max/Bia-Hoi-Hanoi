@@ -222,6 +222,11 @@ function hallOfFameEarned(list) {
    STATE — runtime variables
    ============================================================ */
 let spots = [];
+// Settles once start-up has the spots. A map link pasted in Search before then
+// waits for it, so a spot already on the map is found, not offered as new.
+let spotsIn = null,
+  spotsLoaded = false;
+const spotsReady = new Promise((r) => (spotsIn = r));
 let cur = null; // current user: { id, name, role, since, email }
 const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
@@ -2244,7 +2249,10 @@ function onSearch() {
   placesSchedule(q.trim());
   clearTimeout(window._searchT);
   window._searchT = setTimeout(() => {
-    if (listShowing() || searchModeOn()) renderList();
+    // A map link also takes the place of start-up's list skeleton, so
+    // "Opening the link…" shows at once (the list itself waits for start-up).
+    const skel = !!document.querySelector('#sidebarBody .sk-row');
+    if (listShowing() || searchModeOn() || (skel && searchLinkQ())) renderList();
   }, 120);
 }
 function clearSearch() {
@@ -2767,8 +2775,18 @@ function syncListTools() {
   if (body && window.MutationObserver)
     new MutationObserver(syncListTools).observe(body, { childList: true });
 })();
+// The list skeleton from index.html, put back if the list is drawn before the
+// spots are in (a map link pasted at start-up, then cleared): never "No spots".
+const LIST_SKELETON_HTML = (function () {
+  const b = document.getElementById('sidebarBody');
+  return b && b.querySelector('.sk-row') ? b.innerHTML : '';
+})();
 function drawListBody() {
   if (searchLinkPaint()) return;
+  if (!spotsLoaded && LIST_SKELETON_HTML) {
+    document.getElementById('sidebarBody').innerHTML = LIST_SKELETON_HTML;
+    return;
+  }
   let list = visibleSpots();
   const q = searchLinkQ() ? '' : (document.getElementById('searchBox').value || '').trim();
   const searching = !!q;
@@ -10734,6 +10752,11 @@ async function searchLinkGo(q) {
   _sl = { q, state: 'opening', seq };
   const mine = () => !!_sl && _sl.seq === seq;
   const still = () => mine() && searchQuery() === q && searchLinkOnScreen();
+  await spotsReady; // pasted during start-up: wait for the spots
+  if (!still()) {
+    if (mine()) _sl = null;
+    return;
+  }
   const r = await linkPlace({ title: '', text: q, url: '' }, still);
   if (!r || !still()) {
     if (mine()) _sl = null; // the box changed or the list went: drop it, start again if it comes back
@@ -15140,6 +15163,7 @@ function showDetailSkeleton() {
 }
 // If loading stops with a skeleton still up, show a note in its place.
 function showLoadError() {
+  spotsLoaded = true; // the list shows what there is, not the skeleton again
   const body = document.getElementById('sidebarBody');
   if (body && body.querySelector('.sk-row, .sv-skel')) {
     body.removeAttribute('aria-busy');
@@ -15239,6 +15263,7 @@ async function init() {
   const { data: spotsData, error } = await db.from('spots').select('*');
   if (error) {
     console.error('Load error:', error);
+    spotsLoaded = true;
     document.getElementById('sidebarBody').removeAttribute('aria-busy');
     document.getElementById('sidebarBody').innerHTML =
       '<div class="empty-note">' + ic('warning-full') + ' ' +
@@ -15276,6 +15301,8 @@ async function init() {
     photos: photosBySpot[s.id] || [],
   }));
   applyBlockedPhotos();
+  spotsLoaded = true;
+  spotsIn();
   {
     const { data: awardsData } = await db.from('monthly_awards').select('*');
     monthlyAwards = awardsData || [];
