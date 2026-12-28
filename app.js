@@ -233,7 +233,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.51.0';
+const APP_VERSION = '0.52.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -775,11 +775,17 @@ async function checkIn(spotId) {
       (_myCheckins = _myCheckins || {})[spotId] = s.lastCheckinAt;
       if (myVisitsKnown(cur.id))
         _myVisitCheckins.list.push({ spotId, t: Date.now() });
-      // A new place: the stamp lands once the check-in tick has played.
+      // The check-in moment, in order: the tick on the Check in button, then the
+      // "You're checked in" sheet. Once it closes (and any rating or hours form
+      // opened from it): a New place stamp, badges, the first check-in's
+      // Badges & Quests card, then the install offer. One at a time.
+      _ciPending = true; // the stamp and badges wait from now on
+      const question = ciQuestion(s);
       districtStampIfNew(s, beenBefore, 'check-in', 900);
-      // After the check-in moment, so a badge popup doesn't cover it.
-      setTimeout(checkBadges, motionReduced() ? 0 : 1300);
-      showToast(ic('success-full') + ' Checked in. Thanks for keeping the record fresh!');
+      const stampDone = _stampP;
+      const badgesDone = new Promise((res) =>
+        setTimeout(() => checkBadges().then(res, res), motionReduced() ? 0 : 1300),
+      );
       // Checking in from the peek leaves it a peek.
       const shown = document.getElementById('sidebar').classList.contains('peek')
         ? peekDetail(spotId, true)
@@ -790,16 +796,18 @@ async function checkIn(spotId) {
           'checkin',
         ),
       );
-      // After the check-in moment and any New district stamp, so nothing covers them.
-      const stampDone = _stampP;
-      setTimeout(
-        () =>
-          stampDone.then(() => {
-            window.offerInstall();
-            introduceQuests();
-          }),
-        motionReduced() ? 0 : 1600,
+      // What's on screen now: if something else has been opened by the time the
+      // sheet is ready, it isn't opened over it (the check-in still counts).
+      const view = _navSig;
+      const sheetClosed = new Promise((res) =>
+        setTimeout(() => question.then((q) => ciOpen(s, q, res, view)), motionReduced() ? 0 : 700),
       );
+      sheetClosed
+        .then(() => Promise.all([stampDone, badgesDone]))
+        .then(() => momentsWait())
+        .then(() => introduceQuests())
+        .then(() => momentsWait(true))
+        .then(() => window.offerInstall());
     },
     () => {
       showToast(
@@ -809,6 +817,357 @@ async function checkIn(spotId) {
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
   );
+}
+/* ── CHECK-IN SHEET ──
+   After a check-in works: "You're checked in", the spot's name and at most one
+   question about something the spot is missing, the first that fits:
+     a. no price: "How much is a glass here?" (Add a spot's price choices),
+        saved at once with fill_missing_price, with Change for a wrong tap;
+     b. no hours: a button to the hours form (left out when your suggestion
+        for this spot is still waiting);
+     otherwise no question. Then Rate this Hơi (or Your rating) and Not now.
+   It never shows at any other time. X, Not now, a tap outside, a swipe down and
+   Back all close it, and nothing is asked again for that visit. If the price
+   function isn't in the database yet, the price question is skipped. */
+let _ci = null; // { sid, q, busy, price, res }
+let _ciPending = false; // a check-in worked and its sheet is about to open
+let _priceFn; // true once the price function answered; false if it's missing
+// Is the price function there? Asked with an empty price, which it refuses
+// before looking at anything, so nothing is saved.
+async function priceFnReady(sid) {
+  if (_priceFn !== undefined) return _priceFn;
+  try {
+    const call = db.rpc('fill_missing_price', { p_spot_id: sid, p_price: '' });
+    const r = await ciInTime(call, { late: true });
+    if (r.late) return false; // slow: skip it this time, ask again next time
+    if (!r.error && typeof r.data === 'string') return (_priceFn = true);
+    const m = (r.error && (r.error.code + ' ' + r.error.message)) || '';
+    if (/PGRST202|42883|404|Could not find the function/i.test(m)) _priceFn = false;
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+function spotHasPrice(s) {
+  return !!String(s.pricePerGlass || '').trim();
+}
+// The question for this check-in. The two database checks run side by side,
+// each given at most 2.5 seconds, so the sheet (and the stamp and badges after
+// it) never waits long; a check that's slower skips its question.
+const CI_CHECK_MS = 2500;
+function ciInTime(p, fallback) {
+  return Promise.race([p, new Promise((res) => setTimeout(() => res(fallback), CI_CHECK_MS))]);
+}
+async function ciQuestion(s) {
+  if (!s || s.status !== 'active') return null;
+  const noHours = s.openH == null || s.closeH == null || s.openH === '' || s.closeH === '';
+  const priceP = spotHasPrice(s) ? Promise.resolve(false) : priceFnReady(s.id);
+  const hoursP = !noHours
+    ? Promise.resolve(false)
+    : canSetHours(s)
+      ? Promise.resolve(true)
+      : ciInTime(
+          Promise.resolve(
+            db
+              .from('hours_suggestions')
+              .select('id')
+              .eq('spot_id', s.id)
+              .eq('user_id', cur.id)
+              .eq('status', 'pending')
+              .limit(1),
+          ).then(
+            ({ data, error }) => !error && !(data || []).length,
+            () => false,
+          ),
+          false,
+        );
+  if (await priceP) return 'price';
+  if (await hoursP) return 'hours';
+  return null;
+}
+// "15,000₫" -> "15k"
+function priceK(p) {
+  const n = parseInt(String(p || '').replace(/[^\d]/g, ''), 10);
+  return n >= 1000 ? Math.round(n / 1000) + 'k' : String(p || '');
+}
+function ciOpen(s, q, res, view) {
+  // Something else opened meanwhile (the rating screen, another spot, a form,
+  // the menu): no sheet over it. The stamp and badges still follow.
+  const busy =
+    view !== _navSig ||
+    !!document.getElementById('rateScreen') ||
+    !!document.getElementById('modal') ||
+    document.documentElement.classList.contains('drawer-on') ||
+    !document.querySelector(`#sidebarBody > .sv[data-spot="${s.id}"]`);
+  if (!cur || busy || document.getElementById('ciSheet')) {
+    _ciPending = false;
+    return res();
+  }
+  momentsStepAside();
+  // "Checking your location…" and any other small message go: none sits on the sheet.
+  clearTimeout(window._toastT);
+  const toast = document.getElementById('badgeToast');
+  if (toast) toast.classList.remove('show');
+  _ci = { sid: s.id, q, busy: false, price: null, res, opener: document.activeElement };
+  navPush('checkin:' + s.id);
+  const rate = canRateSpot(s)
+    ? `<button type="button" class="btn-gold ci-rate" onclick="ciGo('rate')">${ic('glass')} ${rateLabel(s, true)}</button>`
+    : '';
+  const el = document.createElement('div');
+  el.id = 'ciSheet';
+  el.className = 'ci';
+  el.onclick = (e) => {
+    if (e.target === el) ciClose();
+  };
+  el.innerHTML = `<div class="ci-panel" role="dialog" aria-modal="true" aria-labelledby="ciTitle">
+    <div class="ci-grab" aria-hidden="true"></div>
+    <div class="ci-head">
+      <span class="ci-ico" aria-hidden="true">${ic('success-full')}</span>
+      <div class="ci-titles"><h2 id="ciTitle" tabindex="-1">You're checked in</h2><div class="ci-spot">${esc(spotTitle(s))}</div></div>
+      <button type="button" class="ci-x" onclick="ciClose()" aria-label="Close">${ic('close')}</button>
+    </div>
+    ${q ? '<div class="ci-q" id="ciQ"></div>' : ''}
+    <div class="ci-btns">${rate}<button type="button" class="btn-line ci-later" onclick="ciClose()">Not now</button></div>
+  </div>`;
+  el.addEventListener('keydown', ciKey);
+  document.body.appendChild(el);
+  ciPaint();
+  ciSwipe(el.querySelector('.ci-panel'));
+  requestAnimationFrame(() => el.classList.add('show'));
+  document.getElementById('ciTitle').focus({ preventScroll: true });
+}
+// The question, as it stands: asking, saving, thanked, or not saved.
+function ciPaint(state, msg) {
+  const box = document.getElementById('ciQ');
+  const t = _ci;
+  if (!box || !t) return;
+  const s = byId(t.sid);
+  if (t.q === 'hours') {
+    box.innerHTML =
+      '<div class="ci-qtitle">Do you know when it opens and closes?</div>' +
+      `<button type="button" class="btn-line ci-hours" onclick="ciGo('hours')">${ic('hours')} ${canSetHours(s) ? 'Add hours' : 'Suggest hours'}</button>`;
+    return;
+  }
+  if (state === 'thanks' || state === 'taken') {
+    const p = state === 'taken' ? spotHasPrice(s) && s.pricePerGlass : t.price;
+    box.innerHTML =
+      `<div class="ci-qtitle" role="status">${p ? 'Thanks! ' + esc(priceK(p)) + ' a glass.' : 'Thanks!'}</div>` +
+      `<div class="ci-sub">${state === 'taken' ? 'Someone added the price just before you.' : 'Everyone can see the price now.'}</div>` +
+      (state === 'thanks' ? '<button type="button" class="ci-change" onclick="ciPaint()">Change</button>' : '');
+    return;
+  }
+  const chosen = t.price;
+  const isChip = PRICE_CHIPS.some((p) => p[1] === chosen);
+  let opts = '<option value="">Select…</option>';
+  for (let v = 5000; v <= 30000; v += 1000) {
+    const lbl = v.toLocaleString('en-US') + '₫';
+    opts += `<option value="${lbl}"${chosen === lbl ? ' selected' : ''}>${lbl}</option>`;
+  }
+  box.innerHTML =
+    '<div class="ci-qtitle" id="ciQt">How much is a glass here?</div>' +
+    '<div class="ci-chips" role="group" aria-labelledby="ciQt">' +
+    PRICE_CHIPS.map(
+      (p) =>
+        `<button type="button" class="ci-chip" aria-pressed="${chosen === p[1]}" onclick="ciPrice('${p[1]}')">${p[0]}</button>`,
+    ).join('') +
+    `<button type="button" class="ci-chip" id="ciOtherBtn" aria-pressed="${!!chosen && !isChip}" aria-expanded="${(!!chosen && !isChip) || !!t.otherOpen}" onclick="ciOther()">Other</button>` +
+    '</div>' +
+    `<div class="ci-other-row"${(chosen && !isChip) || t.otherOpen ? '' : ' hidden'} id="ciOtherRow"><select id="ciOther" class="ci-other" aria-label="Other price" onpointerdown="ciOtherPtr()" onkeydown="ciOtherKey(event)" onchange="ciOtherChange(this)">${opts}</select>` +
+    '<button type="button" class="btn-gold ci-save" id="ciSave" hidden onclick="ciSaveOther()"></button></div>' +
+    `<div class="ci-msg" id="ciMsg" role="alert"${msg ? '' : ' hidden'}>${msg ? esc(msg) : ''}</div>`;
+  if (state === 'busy')
+    box.querySelectorAll('.ci-chip, .ci-other, .ci-save').forEach((b) => b.setAttribute('aria-disabled', 'true'));
+}
+function ciOther() {
+  const row = document.getElementById('ciOtherRow');
+  const b = document.getElementById('ciOtherBtn');
+  if (!row || (_ci && _ci.busy)) return;
+  row.hidden = !row.hidden;
+  if (_ci) _ci.otherOpen = !row.hidden; // stays open if saving fails
+  if (b) b.setAttribute('aria-expanded', String(!row.hidden));
+  if (!row.hidden) document.getElementById('ciOther').focus();
+}
+// "Other": a tap or click on a price saves at once. With the keyboard, arrows
+// and typed numbers only move through the list; "Save 13k" or Enter saves.
+// Leaving the list, Escape or closing the sheet saves nothing.
+function ciOtherPtr() {
+  if (_ci) _ci.kbd = false;
+}
+function ciOtherKey(e) {
+  if (!_ci) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    return ciSaveOther();
+  }
+  if (e.key === 'Escape' || e.key === 'Tab') return;
+  _ci.kbd = true;
+}
+function ciOtherChange(sel) {
+  const btn = document.getElementById('ciSave');
+  if (!_ci || !sel.value) {
+    if (btn) btn.hidden = true;
+    return;
+  }
+  if (!_ci.kbd) return ciPrice(sel.value);
+  if (btn) {
+    btn.textContent = 'Save ' + priceK(sel.value);
+    btn.hidden = false;
+  }
+}
+function ciSaveOther() {
+  const sel = document.getElementById('ciOther');
+  if (sel && sel.value) ciPrice(sel.value);
+}
+// A price tap saves at once. Two quick taps send one answer.
+async function ciPrice(p) {
+  const t = _ci;
+  if (!t || t.busy || !cur) return;
+  const s = byId(t.sid);
+  if (!s) return;
+  if (p === t.price && spotHasPrice(s) && s.pricePerGlass === p) return ciPaint('thanks');
+  t.busy = true;
+  const was = t.price;
+  t.price = p;
+  ciPaint('busy');
+  let data = null,
+    error = null;
+  try {
+    ({ data, error } = await db.rpc('fill_missing_price', { p_spot_id: t.sid, p_price: p }));
+  } catch (e) {
+    error = e;
+  }
+  t.busy = false;
+  if (_ci !== t) return;
+  if (!error && data === 'ok') {
+    s.pricePerGlass = p;
+    ciPriceShown(t.sid);
+    return ciPaint('thanks');
+  }
+  if (!error && data === 'has price') {
+    try {
+      const { data: row } = await db.from('spots').select('price_per_glass').eq('id', t.sid).maybeSingle();
+      if (row && String(row.price_per_glass || '').trim()) s.pricePerGlass = row.price_per_glass;
+    } catch (e) {}
+    if (_ci !== t) return;
+    ciPriceShown(t.sid);
+    return ciPaint('taken');
+  }
+  t.price = was;
+  ciPaint('', "Couldn't save that. You can try again.");
+}
+// The new price everywhere at once: the spot page under the sheet, the map,
+// the lists and the under 15k filter (which read it from the spot).
+function ciPriceShown(sid) {
+  svRedraw(sid);
+  drawMarkers();
+}
+// Redraws the open spot page in place (no new Back step), keeping its scroll.
+function svRedraw(id) {
+  const s = byId(id);
+  const old = document.querySelector(`#sidebarBody > .sv[data-spot="${id}"]`);
+  if (!s || !old) return;
+  const sc = old.querySelector('.sv-scroll');
+  const gal = old.querySelector('.sv-gallery');
+  const top = sc ? sc.scrollTop : 0,
+    left = gal ? gal.scrollLeft : 0;
+  old.outerHTML = spotViewHTML(s);
+  const n = document.querySelector(`#sidebarBody > .sv[data-spot="${id}"]`);
+  if (!n) return;
+  const sc2 = n.querySelector('.sv-scroll');
+  if (sc2) sc2.scrollTop = top;
+  const gal2 = n.querySelector('.sv-gallery');
+  if (gal2 && left) {
+    gal2.scrollLeft = left;
+    svGalScroll(gal2);
+  }
+}
+// Rate or the hours form: the sheet goes first, then that opens in its place.
+function ciGo(what) {
+  const t = _ci;
+  if (!t) return;
+  const id = t.sid;
+  ciClose(true);
+  if (what === 'rate') openRate(id);
+  else suggestHours(id);
+}
+// Escape closes; Tab stays inside the sheet.
+function ciKey(e) {
+  if (document.getElementById('modal')) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    return ciClose();
+  }
+  if (e.key !== 'Tab') return;
+  const f = [...e.currentTarget.querySelectorAll('button, select')].filter((x) => x.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0],
+    last = f[f.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !e.currentTarget.contains(document.activeElement))) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+// Closed with X, Not now, a tap outside or a swipe: also drops its Back entry.
+// Back itself uses ciCloseUI().
+function ciClose(handOff) {
+  const sig = _ci ? 'checkin:' + _ci.sid : '';
+  ciCloseUI(handOff);
+  if (sig && _navSig === sig) navTrim(1);
+}
+function ciCloseUI(handOff) {
+  const el = document.getElementById('ciSheet');
+  const t = _ci;
+  _ci = null;
+  _ciPending = false;
+  if (el) el.remove();
+  if (t && !handOff && t.opener && t.opener.isConnected && t.opener.focus) {
+    try {
+      t.opener.focus({ preventScroll: true });
+    } catch (e) {}
+  }
+  if (t && t.res) t.res();
+}
+// Swipe down to close (phones): the sheet follows the finger.
+function ciSwipe(panel) {
+  if (!panel) return;
+  let g = null;
+  panel.addEventListener(
+    'touchstart',
+    (e) => {
+      g = null;
+      if (e.touches.length !== 1) return;
+      const ok = !e.target.closest('select');
+      g = swipeStart(e.touches[0], e.timeStamp, ok);
+    },
+    { passive: true },
+  );
+  panel.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!g) return;
+      const tt = e.touches[0];
+      if (!swipeDecide(g, tt, 'down')) return;
+      e.preventDefault();
+      const off = Math.max(0, tt.clientY - g.y - g.slopY);
+      swipeSample(g, e.timeStamp, off);
+      panel.style.transition = 'none';
+      panel.style.transform = 'translateY(' + off + 'px)';
+    },
+    { passive: false },
+  );
+  const end = (e) => {
+    const was = g;
+    g = null;
+    if (!was || was.mode !== 'drag') return;
+    panel.style.transition = 'transform var(--t-exit) var(--ease)';
+    if (e.type === 'touchend' && swipePast(was, panel.getBoundingClientRect().height)) return ciClose();
+    panel.style.transform = '';
+  };
+  panel.addEventListener('touchend', end, { passive: true });
+  panel.addEventListener('touchcancel', end, { passive: true });
 }
 function dbToReview(r) {
   return {
@@ -4167,11 +4526,20 @@ async function ratePost() {
   if (!_rt && !sb.classList.contains('peek') && document.querySelector(`#sidebarBody .sv[data-spot="${id}"]`))
     showDetail(id);
 }
-// Reward moments (badge cards, New place stamps) wait while the rating screen
-// is open, so they never cover a rating someone is filling in.
-function rateScreenClosed() {
+// Reward moments (badge cards, New place stamps, the install offer) wait while
+// the rating screen, the check-in sheet or the hours form is open, so they
+// never cover something being filled in. anyModal: also wait for any pop-up.
+function momentsBlocked(anyModal) {
+  return (
+    _ciPending ||
+    !!document.getElementById('rateScreen') ||
+    !!document.getElementById('ciSheet') ||
+    !!document.querySelector(anyModal ? '#modal' : '#modal .hours-form')
+  );
+}
+function momentsWait(anyModal) {
   return new Promise((res) => {
-    const tick = () => (document.getElementById('rateScreen') ? setTimeout(tick, 250) : res());
+    const tick = () => (momentsBlocked(anyModal) ? setTimeout(tick, 250) : res());
     tick();
   });
 }
@@ -13972,7 +14340,7 @@ function districtStampIfNew(s, before, kind, delay) {
   _stampP = new Promise((res) =>
     setTimeout(
       () =>
-        rateScreenClosed()
+        momentsWait()
           .then(() => showDistrictStamp(p, kind))
           .then(res),
       motionReduced() ? 0 : delay || 0,
@@ -17014,7 +17382,7 @@ async function badgeRewardHTML(id) {
 }
 async function showBadgeToast(b) {
   await _stampP; // a New place stamp plays first
-  await rateScreenClosed();
+  await momentsWait();
   const capH = await badgeRewardHTML(b.id);
   return new Promise((res) => {
     const old = document.getElementById('badgeCard');
@@ -18244,6 +18612,12 @@ window.addEventListener('popstate', function () {
   if (modalEl) {
     // Only the modal goes away — whatever view was open underneath is untouched.
     modalRemove();
+    _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+    return;
+  }
+  // Back from the check-in sheet to the spot underneath.
+  if (_popped && _popped.indexOf('checkin:') === 0) {
+    ciCloseUI();
     _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
     return;
   }
