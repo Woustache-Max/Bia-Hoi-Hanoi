@@ -233,7 +233,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.54.0';
+const APP_VERSION = '0.55.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -3879,7 +3879,8 @@ async function saveHours(id) {
     if (error) return showAuthError("Couldn't save the hours. Please try again.");
     Object.assign(s, { openH: open, closeH: close, hoursNote: note });
     closeModal();
-    showDetail(id);
+    // From Help fill the map: it says "Done, thank you" there instead.
+    if (!fillDid(id, 'hours', 'done')) showDetail(id);
     drawMarkers();
     showToast(ic('hours-full') + ' Hours saved');
     return;
@@ -3903,6 +3904,7 @@ async function saveHours(id) {
     return showAuthError("Couldn't send that. Please try again.");
   if (msg[data]) return showAuthError(msg[data]);
   closeModal();
+  fillDid(id, 'hours', 'sent'); // from Help fill the map: "Sent, thank you"
   showToast(ic('hours-full') + ' Thanks! An admin will check your suggestion.');
 }
 /* ── NICKNAMES: suggest, +1, withdraw ─────────────────────────────────
@@ -4848,6 +4850,7 @@ async function proceedUpload() {
     );
     if (r.error) return showToast(esc(r.error));
     const row = r.row;
+    fillDid(spotId, isMenuPhoto(row) ? 'menu' : 'photo', 'done'); // from Help fill the map
     const done = () => showToast(ic('success-full') + (isMenuPhoto(row) ? ' Menu photo added.' : ' Photo added.'));
     // Over Add a spot's step 2, badges wait until it closes: say so now.
     if (_am) {
@@ -10261,6 +10264,221 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && typeof spots !== 'undefined') crawlPill();
 });
 
+/* ============================================================
+   HELP FILL THE MAP: spots near you missing a photo, hours or a rating
+   ============================================================
+   Opened from Discover, and nowhere else: no pop-ups, numbers or dots ask
+   anyone to do this. Nearest first, from where you are if you've already
+   allowed it, otherwise from the middle of the map (with Use my location);
+   10 spots, then Show more spots. Each spot shows only what it's missing, at
+   most three buttons, in this order: Rate it (no rating at all) or Rate the
+   food (rated, but no food score), Add a photo, Add a menu photo, Add the
+   hours. Nothing you've done already (rated it, or hours you suggested that
+   are still waiting), and nothing for the price, which only a check-in adds.
+   Each button opens today's own screen; once it's done, "Done, thank you"
+   (or "Sent, thank you" for hours an admin still checks) takes its place for
+   this visit. At the foot, signed in: the photo or rating badge you're
+   closest to, with the numbers from the badge list. */
+const FILL_PAGE = 10;
+const FILL_BTN = {
+  rate: ['glass', 'Rate it'],
+  food: ['bowl', 'Rate the food'],
+  photo: ['photos', 'Add a photo'],
+  menu: ['photos', 'Add a menu photo'],
+  hours: ['hours', 'Add the hours'],
+};
+// The photo and rating badges, with what they count (one, more than one).
+const FILL_BADGES = [
+  ['photographer', 'photo', 'photos'],
+  ['gallery_owner', 'photo', 'photos'],
+  ['first_review', 'rating', 'ratings'],
+  ['regular', 'rating', 'ratings'],
+  ['critic', 'rating', 'ratings'],
+  ['century_club', 'rating', 'ratings'],
+  ['beer_sommelier', 'spot rated for beer', 'spots rated for beer'],
+  ['foodie', 'spot rated for food', 'spots rated for food'],
+];
+let _fill = null; // { kind, start, shown, all: [{ id, d, needs }], did: { id: { kind: 'done' | 'sent' } }, pending }
+
+// What a spot is missing that you could add, in order, at most three.
+function fillNeeds(s, pending) {
+  if (!s || s.status !== 'active') return [];
+  const out = [];
+  if (!(cur && myLatestReview(s))) {
+    if (!ratingCount(s)) out.push('rate');
+    else if (!catAvg(s, 'food')) out.push('food');
+  }
+  if (!(s.photos || []).length) out.push('photo');
+  if (!(s.menuPhotos || []).length) out.push('menu');
+  if (!crawlHoursKnown(s) && !(pending && pending.has(s.id))) out.push('hours');
+  return out.slice(0, 3);
+}
+function showFillMap(then) {
+  _fill = { kind: 'wait', shown: FILL_PAGE, did: {}, pending: new Set(), all: [] };
+  fillPanel(
+    '<p class="fill-sub" role="status">' + ic('wait', 'ic-spin') + ' Finding spots near you…</p>',
+  );
+  const f = _fill;
+  // Hours you've suggested that are still waiting: no button for those.
+  const pend = cur
+    ? Promise.resolve(
+        db.from('hours_suggestions').select('spot_id').eq('user_id', cur.id).eq('status', 'pending'),
+      ).then(
+        ({ data }) => new Set((data || []).map((r) => r.spot_id)),
+        () => new Set(),
+      )
+    : Promise.resolve(new Set());
+  Promise.all([crawlWhereQuiet(), pend]).then(([me, pending]) => {
+    if (_fill !== f) return;
+    f.pending = pending;
+    fillFrom(me ? 'me' : 'map', me || crawlMapMiddle());
+    if (typeof then === 'function') then();
+  });
+}
+// Nearest first from a point.
+function fillFrom(kind, start) {
+  const f = _fill;
+  if (!f) return;
+  f.kind = kind;
+  f.start = start;
+  f.shown = FILL_PAGE;
+  f.all = spots
+    .filter((s) => s.status === 'active' && isFinite(+s.lat) && isFinite(+s.lng))
+    .map((s) => ({ id: s.id, d: dist(start.lat, start.lng, s.lat, s.lng), needs: fillNeeds(s, f.pending) }))
+    .filter((x) => x.needs.length)
+    .sort((a, b) => a.d - b.d || crawlIdCmp(a.id, b.id));
+  fillRender();
+}
+function fillUseMe() {
+  if (!navigator.geolocation) return showToast('Location not available on this device.');
+  showToast(ic('locate') + ' Finding you…', 4000);
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      if (!_fill || _navSig !== 'fill') return;
+      fillFrom('me', { lat: p.coords.latitude, lng: p.coords.longitude });
+    },
+    () => showToast('Could not get your location. Please allow location access.', 3500),
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+  );
+}
+function fillRender(keep, focusSel) {
+  const f = _fill;
+  if (!f || f.kind === 'wait') return;
+  const me = f.kind === 'me';
+  const items = f.all.slice(0, f.shown);
+  const card = (x) => {
+    const s = byId(x.id);
+    if (!s) return '';
+    const did = f.did[x.id] || {};
+    const btns = x.needs
+      .map((k) =>
+        did[k]
+          ? `<span class="fill-done" role="status">${ic('success-full')} ${did[k] === 'sent' ? 'Sent, thank you' : 'Done, thank you'}</span>`
+          : `<button type="button" class="fill-btn" id="fb_${esc(x.id)}_${k}" onclick="fillGo('${x.id}','${k}')">${ic(FILL_BTN[k][0])} ${FILL_BTN[k][1]}</button>`,
+      )
+      .join('');
+    return (
+      `<li class="fill-card"><div class="fill-top"><button type="button" class="fill-name" onclick="fillOpenSpot('${x.id}')">${esc(spotTitle(s))}</button>` +
+      `<span class="fill-dist">${fmtDist(x.d)}${me ? ' away' : ''}</span></div><div class="fill-btns">${btns}</div></li>`
+    );
+  };
+  const more = f.all.length > f.shown ? '<button type="button" class="btn-line fill-more" onclick="fillMore()">Show more spots</button>' : '';
+  const html =
+    `<p class="fill-sub">${me ? 'Spots near you that are missing something.' : 'Spots on this part of the map that are missing something.'} Been to one?</p>` +
+    (!me && navigator.geolocation
+      ? `<button type="button" class="add-link cw-me fill-me" onclick="fillUseMe()">${ic('locate')} Use my location</button>`
+      : '') +
+    (items.length
+      ? `<ul class="fill-list">${items.map(card).join('')}</ul>` + more
+      : '<p class="fill-none">Nothing is missing at the spots near here. Thank you!</p>') +
+    fillBadgeHTML();
+  fillPanel(html, keep, focusSel);
+}
+function fillMore() {
+  if (!_fill) return;
+  const first = _fill.shown;
+  _fill.shown += FILL_PAGE;
+  const next = _fill.all[first];
+  fillRender(true, next ? '.fill-card:nth-child(' + (first + 1) + ') .fill-name' : null);
+}
+// The page, in the side panel. keep: a redraw, so the scroll stays where it is.
+function fillPanel(html, keep, focusSel) {
+  const body = document.getElementById('sidebarBody');
+  const again = keep && body.querySelector(':scope > .fill-panel');
+  const top = again ? document.getElementById('sidebar').scrollTop : 0;
+  const bodyTop = again ? body.scrollTop : 0;
+  hubPanel('fill', 'Help fill the map', html);
+  const pan = body.querySelector(':scope > .panel');
+  if (pan) pan.classList.add('fill-panel');
+  if (again) {
+    document.getElementById('sidebar').scrollTop = top;
+    body.scrollTop = bodyTop;
+  }
+  const f = focusSel && body.querySelector(focusSel);
+  if (f) f.focus({ preventScroll: false });
+}
+function fillRestore() {
+  if (_fill && _fill.kind !== 'wait') return fillRender(true);
+  showFillMap();
+}
+function fillOpenSpot(id) {
+  if (byId(id)) showDetail(id);
+}
+// A button: today's own screen. Signed out: the join card, then back here.
+function fillGo(id, kind) {
+  const s = byId(id);
+  if (!s) return;
+  if (!cur) {
+    joinPrompt({ rate: 'rate', food: 'rate', photo: 'photo', menu: 'photo', hours: 'hours' }[kind], id, 'fill');
+    window._joinNext.fill = kind;
+    return;
+  }
+  if (kind === 'rate' || kind === 'food') openRate(id, null, () => fillDid(id, kind, 'done'));
+  else if (kind === 'photo') uploadPhoto(id);
+  else if (kind === 'menu') uploadMenuPhoto(id);
+  else suggestHours(id);
+}
+// Something was added from one of today's screens. True when this page is on
+// screen and has taken it (so the screen needn't open the spot).
+function fillDid(id, kind, how) {
+  const f = _fill;
+  if (!f || !f.all) return false;
+  const it = f.all.find((x) => x.id === id);
+  if (!it) return false;
+  const k = it.needs.includes(kind) ? kind : kind === 'rate' && it.needs.includes('food') ? 'food' : null;
+  if (!k) return false;
+  (f.did[id] = f.did[id] || {})[k] = how;
+  const shown = !!document.querySelector('#sidebarBody > .fill-panel');
+  if (shown) fillRender(true);
+  return shown;
+}
+// After signing in from this page: back to it, and on with what was tapped.
+function fillResume(id, kind) {
+  showFillMap(() => {
+    const it = _fill && _fill.all.find((x) => x.id === id);
+    if (it && it.needs.includes(kind)) fillGo(id, kind);
+  });
+}
+// Signed in: the photo or rating badge you're closest to, from the badge list.
+function fillBadgeHTML() {
+  if (!cur) return '';
+  const c = badgeCounts(cur.id);
+  const have = new Set(cur.badges || []);
+  let best = null;
+  FILL_BADGES.forEach(([id, one, many]) => {
+    const b = BADGES.find((x) => x.id === id);
+    const n = c[id];
+    if (!b || !b.goal || n == null || have.has(id) || n >= b.goal) return;
+    const share = n / b.goal;
+    if (!best || share > best.share || (share === best.share && b.goal - n < best.b.goal - best.n)) best = { b, n, share, unit: b.goal === 1 ? one : many };
+  });
+  if (!best) return '';
+  return (
+    `<div class="fill-badge">${ic('awards')}<span>Photos and ratings count towards your badges. ` +
+    `<b>${esc(best.b.name)}: ${best.n} of ${best.b.goal} ${best.unit}.</b></span></div>`
+  );
+}
+
 /* ── BADGES / QUESTS: progress display (used within the add/edit spot form) ── */
 function badgeProgressList(uid) {
   const c = badgeCounts(uid);
@@ -11183,6 +11401,7 @@ const JOIN_TITLES = {
   rate: 'Create a free account to rate spots',
   review: 'Create a free account to write a review',
   photo: 'Create a free account to add photos',
+  hours: 'Create a free account to add hours',
 };
 // Where to go back to: { kind, spot }. Kept on this device for half a day, so the
 // email confirmation link (often a new tab) can pick it up too.
@@ -11228,6 +11447,7 @@ function joinResumeRun(tries) {
   }
   joinResumeSet(null);
   if (r.back === 'crawl') return crawlResume();
+  if (r.back === 'fill') return fillResume(r.spot, r.fill);
   if (r.kind === 'add') return startAdd();
   if (r.kind === 'saved') return showSaved();
   const s = r.spot && byId(r.spot);
@@ -11942,6 +12162,12 @@ const DISCOVER_GROUPS = [
   {
     rows: [
       { icon: 'directions', t: 'Bia crawl', sub: '3 or 4 spots, all on foot', go: 'crawlFromDiscover()' },
+      {
+        icon: 'community',
+        t: 'Help fill the map',
+        sub: 'Spots near you missing a photo, hours or a rating',
+        go: 'showFillMap()',
+      },
       { icon: 'featured', t: 'Featured lists', sub: 'Hand-picked spots to try', go: 'showFeaturedLists()' },
       {
         icon: 'leaderboard',
@@ -20667,6 +20893,7 @@ window.addEventListener('popstate', function () {
     },
     lost: showLostSpots,
     crawl: crawlRestore,
+    fill: fillRestore,
   }[_top];
   if (_restore) {
     _navSig = _top;

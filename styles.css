@@ -10467,3 +10467,144 @@ body:has(#ciSheet) .badge-toast {
   width: 20px;
   height: 20px;
 }
+
+/* ============================================================
+   HELP FILL THE MAP: a card per spot with only what it's missing.
+   ============================================================ */
+.fill-sub {
+  margin: -6px 0 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.fill-sub .ic {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+}
+.fill-me {
+  margin: -6px 0 8px;
+}
+.fill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fill-card {
+  padding: 14px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.fill-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fill-name {
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.fill-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fill-dist {
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fill-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.fill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform var(--t-tap) var(--ease);
+}
+.fill-btn:active {
+  transform: scale(0.97);
+}
+.fill-btn:focus-visible,
+.fill-name:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+}
+.fill-btn .ic {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+.fill-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--tone-green);
+  font-size: 15px;
+  font-weight: 700;
+}
+.fill-done .ic {
+  width: 20px;
+  height: 20px;
+}
+.fill-more {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.fill-none {
+  margin: 8px 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.fill-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.fill-badge > .ic {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
