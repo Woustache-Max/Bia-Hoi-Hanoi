@@ -917,7 +917,8 @@ form textarea {
   line-height: 1.4;
   margin: 2px 0 8px;
 }
-/* Sign-up and sign-in: the switch to the other one sits right under the title. */
+/* Sign-in: the switch to Create a free account sits right under the title.
+   Create a free account has it under its button (auth-switch-foot). */
 .auth-switch {
   margin: 0 0 12px;
   font-size: 14px;
@@ -929,6 +930,56 @@ form textarea {
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+/* Create a free account: labels above the boxes. */
+.auth-lead {
+  margin: -2px 0 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.auth-labelled label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.auth-labelled label:first-child {
+  margin-top: 0;
+}
+.auth-labelled input:not([type='checkbox']) {
+  width: 100%;
+  padding: 8px; /* as the password box */
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+}
+.auth-labelled .pw-hint {
+  margin-top: 2px;
+}
+.auth-form .auth-go {
+  width: 100%;
+  min-height: 48px;
+  margin: 4px 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.auth-switch-foot {
+  margin: 4px 0 10px;
+  text-align: center;
+}
+.auth-legal {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--muted);
+}
+.auth-legal a {
+  color: var(--tone-gold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 /* Arrived from a friend's ?ref= link. */
 .auth-friend {

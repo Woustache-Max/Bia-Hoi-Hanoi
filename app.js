@@ -233,7 +233,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.53.0';
+const APP_VERSION = '0.54.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -7762,9 +7762,9 @@ function shareSignIn(pl) {
     '<h2 style="margin:0 0 8px">Add this place to Bác Hơi?</h2>' +
       '<p style="font-size:14px;line-height:1.5;margin:0 0 14px">' +
       (pl.name ? '<b>' + esc(pl.name) + '</b> isn’t' : 'This place isn’t') +
-      ' on the map yet. Sign in to add it, and we’ll keep it ready for you.</p>' +
-      '<button class="btn-gold" style="width:100%" onclick="closeModal();authModal(false)">Sign in</button>' +
-      '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal();authModal(true)">Create an account</button>' +
+      ' on the map yet. Create a free account or sign in to add it, and we’ll keep it ready for you.</p>' +
+      '<button class="btn-gold" style="width:100%" onclick="closeModal();authModal(true)">Create a free account</button>' +
+      '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal();authModal(false)">Sign in</button>' +
       '<button class="btn-line" style="width:100%;margin-top:8px" onclick="shareCancel()">Not now</button>',
   );
 }
@@ -9790,23 +9790,40 @@ function hasInviteRef() {
   }
 }
 function authModal(signup) {
+  if (signup) return signupModal();
   const field = 'width:100%;padding:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:6px';
-  modal(`<h2>${signup ? 'Create a free account ' + ic('glass-full') : 'Welcome back ' + ic('glass-full')}</h2>
-   <p style="margin-bottom:6px">${signup ? 'Free to join. Rate spots, write reviews, and track your contributions.' : 'Sign in to your account.'}</p>
-   <p class="auth-switch">${signup ? 'Have an account? <a onclick="authModal(false)">Sign in</a>' : 'New here? <a onclick="authModal(true)">Create a free account</a>'}</p>
-   ${signup && hasInviteRef() ? `<p class="auth-friend">${ic('invite-full')} A friend invited you. You're all set.</p>` : ''}
-   <form class="auth-form" novalidate onsubmit="${signup ? 'doSignup()' : 'doLogin()'};return false">
-     ${signup ? `<input id="a_name" type="text" autocomplete="nickname" placeholder="Display name" style="${field}">` : ''}
+  modal(`<h2>Welcome back ${ic('glass-full')}</h2>
+   <p style="margin-bottom:6px">Sign in to your account.</p>
+   <p class="auth-switch">New here? <a onclick="authModal(true)">Create a free account</a></p>
+   <form class="auth-form" novalidate onsubmit="doLogin();return false">
      <input id="a_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Email" style="${field}">
-     ${pwField('a_pw', 'Password', '6px', signup ? 'new-password' : 'current-password', signup)}
-     ${signup ? `${pwField('a_pw2', 'Confirm password', '6px')}` : ''}
+     ${pwField('a_pw', 'Password', '6px', 'current-password')}
      <div id="cfTurnstile" style="margin:8px 0;display:flex;justify-content:center"></div>
-     <button type="submit" class="btn-gold" style="width:100%;margin-bottom:8px">
-       ${signup ? 'Create account' : 'Sign in'}
-     </button>
+     <button type="submit" class="btn-gold" style="width:100%;margin-bottom:8px">Sign in</button>
      <div id="authErr" class="auth-err" role="alert"></div>
-     ${!signup ? '<p style="text-align:center;margin:6px 0 0;font-size:13px"><a style="color:var(--tone-gold);cursor:pointer" onclick="forgotPasswordModal()">Forgot password?</a></p>' : ''}
+     <p style="text-align:center;margin:6px 0 0;font-size:13px"><a style="color:var(--tone-gold);cursor:pointer" onclick="forgotPasswordModal()">Forgot password?</a></p>
      <p style="text-align:center;margin:9px 0 0;font-size:11px;color:var(--muted)">By continuing you agree to our <a style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="showTerms()">Terms</a> and <a style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="showPrivacy()">Privacy Policy</a>.</p>
+   </form>`);
+  renderCaptcha();
+}
+// Create a free account: a name, an email and one password (with Show), each
+// with its label above the box. The password reset form keeps its second box.
+function signupModal() {
+  modal(`<h2>Create a free account</h2>
+   <p class="auth-lead">Rate spots, add new ones and save your favourites.</p>
+   ${hasInviteRef() ? `<p class="auth-friend">${ic('invite-full')} A friend invited you. You're all set.</p>` : ''}
+   <form class="auth-form auth-labelled" novalidate onsubmit="doSignup();return false">
+     <label for="a_name">Display name</label>
+     <input id="a_name" type="text" autocomplete="nickname" placeholder="What people will see">
+     <label for="a_email">Email</label>
+     <input id="a_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com">
+     <label for="a_pw">Password</label>
+     ${pwField('a_pw', '', '6px', 'new-password', true)}
+     <div id="cfTurnstile" style="margin:8px 0;display:flex;justify-content:center"></div>
+     <button type="submit" class="btn-gold auth-go">Create account</button>
+     <div id="authErr" class="auth-err" role="alert"></div>
+     <p class="auth-switch auth-switch-foot">Have an account? <a onclick="authModal(false)">Sign in</a></p>
+     <p class="auth-legal">For people aged 18 and over. By continuing you agree to our <a onclick="showTerms()">Terms</a> and <a onclick="showPrivacy()">Privacy Policy</a>.</p>
    </form>`);
   renderCaptcha();
 }
@@ -10114,12 +10131,13 @@ function doSignup() {
 async function submitSignup() {
   const name = val('a_name'),
     email = val('a_email').toLowerCase(),
-    pw = val('a_pw'),
-    pw2 = val('a_pw2');
+    pw = val('a_pw');
   showAuthError('');
-  if (!name || !email || !pw)
+  if (!name || !email || !pw) {
+    const gap = document.getElementById(!name ? 'a_name' : !email ? 'a_email' : 'a_pw');
+    if (gap) gap.focus();
     return showAuthError('Please fill in name, email, and password.');
-  if (pw !== pw2) return showAuthError("Passwords don't match.");
+  }
   if (pw.length < PW_MIN)
     return showAuthError(`Password must be at least ${PW_MIN} characters.`);
   const _ni = await nameIssue(name, null);
