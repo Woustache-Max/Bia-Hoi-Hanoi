@@ -8185,6 +8185,7 @@ async function saveSpot(editId) {
       showToast(ic('warning-full') + ' Error saving: ' + error.message);
       return;
     }
+    addMoreForget(editId); // nothing step 2 kept for it is sent later
     if (saved)
       Object.assign(existing, {
         nickname: saved.nickname || '',
@@ -8336,9 +8337,36 @@ async function addSaveRun(name, lat, lng) {
   } catch (e) {
     error = { message: String((e && e.message) || e) };
   }
-  // This id again: the first try reached the database and only its answer was lost.
-  if (error && error.code === '23505' && /spots_pkey/.test(error.message || '')) error = null;
-  if (error) {
+  // This id again: the first try reached the database and only its answer was
+  // lost. The name, pin or place may have changed since, so that row gets what
+  // the form says now, and it only counts as saved if the update changed it.
+  let noRow = false;
+  if (error && error.code === '23505' && /spots_pkey/.test(error.message || '')) {
+    let data = null;
+    error = null;
+    try {
+      ({ data, error } = await db
+        .from('spots')
+        .update({
+          name,
+          lat,
+          lng,
+          district: row.district,
+          province: row.province,
+          place_id: row.place_id,
+          address: row.address,
+        })
+        .eq('id', id)
+        .select('id')
+        .maybeSingle());
+    } catch (e) {
+      error = { message: String((e && e.message) || e) };
+    }
+    noRow = !error && !data;
+    if (noRow) await addIdTaken(id);
+  }
+  if (error || noRow) {
+    error = error || {};
     const m = error.message || '';
     if (/spots_in_vietnam/.test(m)) addErr(VN_ONLY_MSG);
     else if (/place_|places_|spots_province/.test(m)) placeErr(placeErrMsg(error));
@@ -8400,6 +8428,15 @@ async function addSaveRun(name, lat, lng) {
   checkBadges(); // its pop-ups wait until step 2 has closed (momentsBlocked)
   return true;
 }
+// The update after a lost answer changed nothing. If the id belongs to someone
+// else's spot (made in the same moment), the next try gets a new one; if it's
+// this person's own (the sign-in ran out, say), it keeps it, so it can't be added twice.
+async function addIdTaken(id) {
+  try {
+    const { data } = await db.from('spots').select('created_by').eq('id', id).maybeSingle();
+    if (data && data.created_by !== cur.id && window._addId === id) window._addId = null;
+  } catch (e) {}
+}
 
 /* ── ADD A SPOT, step 2: "It's on the map!" ──
    The spot is saved. Then a glass's price, the opening hours and how people
@@ -8410,23 +8447,44 @@ async function addSaveRun(name, lat, lng) {
    the app opens, and the person is told. The photo chosen in step 1 goes up
    here. Badge pop-ups wait until this page has closed (momentsBlocked). */
 const PAY_OPTS = [
-  ['cash', 'Cash only'],
+  ['cash', 'Cash'],
   ['qr', 'QR transfer'],
   ['card', 'Card'],
 ];
-// Saved as "Cash only", "QR transfer", or the ways together: "Cash, QR transfer, Card".
+// Saved as "Cash only" (Cash alone), "QR transfer", or the ways together:
+// "Cash, QR transfer, Card".
 function payText(list) {
   const on = PAY_OPTS.filter((o) => (list || []).includes(o[0]));
-  if (on.length < 2) return on.length ? on[0][1] : '';
-  return on.map((o) => (o[0] === 'cash' ? 'Cash' : o[1])).join(', ');
+  if (on.length === 1 && on[0][0] === 'cash') return 'Cash only';
+  return on.map((o) => o[1]).join(', ');
+}
+// The other way: the buttons a saved payment stands for (none for words they can't say).
+function payList(text) {
+  const t = String(text || '').trim();
+  if (t === 'Cash only') return ['cash'];
+  const parts = t ? t.split(', ') : [];
+  const keys = parts.map((w) => (PAY_OPTS.find((o) => o[1] === w) || [])[0]);
+  return keys.every(Boolean) ? PAY_OPTS.map((o) => o[0]).filter((k) => keys.includes(k)) : [];
 }
 const AM_EMPTY = { price: '', open: '', close: '', pay: [], nick: '', vibes: [], desc: '' };
-let _am = null; // { id, vals, sent, more, photo, nickBad, failed, run, timer, otherOpen }
-function amKey() {
-  return 'bhAddMore:' + cur.id;
+let _am = null; // { id, vals, sent, more, photo, nickBad, failed, run, timer, otherOpen, check, gone, saved }
+// What's not saved yet is kept on this device, one entry per spot.
+function amKey(id) {
+  return 'bhAddMore:' + cur.id + ':' + id;
 }
 function amStore(t) {
-  if (cur && t) draftSet(amKey(), { id: t.id, vals: t.vals, sent: t.sent, more: !!t.more });
+  if (cur && t) draftSet(amKey(t.id), { id: t.id, vals: t.vals, sent: t.sent, more: !!t.more });
+}
+function amKeys() {
+  const pre = 'bhAddMore:' + cur.id + ':';
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(pre)) out.push(k);
+    }
+  } catch (e) {}
+  return out;
 }
 function renderAddMore(id, o = {}) {
   const s = byId(id);
@@ -8469,7 +8527,7 @@ function renderAddMore(id, o = {}) {
           <div><label for="amOpen">Opens</label><input id="amOpen" type="number" inputmode="numeric" min="0" max="23" placeholder="e.g. 16" oninput="amHours()"></div>
           <div><label for="amClose">Closes</label><input id="amClose" type="number" inputmode="numeric" min="0" max="30" placeholder="e.g. 23" oninput="amHours()"></div>
         </div>
-        <div class="pw-hint">24-hour clock. Use 24 or more for after midnight, e.g. 25 for 1am.</div>
+        <div class="pw-hint">24-hour clock. For 1am, type 1.</div>
         <div id="amHoursErr" class="field-err" role="alert" hidden></div>
       </div>
       <div class="am-sec" role="group" aria-labelledby="amPayL">
@@ -8492,6 +8550,17 @@ function renderAddMore(id, o = {}) {
       <button type="button" id="amDone" class="btn-gold add-save" onclick="addMoreDone()">Done</button>
     </div>
   </div>`;
+  amFill(t);
+  amMoreToggle(t.more);
+  amPhotoPaint();
+  document.getElementById('sidebar').scrollTop = 0;
+  document.getElementById('amTitle').focus({ preventScroll: true });
+  if (o.firstSpot) playReward(document.querySelector('#amIco svg.ic'), 'firstSpot');
+  if (t.photo) amPhotoUp(t);
+}
+// The boxes, from what's chosen.
+function amFill(t) {
+  if (t !== _am || !document.getElementById('amOpen')) return;
   const v = t.vals;
   document.getElementById('amOpen').value = v.open;
   document.getElementById('amClose').value = v.close;
@@ -8501,13 +8570,7 @@ function renderAddMore(id, o = {}) {
     b.checked = v.vibes.includes(b.value);
     b.parentElement.classList.toggle('on', b.checked);
   });
-  amMoreToggle(t.more);
   amPaint();
-  amPhotoPaint();
-  document.getElementById('sidebar').scrollTop = 0;
-  document.getElementById('amTitle').focus({ preventScroll: true });
-  if (o.firstSpot) playReward(document.querySelector('#amIco svg.ic'), 'firstSpot');
-  if (t.photo) amPhotoUp(t);
 }
 // The chips and the Other list, from what's chosen.
 function amPaint() {
@@ -8681,6 +8744,20 @@ function amSave(t) {
   return run;
 }
 async function amFlush(t) {
+  if (t.check) {
+    // Trying again later: first, what the spot says now (see amFresh).
+    const f = await amFresh(t);
+    if (f === 'gone') {
+      t.gone = true;
+      return false;
+    }
+    if (f === 'fail') {
+      t.failed = true;
+      amErrPaint(t);
+      return false;
+    }
+    t.check = false;
+  }
   for (let i = 0; i < 6; i++) {
     const patch = amPatch(t);
     if (!Object.keys(patch).length) break;
@@ -8695,8 +8772,67 @@ async function amFlush(t) {
   amErrPaint(t);
   return true;
 }
+// Details kept from an earlier visit are only sent where the spot still has
+// what step 2 last knew it had. Where someone has changed it since (Edit spot,
+// say), the newer value stays: step 2 takes it and sends nothing for that one.
+// 'ok', 'fail' (couldn't look), or 'gone' (the spot isn't there any more).
+async function amFresh(t) {
+  let data = null,
+    error = null;
+  try {
+    ({ data, error } = await db
+      .from('spots')
+      .select('price_per_glass,open_h,close_h,payment,nickname,vibes,description')
+      .eq('id', t.id)
+      .maybeSingle());
+  } catch (e) {
+    error = e || {};
+  }
+  if (error) return 'fail';
+  if (!data) return 'gone';
+  const now = {
+    price: data.price_per_glass || '',
+    open: data.open_h == null ? '' : String(data.open_h),
+    close: data.close_h == null ? '' : String(data.close_h),
+    pay: payList(data.payment),
+    nick: data.nickname || '',
+    vibes: Array.isArray(data.vibes) ? data.vibes.slice() : [],
+    desc: data.description || '',
+  };
+  const hr = (x) => (x === '' || x == null ? '' : String(+x));
+  const w = t.sent;
+  const same = {
+    price: now.price === w.price,
+    hours: hr(now.open) === hr(w.open) && hr(now.close) === hr(w.close),
+    pay: (data.payment || '') === payText(w.pay),
+    nick: nameTidy(now.nick) === nameTidy(w.nick),
+    vibes: now.vibes.join('|') === w.vibes.join('|'),
+    desc: now.desc.trim() === w.desc.trim(),
+  };
+  let changed = false;
+  const take = (keys) => {
+    keys.forEach((k) => {
+      const x = Array.isArray(now[k]) ? now[k].slice() : now[k];
+      w[k] = x;
+      t.vals[k] = Array.isArray(x) ? x.slice() : x;
+    });
+    changed = true;
+  };
+  if (!same.price) take(['price']);
+  if (!same.hours) take(['open', 'close']);
+  if (!same.pay) take(['pay']);
+  if (!same.nick) take(['nick']);
+  if (!same.vibes) take(['vibes']);
+  if (!same.desc) take(['desc']);
+  if (changed) {
+    amStore(t);
+    amFill(t);
+  }
+  return 'ok';
+}
 // One update. true when saved, 'nick' when only the nickname was refused (the
-// rest is sent again without it), false when it didn't work.
+// rest is sent again without it), false when it didn't work. An answer with no
+// row means nothing was changed (the sign-in ran out, say): not saved.
 async function amSend(t, patch) {
   const snap = JSON.parse(JSON.stringify(t.vals));
   let data = null,
@@ -8718,6 +8854,8 @@ async function amSend(t, patch) {
     amNickPaint(t);
     return 'nick';
   }
+  if (!data) return false;
+  t.saved = true;
   const s = byId(t.id);
   const w = t.sent;
   if ('price_per_glass' in patch) {
@@ -8737,9 +8875,9 @@ async function amSend(t, patch) {
     w.nick = snap.nick;
     if (s)
       Object.assign(s, {
-        nickname: data ? data.nickname || '' : patch.nickname || '',
-        nicknameBy: data ? data.nickname_by || null : patch.nickname ? cur.id : null,
-        nicknameSetAt: data ? data.nickname_set_at || null : patch.nickname ? new Date().toISOString() : null,
+        nickname: data.nickname || '',
+        nicknameBy: data.nickname_by || null,
+        nicknameSetAt: data.nickname_set_at || null,
       });
   }
   if ('vibes' in patch) {
@@ -8809,7 +8947,7 @@ async function addMoreDone() {
   }
   if (!ok) return;
   _am = null;
-  draftClear(amKey());
+  draftClear(amKey(t.id));
   clearResume();
   addMoreToSpot(t.id, false);
 }
@@ -8854,7 +8992,8 @@ function addMoreExit(t) {
   if (amHoursIssue(t.vals)) bad.push('the hours (add both, opening and closing)');
   if (amNickIssue(t)) bad.push('the nickname (' + amNickIssue(t).replace(/\.$/, '') + ')');
   amSave(t).then((ok) => {
-    if (ok) draftClear(amKey());
+    if (ok || t.gone) draftClear(amKey(t.id));
+    if (t.gone) return;
     const msg = [];
     if (!ok) msg.push("Some details weren't saved. We'll try again next time you open Bác Hơi.");
     if (bad.length) msg.push('Not saved: ' + bad.join(' and ') + '.');
@@ -8863,26 +9002,41 @@ function addMoreExit(t) {
 }
 // A reload on step 2 opens it again, as it was.
 function addMoreResume(id) {
-  const d = cur && draftGet(amKey());
+  const d = cur && draftGet(amKey(id));
   const s = byId(id);
   if (!s || !d || d.id !== id) return clearResume();
   navPush('added:' + id);
   openSidebar();
   renderAddMore(id, { vals: d.vals, sent: d.sent, more: d.more });
+  if (_am) _am.check = true; // what the spot says now comes first (amFresh)
   amSave();
 }
-// Details left unsaved last time (closed while offline): tried again quietly.
+// Details left unsaved last time (closed while offline), one spot or several:
+// tried again quietly, each only where the spot hasn't changed since (amFresh).
 function addMoreRetry(skipId) {
-  const d = cur && draftGet(amKey());
-  if (!d || d.id === skipId) return;
-  const s = byId(d.id);
-  if (!s || s.createdBy !== cur.id) return draftClear(amKey());
-  const t = { id: d.id, vals: { ...AM_EMPTY, ...d.vals }, sent: { ...AM_EMPTY, ...d.sent } };
-  amSave(t).then((ok) => {
-    if (!ok) return;
-    draftClear(amKey());
-    showToast(ic('success-full') + ' Saved the details you added to ' + esc(spotTitle(s)) + '.');
+  const names = [];
+  const runs = amKeys().map((k) => {
+    const d = draftGet(k);
+    if (!d || !d.id || k !== amKey(d.id)) return draftClear(k);
+    if (d.id === skipId) return;
+    const s = byId(d.id);
+    if (!s || s.createdBy !== cur.id) return draftClear(k);
+    const t = { id: d.id, vals: { ...AM_EMPTY, ...d.vals }, sent: { ...AM_EMPTY, ...d.sent }, check: true };
+    return amSave(t).then((ok) => {
+      if (!ok && !t.gone) return;
+      draftClear(k);
+      if (ok && t.saved) names.push(spotTitle(s));
+    });
   });
+  Promise.all(runs).then(() => {
+    if (!names.length) return;
+    const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+    showToast(ic('success-full') + ' Saved the details you added to ' + esc(list) + '.');
+  });
+}
+// Edit spot saved this spot: anything step 2 kept for it is out of date.
+function addMoreForget(id) {
+  if (cur) draftClear(amKey(id));
 }
 // The photo from step 1, going up now that the spot is saved.
 async function amPhotoUp(t) {
