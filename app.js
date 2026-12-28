@@ -2260,49 +2260,6 @@ function spotViewHTML(s) {
     <button type="button" class="sv-expand" onclick="expandFromPeek()">View full details <span aria-hidden="true">${ic('up')}</span></button>
   </div>`;
 }
-/* ── SPOTS: pin-drop confirmation (part of Add Spot flow) ── */
-function showPinConfirmBar(lat, lng) {
-  window._pendingPin = { lat, lng };
-  const ex = document.getElementById('pinConfirmBar');
-  if (ex) ex.remove();
-  const sub = document.querySelector('#pinDropBanner .pdb-sub');
-  if (sub) sub.textContent = 'Search, drag the pin or tap the map, then confirm.';
-  const bar = document.createElement('div');
-  bar.id = 'pinConfirmBar';
-  bar.innerHTML = `<div class="pcb-label">${ic('pin-full')} Confirm this location?</div>
-    ${pdsPinLabel(lat, lng)}<div class="pcb-coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
-    <div class="pcb-btns">
-      <button class="pcb-confirm" onclick="acceptPin()">${ic('confirm')} Confirm location</button>
-      <button class="pcb-move" onclick="movePinAgain()">${ic('movepin')} Move pin</button>
-    </div>`;
-  document.body.appendChild(bar);
-  saveAddDraft();
-  pinBarVnCheck(lat, lng);
-}
-async function acceptPin() {
-  const p = window._pendingPin;
-  if (!p) return;
-  if (!(await pinInVietnam(p.lat, p.lng))) return pinBarVnCheck(p.lat, p.lng);
-  if (window._pendingPin !== p) return; // moved while checking
-  if (roughPinHere(p.lat, p.lng)) return roughPinAsk(acceptPin); // only the street was found
-  window._pinChecked = true;
-  const bar = document.getElementById('pinConfirmBar');
-  if (bar) bar.remove();
-  confirmPinDrop(p.lat, p.lng);
-  window._pendingPin = null;
-}
-function movePinAgain() {
-  const bar = document.getElementById('pinConfirmBar');
-  if (bar) bar.remove();
-  if (tmpMarker) {
-    map.removeLayer(tmpMarker);
-    tmpMarker = null;
-  }
-  window._pendingPin = null;
-  const sub = document.querySelector('#pinDropBanner .pdb-sub');
-  if (sub) sub.textContent = 'Tap anywhere on the map to place your spot';
-  saveAddDraft();
-}
 /* ── Sidebar swipe gestures (mobile) ── */
 function setupSwipe() {
   const sb = document.getElementById('sidebar');
@@ -2314,6 +2271,15 @@ function setupSwipe() {
       sb.classList.toggle('spot', !!sbBody.querySelector(':scope > .sv'));
       // The district sheet: same bottom sheet, sized to its content.
       sb.classList.toggle('dsheet', !!sbBody.querySelector(':scope > .dsv'));
+      // Add a spot: step 1 leaves the map showing above; step 2 fills the sheet.
+      sb.classList.toggle('add1', !!sbBody.querySelector(':scope > .add1'));
+      sb.classList.toggle('add2', !!sbBody.querySelector(':scope > .add2'));
+      // Add a spot left another way (a spot opened from the map, say): step 1's
+      // pin goes and its draft stays; step 2 saves what's chosen.
+      if (!sbBody.querySelector(':scope > .add-panel')) {
+        if (adding && !window._editPin) addLeaveUI();
+        if (_am) addMoreExit(_am);
+      }
     }).observe(sbBody, { childList: true });
   // Drag down to close: the sheet follows the finger (see SWIPE TO CLOSE).
   let g = null;
@@ -2524,7 +2490,7 @@ function setupDrawerSwipe() {
 function overlayOpen() {
   const h = document.documentElement;
   if (h.classList.contains('drawer-on')) return true;
-  if (document.getElementById('modal') || document.getElementById('pinDropBanner')) return true;
+  if (document.getElementById('modal') || document.getElementById('pinConfirmBar')) return true;
   const lb = document.getElementById('photoLightbox');
   if (lb && lb.classList.contains('open')) return true;
   const w = document.getElementById('welcomeOverlay');
@@ -3143,10 +3109,10 @@ function listShowing() {
   return !!body && !!_listFirst && body.firstElementChild === _listFirst;
 }
 // Start-up can end after the splash has gone (slow phone data), when the person
-// may already have opened a spot, a form, Drop a pin or a panel. Its last steps
+// may already have opened a spot, a form, Add a spot or a panel. Its last steps
 // leave those alone: only the list (or start-up's own skeleton) is redrawn.
 function startupMayRedraw() {
-  if (adding || tmpMarker || document.getElementById('pinDropBanner')) return false;
+  if (adding || tmpMarker || document.getElementById('addSpotForm')) return false;
   const body = document.getElementById('sidebarBody');
   return !!body && (listShowing() || !!body.querySelector('.sk-row, .sv-skel'));
 }
@@ -3509,8 +3475,10 @@ function clearResume() {
 }
 function resumeWork() {
   const r = draftGet('bhResume');
-  if (!r || !cur || r.uid !== cur.id || Date.now() - r.at > RESUME_MAX_AGE)
-    return;
+  const mine = !!r && !!cur && r.uid === cur.id && Date.now() - r.at <= RESUME_MAX_AGE;
+  if (cur) addMoreRetry(mine && r.kind === 'added' ? r.id : null);
+  if (!mine) return;
+  if (r.kind === 'added') return addMoreResume(r.id);
   if (r.kind === 'review' && byId(r.id))
     Promise.resolve(showDetail(r.id)).then(() => openRate(r.id));
   if (r.kind === 'add') {
@@ -4535,6 +4503,7 @@ function momentsBlocked(anyModal) {
     _ciPending ||
     !!document.getElementById('rateScreen') ||
     !!document.getElementById('ciSheet') ||
+    !!document.querySelector('#sidebarBody > .add-panel') || // Add a spot, either step
     !!document.querySelector(anyModal ? '#modal' : '#modal .hours-form')
   );
 }
@@ -4757,6 +4726,70 @@ function compressImage(file, maxPx = 1280, startQ = 0.75, targetKB = 900) {
     img.src = url;
   });
 }
+// One photo of a spot: shrunk to its three sizes (see PHOTO SIZES), uploaded,
+// and saved with the spot. say(stage) hears 'shrink' and then 'upload'.
+// Returns { row } or { error } (words to show).
+async function uploadSpotPhoto(spotId, file, kind, say) {
+  if (!cur) return { error: 'Sign in to add photos.' };
+  const tell = say || (() => {});
+  tell('shrink');
+  let upload, medium, thumb;
+  try {
+    upload = await compressImage(file, 1280, 0.75, 900);
+    medium = await compressImage(file, 800, 0.72, 100);
+    thumb = await compressImage(file, 400, 0.7, 60);
+  } catch (err) {
+    return { error: 'Could not process that image. Please try another.' };
+  }
+  const path = spotId + '/' + cur.id + '_' + Date.now() + '.jpg';
+  tell('upload');
+  const opts = { contentType: 'image/jpeg', upsert: false, cacheControl: PHOTO_CACHE };
+  const bucket = db.storage.from('spot-photos');
+  try {
+    const { error: upErr } = await bucket.upload(path, upload, opts);
+    if (upErr) return { error: 'Upload failed: ' + upErr.message };
+    // Without its other sizes the photo still works: it falls back to the large one.
+    await bucket.upload(sizedPath(path, 'medium/'), medium, opts);
+    await bucket.upload(thumbPath(path), thumb, opts);
+  } catch (e) {
+    return { error: 'Upload failed. Check your connection and try again.' };
+  }
+  const {
+    data: { publicUrl },
+  } = bucket.getPublicUrl(path);
+  let row = null,
+    dbErr = null;
+  try {
+    ({ data: row, error: dbErr } = await db
+      .from('photos')
+      .insert({
+        spot_id: spotId,
+        uploaded_by: cur.id,
+        url: publicUrl,
+        path,
+        // Only a menu photo says so; any other is a place photo (the default).
+        ...(kind === 'menu' ? { kind: 'menu' } : {}),
+      })
+      .select()
+      .single());
+  } catch (e) {
+    dbErr = { message: 'no connection' };
+  }
+  if (dbErr || !row) {
+    await bucket.remove(photoPaths(path)).catch(() => {});
+    return { error: 'Save failed: ' + ((dbErr && dbErr.message) || 'no answer') };
+  }
+  const spot = byId(spotId);
+  if (spot) {
+    if (isMenuPhoto(row)) {
+      spot.menuPhotos = [...(spot.menuPhotos || []), row];
+      _menuSel[spotId] = 0; // the newest, so the one just added
+      _photoTab[spotId] = 'menu';
+    } else spot.photos = [...(spot.photos || []), row];
+  }
+  return { row };
+}
+
 async function proceedUpload() {
   const spotId = window._pendingUploadSpotId;
   // "Add a menu photo" sets this; every other way in is a place photo.
@@ -4776,54 +4809,23 @@ async function proceedUpload() {
       return showToast(
         'That image is very large (max 25 MB). Please pick a smaller one.',
       );
-    showToast(ic('wait', 'ic-spin') + ' Optimising photo…', 8000);
-    // Three sizes (see PHOTO SIZES): large, medium and a thumbnail.
-    let upload, medium, thumb;
-    try {
-      upload = await compressImage(file, 1280, 0.75, 900);
-      medium = await compressImage(file, 800, 0.72, 100);
-      thumb = await compressImage(file, 400, 0.7, 60);
-    } catch (err) {
-      return showToast('Could not process that image. Please try another.');
-    }
-    const path = spotId + '/' + cur.id + '_' + Date.now() + '.jpg';
-    showToast(ic('wait', 'ic-spin') + ' Uploading photo…', 10000);
-    const opts = { contentType: 'image/jpeg', upsert: false, cacheControl: PHOTO_CACHE };
-    const { error: upErr } = await db.storage.from('spot-photos').upload(path, upload, opts);
-    if (upErr) return showToast('Upload failed: ' + upErr.message);
-    // Without its other sizes the photo still works: it falls back to the large one.
-    await db.storage.from('spot-photos').upload(sizedPath(path, 'medium/'), medium, opts);
-    await db.storage.from('spot-photos').upload(thumbPath(path), thumb, opts);
-    const {
-      data: { publicUrl },
-    } = db.storage.from('spot-photos').getPublicUrl(path);
-    const { data: row, error: dbErr } = await db
-      .from('photos')
-      .insert({
-        spot_id: spotId,
-        uploaded_by: cur.id,
-        url: publicUrl,
-        path,
-        // Only a menu photo says so; any other is a place photo (the default).
-        ...(kind === 'menu' ? { kind: 'menu' } : {}),
-      })
-      .select()
-      .single();
-    if (dbErr) {
-      await db.storage.from('spot-photos').remove(photoPaths(path));
-      return showToast('Save failed: ' + dbErr.message);
-    }
-    const spot = byId(spotId);
-    if (spot) {
-      if (isMenuPhoto(row)) {
-        spot.menuPhotos = [...(spot.menuPhotos || []), row];
-        _menuSel[spotId] = 0; // the newest, so the one just added
-        _photoTab[spotId] = 'menu';
-      } else spot.photos = [...(spot.photos || []), row];
+    const r = await uploadSpotPhoto(spotId, file, kind, (stage) =>
+      stage === 'shrink'
+        ? showToast(ic('wait', 'ic-spin') + ' Optimising photo…', 8000)
+        : showToast(ic('wait', 'ic-spin') + ' Uploading photo…', 10000),
+    );
+    if (r.error) return showToast(esc(r.error));
+    const row = r.row;
+    const done = () => showToast(ic('success-full') + (isMenuPhoto(row) ? ' Menu photo added.' : ' Photo added.'));
+    // Over Add a spot's step 2, badges wait until it closes: say so now.
+    if (_am) {
+      done();
+      checkBadges();
+      return;
     }
     await checkBadges();
     refreshPhotoSec(spotId);
-    showToast(ic('success-full') + (isMenuPhoto(row) ? ' Menu photo added.' : ' Photo added.'));
+    done();
   };
   input.click();
 }
@@ -6068,90 +6070,73 @@ async function delSpot(id) {
 /* ============================================================
    ADD / EDIT SPOT — spot creation and editing form
    ============================================================ */
+// Edit spot: one form with every field. A new spot starts on Add a spot's
+// first step (renderAddStep1).
 function renderAddForm(editId, lat, lng) {
-  const s = editId ? byId(editId) : null;
+  if (!editId) return renderAddStep1(lat, lng);
+  const s = byId(editId);
+  if (!s) return;
   // The form fills the sheet on phones, so the tab bar steps aside (closeSidebar
-  // and cancelAdd bring it back).
+  // and cancelEdit bring it back).
   const _afi = document.getElementById('floatingIsland');
   if (_afi && isPhoneLayout()) _afi.style.display = 'none';
-  const _fd = window._addFormData || {};
   const body = document.getElementById('sidebarBody');
-  body.innerHTML = `<div class="panel spot-form" style="padding-bottom:28px"><form ${s ? '' : 'id="addSpotForm" oninput="saveAddDraft()" onchange="saveAddDraft()"'} onsubmit="return false">
+  body.innerHTML = `<div class="panel spot-form" style="padding-bottom:28px"><form onsubmit="return false">
     <div class="sf-head">
-    <span class="back" onclick="${s ? 'cancelEdit()' : 'cancelAdd()'}">${ic('back')} Cancel</span>
-    <h2 style="font-size:20px;margin:4px 0 2px;font-weight:800">${s ? 'Edit spot' : 'Add a spot'}</h2>
-    <p style="font-size:13px;color:var(--muted);margin:0 0 4px">${s ? 'Update the details below.' : 'Fill in what you know. Every field helps!'}</p>
+    <span class="back" onclick="cancelEdit()">${ic('back')} Cancel</span>
+    <h2 style="font-size:20px;margin:4px 0 2px;font-weight:800">Edit spot</h2>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 4px">Update the details below.</p>
     </div>
-    ${!s && !isPhoneLayout() ? '<div class="hint" style="margin:8px 0 2px">' + ic('droppin') + ' Drag the pin or click the map to move it.</div>' : ''}
 
-    ${s ? '' : whereSearchHTML()}
     <div class="form-sec-title">Basic info</div>
     <div class="form-section">
-      <div><label for="f_name">Name on the sign *</label><input id="f_name" value="${s ? esc(s.name) : esc(_fd.name || '')}" placeholder="e.g. Bia Hơi Minh" oninput="checkNickField()"><div id="f_name_err" style="display:none;color:#c62828;font-size:12px;margin-top:4px;font-weight:600">${ic('warning-full')} Spot name is required</div></div>
-      ${!s || canSetHours(s) ? `<div><label for="f_nick">Nickname (optional)</label><input id="f_nick" maxlength="30" autocomplete="off" value="${s ? esc(s.nickname || '') : esc(_fd.nick || '')}" placeholder="e.g. Flower Valley Hơi" oninput="checkNickField()" data-spot="${s ? s.id : ''}"><div class="field-note">What regulars call it, e.g. Flower Valley Hơi. Leave blank if it hasn't got one.</div><div id="f_nick_err" class="field-err" role="alert" hidden></div></div>` : ''}
-      ${placeFieldHTML(s, _fd)}
+      <div><label for="f_name">Name on the sign *</label><input id="f_name" value="${esc(s.name)}" placeholder="e.g. Bia Hơi Minh" oninput="checkNickField()"><div id="f_name_err" style="display:none;color:#c62828;font-size:12px;margin-top:4px;font-weight:600">${ic('warning-full')} Spot name is required</div></div>
+      ${canSetHours(s) ? `<div><label for="f_nick">Nickname (optional)</label><input id="f_nick" maxlength="30" autocomplete="off" value="${esc(s.nickname || '')}" placeholder="e.g. Flower Valley Hơi" oninput="checkNickField()" data-spot="${s.id}"><div class="field-note">What regulars call it, e.g. Flower Valley Hơi. Leave blank if it hasn't got one.</div><div id="f_nick_err" class="field-err" role="alert" hidden></div></div>` : ''}
+      ${placeFieldHTML(s)}
       <div><label>Price per glass</label>
         <div class="price-chips" id="f_price_chips">${PRICE_CHIPS.map((p) => `<button type="button" class="lsort" data-price="${p[1]}" aria-pressed="false" onclick="pickPrice('${p[1]}')">${p[0]}</button>`).join('')}<button type="button" class="lsort" data-price="other" aria-pressed="false" onclick="pickPrice('other')">Other</button></div>
-        <select id="f_price" onchange="syncPriceChips(true)" aria-label="Other price" style="display:none;width:100%;margin-top:8px;padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;font-family:inherit;background:#fff;color:var(--ink)">${(() => {
-          const cur = s ? s.pricePerGlass : _fd.price || '';
-          let found = !cur;
-          let opts = '<option value="">Select…</option>';
-          for (let v = 5000; v <= 30000; v += 1000) {
-            const lbl = v.toLocaleString('en-US') + '₫';
-            if (cur === lbl) found = true;
-            opts += `<option value="${lbl}" ${cur === lbl ? 'selected' : ''}>${lbl}</option>`;
-          }
-          if (cur === 'Ask') found = true;
-          opts += `<option value="Ask" ${cur === 'Ask' ? 'selected' : ''}>Ask</option>`;
-          // Keep an older price that isn't in the list, so saving doesn't erase it.
-          if (!found) opts += `<option value="${esc(cur)}" selected>${esc(cur)}</option>`;
-          return opts;
-        })()}</select>
+        <select id="f_price" onchange="syncPriceChips(true)" aria-label="Other price" style="display:none;width:100%;margin-top:8px;padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;font-family:inherit;background:#fff;color:var(--ink)">${priceOptionsHTML(s.pricePerGlass)}</select>
       </div>
     </div>
 
     <div class="form-sec-title">Hours &amp; details</div>
     <div class="form-section">
       <div class="row2">
-        <div><label>Opens (24h)</label><input id="f_open" type="number" min="0" max="23" placeholder="e.g. 16" value="${s && s.openH != null ? s.openH : ''}"></div>
-        <div><label>Closes (24h)</label><input id="f_close" type="number" min="0" max="30" placeholder="e.g. 23" value="${s && s.closeH != null ? s.closeH : ''}"></div>
+        <div><label>Opens (24h)</label><input id="f_open" type="number" min="0" max="23" placeholder="e.g. 16" value="${s.openH != null ? s.openH : ''}"></div>
+        <div><label>Closes (24h)</label><input id="f_close" type="number" min="0" max="30" placeholder="e.g. 23" value="${s.closeH != null ? s.closeH : ''}"></div>
       </div>
       <label class="form-unsure"><input type="checkbox" id="f_hours_unsure" onchange="applyHoursUnsure()"> I'm not sure</label>
       <div id="f_hours_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">${ic('warning-full')} Add both hours, or tick "I'm not sure"</div>
-      <div><label for="f_hours_note">Different on some days? (optional)</label><input id="f_hours_note" maxlength="120" placeholder="e.g. Closed Mondays" value="${s ? esc(s.hoursNote || '') : ''}"></div>
-      <div><label>Payment</label><input id="f_pay" value="${s ? esc(s.payment) : 'Cash or QR code transfer'}"></div>
+      <div><label for="f_hours_note">Different on some days? (optional)</label><input id="f_hours_note" maxlength="120" placeholder="e.g. Closed Mondays" value="${esc(s.hoursNote || '')}"></div>
+      <div><label>Payment</label><input id="f_pay" value="${esc(s.payment)}"></div>
     </div>
 
     <div class="form-sec-title">Vibe</div>
-    <div class="tagpick" id="f_vibes" style="margin:0 0 4px">${VIBES.map((v) => `<label class="${s && (s.vibes || []).includes(v) ? 'on' : ''}"><input type="checkbox" value="${v}" ${s && (s.vibes || []).includes(v) ? 'checked' : ''} onchange="this.parentElement.classList.toggle('on',this.checked)">${vibeHTML(v)}</label>`).join('')}</div>
+    <div class="tagpick" id="f_vibes" style="margin:0 0 4px">${VIBES.map((v) => `<label class="${(s.vibes || []).includes(v) ? 'on' : ''}"><input type="checkbox" value="${v}" ${(s.vibes || []).includes(v) ? 'checked' : ''} onchange="this.parentElement.classList.toggle('on',this.checked)">${vibeHTML(v)}</label>`).join('')}</div>
 
-    <div class="form-sec-title">${s ? 'Description' : 'Describe this place: neutral facts, not a review'}</div>
-    <textarea id="f_desc" placeholder="${s ? 'Atmosphere, crowd, what makes it special…' : 'What is this place? e.g. street-side bia hơi on a busy corner, serves grilled snacks, popular with locals after work…'}">${s ? esc(s.desc) : ''}</textarea>
-    ${s ? '' : '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">This is a neutral description so people know what the place is. After you submit, open the spot to add your personal ' + ic('featured-full') + ' review separately.</p>'}
+    <div class="form-sec-title">Description</div>
+    <textarea id="f_desc" placeholder="Atmosphere, crowd, what makes it special…">${esc(s.desc)}</textarea>
 
-    <div class="form-sec-title" style="display:flex;justify-content:space-between;align-items:center">${ic('pin-full')} Pin location${!s ? `<button type="button" style="font-size:12px;font-weight:700;color:var(--blue);background:none;border:none;cursor:pointer;padding:0" onclick="changeSpotLocation()">${ic('pin-full')} Change location</button>` : ''}
+    <div class="form-sec-title" style="display:flex;justify-content:space-between;align-items:center">${ic('pin-full')} Pin location
     </div>
     <div class="form-section">
-      <div><label>Address</label><input id="f_addr" value="${s ? esc(s.address) : ''}" placeholder="Street or nearby landmark"></div>
-      ${s ? '' : '<button type="button" class="btn-line btn-sm form-use-loc" onclick="useMyLocationForPin()">' + ic('locate') + ' Use my location</button>'}
-      ${s ? (!isPhoneLayout() ? '<div class="hint" style="margin:0">' + ic('droppin') + ' Drag the pin on the map to move this spot.</div>' : '<button type="button" class="btn-line btn-sm" onclick="editPinOnMap()">' + ic('pin-full') + ' Move pin on map</button>') : ''}
-      ${s ? '<div id="f_pin_moved" class="pin-moved" style="display:none"><b>' + ic('pin-full') + ' Pin moved</b><button type="button" onclick="undoEditPin()">Undo</button><button type="button" onclick="updateAddressFromPin()">Update address from pin</button></div>' : ''}
+      <div><label>Address</label><input id="f_addr" value="${esc(s.address)}" placeholder="Street or nearby landmark"></div>
+      ${!isPhoneLayout() ? '<div class="hint" style="margin:0">' + ic('droppin') + ' Drag the pin on the map to move this spot.</div>' : '<button type="button" class="btn-line btn-sm" onclick="editPinOnMap()">' + ic('pin-full') + ' Move pin on map</button>'}
+      <div id="f_pin_moved" class="pin-moved" style="display:none"><b>${ic('pin-full')} Pin moved</b><button type="button" onclick="undoEditPin()">Undo</button><button type="button" onclick="updateAddressFromPin()">Update address from pin</button></div>
       <div id="f_vn_box"></div>
-      <div id="f_pin_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">${ic('warning-full')} Pin required${s ? '' : '. Use the ' + ic('pin-full') + ' Change location button above.'}</div>
+      <div id="f_pin_err" style="display:none;color:#c62828;font-size:12px;font-weight:600">${ic('warning-full')} Pin required</div>
       <details id="f_coords" class="form-coords">
         <summary>Enter coordinates</summary>
         <div class="row2">
-          <div><label>Latitude *</label><input id="f_lat" inputmode="decimal" value="${s ? s.lat : lat || ''}" placeholder="21.0345" onchange="addCoordsTyped()"></div>
-          <div><label>Longitude *</label><input id="f_lng" inputmode="decimal" value="${s ? s.lng : lng || ''}" placeholder="105.8525" onchange="addCoordsTyped()"></div>
+          <div><label>Latitude *</label><input id="f_lat" inputmode="decimal" value="${s.lat}" placeholder="21.0345" onchange="addCoordsTyped()"></div>
+          <div><label>Longitude *</label><input id="f_lng" inputmode="decimal" value="${s.lng}" placeholder="105.8525" onchange="addCoordsTyped()"></div>
         </div>
       </details>
     </div>
 
     <div id="addSpotErr" style="display:none;color:#c62828;font-size:13px;font-weight:600;margin-top:12px;padding:8px 10px;background:#fdecea;border-radius:7px"></div>
-    <button id="f_save" class="btn-gold" style="width:100%;margin-top:10px;padding:12px;font-size:15px;border-radius:10px" onclick="saveSpot('${editId || ''}')">${s ? 'Save changes' : 'Submit spot'}</button>
-    ${!cur && !s ? `<p style="font-size:12px;color:var(--muted);margin-top:10px;text-align:center">Submitting anonymously. <a style="color:var(--gold-dark);cursor:pointer" onclick="authModal(true)">Create a free account</a> to track your contributions.</p>` : ''}
+    <button id="f_save" class="btn-gold" style="width:100%;margin-top:10px;padding:12px;font-size:15px;border-radius:10px" onclick="saveSpot('${editId}')">Save changes</button>
     </form></div>`;
-  if (!s) applyAddFields(_fd);
   placeFieldPaint();
   {
     const la = parseFloat(val('f_lat')),
@@ -6160,6 +6145,22 @@ function renderAddForm(editId, lat, lng) {
   }
   syncPriceChips();
   document.getElementById('sidebar').scrollTop = 0;
+}
+// The prices behind "Other": 5,000₫ to 30,000₫ and Ask. An older price that
+// isn't in the list is kept, so saving doesn't erase it.
+function priceOptionsHTML(chosen) {
+  const now = chosen || '';
+  let found = !now;
+  let opts = '<option value="">Select…</option>';
+  for (let v = 5000; v <= 30000; v += 1000) {
+    const lbl = v.toLocaleString('en-US') + '₫';
+    if (now === lbl) found = true;
+    opts += `<option value="${lbl}" ${now === lbl ? 'selected' : ''}>${lbl}</option>`;
+  }
+  if (now === 'Ask') found = true;
+  opts += `<option value="Ask" ${now === 'Ask' ? 'selected' : ''}>Ask</option>`;
+  if (!found) opts += `<option value="${esc(now)}" selected>${esc(now)}</option>`;
+  return opts;
 }
 
 /* ── ADD SPOT: price chips, saved in the same format as the Other list ── */
@@ -6196,55 +6197,46 @@ function syncPriceChips(keepOther) {
   });
 }
 
-/* ── ADD SPOT: draft of the fields, pin and map view ── */
+/* ── ADD A SPOT, step 1 ──
+   Where it is, the name on the sign and, if there is one, a photo; "Save to the
+   map" saves the spot, and step 2 ("It's on the map!", renderAddMore) asks the
+   rest. On phones step 1 is a sheet with the map and the pin above it: drag the
+   pin, tap the map, or "Move the pin" lowers the sheet. The draft (name, pin,
+   place) survives closing and reloads. A photo can't go in the draft, so it is
+   kept only until the page is reloaded, and the form says so when it's gone. */
 function addDraftKey() {
   return 'bhDraftAdd:' + cur.id;
 }
+// The "Where is it?" box and the address fill themselves from the pin, but
+// never over what someone typed or picked (see reverseGeocode).
+let _autoWhere = '',
+  _wherePicked = false,
+  _wherePicking = false;
 function collectAddFields() {
-  const checked = (sel) =>
-    [...document.querySelectorAll(sel + ' input:checked')].map((i) => i.value);
+  const where = val('f_where'),
+    addr = val('f_addr');
   return {
     name: val('f_name'),
-    nick: val('f_nick'),
+    where,
+    whereAuto: !!where && where === _autoWhere,
+    addr,
+    addrAuto: !!addr && addr === _autoAddr,
     fp: _fp ? { ..._fp, looking: false } : null,
-    price: val('f_price'),
-    addr: val('f_addr'),
-    open: val('f_open'),
-    close: val('f_close'),
-    unsure: !!(document.getElementById('f_hours_unsure') || {}).checked,
-    pay: val('f_pay'),
-    desc: val('f_desc'),
-    vibes: checked('#f_vibes'),
+    photo: !!window._addPhoto,
   };
 }
 function applyAddFields(fd) {
-  const ids = {
-    name: 'f_name',
-    nick: 'f_nick',
-    price: 'f_price',
-    addr: 'f_addr',
-    open: 'f_open',
-    close: 'f_close',
-    pay: 'f_pay',
-    desc: 'f_desc',
+  const set = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && v !== undefined) el.value = v;
   };
-  Object.keys(ids).forEach((k) => {
-    const el = document.getElementById(ids[k]);
-    if (el && fd[k] !== undefined) el.value = fd[k];
-  });
-  if (fd.unsure) {
-    const u = document.getElementById('f_hours_unsure');
-    if (u) u.checked = true;
-    applyHoursUnsure();
-  }
-  (fd.vibes || []).forEach((v) => {
-    const box = document.querySelector(`#f_vibes input[value="${v}"]`);
-    if (box) {
-      box.checked = true;
-      box.parentElement.classList.add('on');
-    }
-  });
+  set('f_name', fd.name);
+  set('f_where', fd.where);
+  set('f_addr', fd.addr);
+  if (fd.whereAuto) _autoWhere = fd.where;
+  if (fd.addrAuto) _autoAddr = fd.addr;
 }
+// Edit spot: "I'm not sure" empties and locks the two hours.
 function applyHoursUnsure() {
   const on = !!(document.getElementById('f_hours_unsure') || {}).checked;
   ['f_open', 'f_close'].forEach((id) => {
@@ -6257,29 +6249,22 @@ function applyHoursUnsure() {
   if (err && on) err.style.display = 'none';
 }
 function saveAddDraft() {
-  if (!cur) return;
-  const inForm = !!document.getElementById('addSpotForm');
-  if (!inForm && !document.getElementById('pinDropBanner')) return;
-  const fields = inForm ? collectAddFields() : window._addFormData || null;
+  if (!cur || !document.getElementById('addSpotForm')) return;
+  const fields = collectAddFields();
   const lat = parseFloat(val('f_lat')),
     lng = parseFloat(val('f_lng'));
-  const pin = inForm
-    ? isNaN(lat) || isNaN(lng)
-      ? null
-      : { lat, lng }
-    : window._pendingPin || null;
+  const pin = isNaN(lat) || isNaN(lng) ? null : { lat, lng };
   const typed =
-    fields &&
-    (fields.name ||
-      fields.nick ||
-      (fields.addr && fields.addr !== _autoAddr) ||
-      (fields.fp && !fields.fp.auto) ||
-      fields.desc || fields.price || fields.vibes.length);
+    fields.name ||
+    (fields.where && !fields.whereAuto) ||
+    (fields.addr && !fields.addrAuto) ||
+    (fields.fp && !fields.fp.auto) ||
+    fields.photo;
   // A pin that dropped by itself isn't work worth resuming; a moved one is.
   if (!(pin && window._pinChecked) && !typed) return;
   const c = map.getCenter();
   draftSet(addDraftKey(), {
-    stage: inForm ? 'form' : 'pin',
+    stage: 'form',
     fields,
     pin,
     pinChecked: !!window._pinChecked,
@@ -6288,24 +6273,11 @@ function saveAddDraft() {
   setResume('add');
 }
 function restoreAddDraft(d) {
-  window._addFormData = d.fields || null;
-  if (d.view)
-    map.setView([d.view.lat, d.view.lng], d.view.zoom, { animate: false });
+  window._addFormData = { ...(d.fields || {}), restored: true };
+  if (d.view) map.setView([d.view.lat, d.view.lng], d.view.zoom, { animate: false });
   // Drafts from before the pin dropped by itself always had a pin someone placed.
   window._pinChecked = d.pinChecked !== false;
-  const placePin = () => placeAddPin(d.pin.lat, d.pin.lng);
-  if (d.stage === 'pin') {
-    adding = true;
-    if (!document.getElementById('pinDropBanner')) startPinDrop(d.pin);
-    return;
-  }
-  // Only the desktop form can move the pin by clicking the map behind it.
-  adding = !isPhoneLayout();
-  window._addDraftCoords = d.pin ? [d.pin.lat, d.pin.lng] : null;
-  navPush('add');
-  openSidebar();
-  renderAddForm(null, d.pin ? d.pin.lat : null, d.pin ? d.pin.lng : null);
-  if (d.pin) placePin();
+  addOpen(d.pin || null);
 }
 
 function startAdd(editId) {
@@ -6319,31 +6291,181 @@ function startAdd(editId) {
   if (!editId) {
     const d = draftGet(addDraftKey());
     if (d) return restoreAddDraft(d);
+    window._pinChecked = false;
+    return addOpen(null);
   }
-  adding = !editId;
-  if (!editId) window._pinChecked = false;
-  if (!editId && isPhoneLayout()) {
-    if (window._addDraftCoords) {
-      window._pinChecked = true;
-      navPush('add');
-      openSidebar();
-      renderAddForm(null, window._addDraftCoords[0], window._addDraftCoords[1]);
-      return;
-    }
-    startPinDrop();
-    return;
-  }
+  adding = false;
   navPush('add');
   openSidebar();
-  if (editId) {
-    renderAddForm(editId, null, null);
-    startEditPin(editId);
+  renderAddForm(editId, null, null);
+  startEditPin(editId);
+}
+// Opens step 1 with the pin at pin, or in the middle of the map that shows.
+function addOpen(pin) {
+  npClear(); // a "Not on Bác Hơi yet" card: Add a spot takes over its pin
+  adding = true;
+  navPush('add');
+  openSidebar();
+  setSheetDim(null); // the map stays usable above the sheet
+  const isl = document.getElementById('floatingIsland');
+  if (isl && isPhoneLayout()) isl.style.display = 'none';
+  renderAddStep1();
+  const p = pin || addVisibleCenter();
+  placeAddPin(p.lat, p.lng);
+  document.getElementById('f_lat').value = (+p.lat).toFixed(5);
+  document.getElementById('f_lng').value = (+p.lng).toFixed(5);
+  if (pin) addFocus(p.lat, p.lng);
+  formVnCheck(p.lat, p.lng);
+  setTimeout(() => reverseGeocode(p.lat, p.lng), 100);
+}
+function renderAddStep1() {
+  const fd = window._addFormData || {};
+  _autoWhere = '';
+  _wherePicked = false;
+  const body = document.getElementById('sidebarBody');
+  body.innerHTML = `<div class="panel spot-form add-panel add1">
+    <form id="addSpotForm" class="add-scroll" oninput="saveAddDraft()" onchange="saveAddDraft()" onsubmit="return false">
+      <div class="sf-head add-head">
+        <h2 class="add-title" id="addTitle">Add a bia hơi</h2>
+        <button type="button" class="add-x" onclick="closeAdd()" aria-label="Close">${ic('close')}</button>
+      </div>
+      ${fd.restored ? `<div class="add-kept">We kept what you started. <button type="button" class="add-link" onclick="addStartOver()">Start over</button></div>` : ''}
+      ${whereSearchHTML()}
+      <div class="rt-extras add-pinbtns">
+        <button type="button" class="rt-extra form-use-loc" onclick="useMyLocationForPin()">${ic('locate')} I'm here now</button>
+        <button type="button" class="rt-extra" onclick="addMovePin()">${ic('movepin')} Move the pin</button>
+      </div>
+      <div id="f_vn_box"></div>
+      <div id="f_pin_err" class="field-err" role="alert" hidden>${ic('warning-full')} Put the pin on the map first.</div>
+      ${placeFieldHTML(null, fd, true)}
+      <div class="add-field"><label for="f_name">Name on the sign</label><input id="f_name" autocomplete="off" placeholder="e.g. Bia Hơi Minh" oninput="addNameOk()"><div id="f_name_err" class="field-err" role="alert" hidden>${ic('warning-full')} Add the name on the sign.</div></div>
+      <div id="addPhotoBox" class="add-photo-box">${addPhotoHTML()}</div>
+      <input type="hidden" id="f_addr"><input type="hidden" id="f_lat"><input type="hidden" id="f_lng">
+    </form>
+    <div class="add-foot">
+      <div id="addSpotErr" class="add-err" role="alert" hidden></div>
+      <button type="button" id="f_save" class="btn-gold add-save" onclick="saveNewSpot()">Save to the map</button>
+    </div>
+  </div>`;
+  applyAddFields(fd);
+  placeFieldPaint();
+  document.getElementById('sidebar').scrollTop = 0;
+}
+function addNameOk() {
+  const el = document.getElementById('f_name');
+  if (el && el.value.trim()) {
+    el.classList.remove('field-bad');
+    const e = document.getElementById('f_name_err');
+    if (e) e.hidden = true;
+  }
+}
+// Close (X, Back, a swipe down): the draft stays for next time.
+function closeAdd() {
+  saveAddDraft();
+  addLeaveUI();
+  if (_navSig === 'add') navTrim(1);
+  if (isPhoneLayout()) closeSidebar();
+  renderList();
+}
+function addLeaveUI() {
+  adding = false;
+  const bar = document.getElementById('pinConfirmBar');
+  if (bar) bar.remove();
+  if (tmpMarker) {
+    map.removeLayer(tmpMarker);
+    tmpMarker = null;
+  }
+  const isl = document.getElementById('floatingIsland');
+  if (isl) isl.style.display = '';
+}
+// "We kept what you started": Start over throws the draft away.
+function addStartOver() {
+  cancelAdd();
+  startAdd();
+}
+// Phones: the sheet covers the bottom of the map, so the pin goes in the
+// middle of the part that shows. addMapOffset is how far below the map's
+// centre that middle is.
+function addMapOffset() {
+  if (!isPhoneLayout()) return 0;
+  const sb = document.getElementById('sidebar');
+  if (!sb || !sb.classList.contains('open')) return 0;
+  return Math.min(sb.offsetHeight, map.getSize().y) / 2;
+}
+function addVisibleCenter() {
+  const sz = map.getSize();
+  return map.containerPointToLatLng([sz.x / 2, sz.y / 2 - addMapOffset()]);
+}
+// Moves the map so the pin shows above the sheet. fly: an animated move,
+// unless the Animations setting says no.
+function addFocus(lat, lng, zoom, fly) {
+  const z = zoom || map.getZoom();
+  const c = map.unproject(map.project([lat, lng], z).add([0, addMapOffset()]), z);
+  const h = document.documentElement.classList;
+  const calm =
+    h.contains('motion-off') ||
+    (!h.contains('motion-on') && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (fly && !calm) map.flyTo(c, z, { duration: 0.8 });
+  else map.setView(c, z, { animate: false });
+}
+// "Move the pin": on phones the sheet steps down so the whole map shows, with
+// Done to bring it back; on a computer the map is already beside the form.
+function addMovePin() {
+  if (!tmpMarker) return;
+  const p = tmpMarker.getLatLng();
+  if (!isPhoneLayout()) {
+    map.setView(p, Math.max(map.getZoom(), 17));
+    pinDragHint();
     return;
   }
-  const c = map.getCenter();
-  placeAddPin(c.lat, c.lng);
-  renderAddForm(null, c.lat.toFixed(5), c.lng.toFixed(5));
-  setTimeout(() => reverseGeocode(c.lat, c.lng), 100);
+  editPinOnMap();
+}
+/* The photo chosen in step 1. It goes up only once the spot is saved (step 2). */
+function addPhotoHTML() {
+  const p = window._addPhoto;
+  if (p)
+    return `<div class="add-photo-on"><img src="${esc(p.url)}" alt="" width="56" height="56"><span>Photo ready. It goes up once the spot is saved.</span><button type="button" class="add-link" onclick="addPhotoClear()">Remove</button></div>`;
+  const lost = (window._addFormData || {}).photo;
+  return (
+    `<button type="button" class="add-photo" onclick="addPhotoPick()">${ic('photos-full')} Add a photo if you have one</button>` +
+    (lost ? '<div class="field-note">Your photo couldn’t be kept with the draft. Add it again if you like.</div>' : '')
+  );
+}
+function addPhotoPaint() {
+  const box = document.getElementById('addPhotoBox');
+  if (box) box.innerHTML = addPhotoHTML();
+}
+function addPhotoPick() {
+  if (photoAddLeft() <= 0)
+    return showToast(
+      `You've used all ${NEWCOMER_PHOTO_LIMIT} photo uploads available as a newcomer. Write ${QUEST_A_REVIEWS} reviews to become an Active member and add more.`,
+      5000,
+    );
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/jpeg,image/png,image/webp,image/gif';
+  input.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return showToast('Please choose an image file.');
+    if (file.size > 25 * 1024 * 1024)
+      return showToast('That image is very large (max 25 MB). Please pick a smaller one.');
+    addPhotoClear(true);
+    window._addPhoto = { file, url: URL.createObjectURL(file) };
+    if (window._addFormData) window._addFormData.photo = false;
+    addPhotoPaint();
+    saveAddDraft();
+  };
+  input.click();
+}
+function addPhotoClear(quiet) {
+  const p = window._addPhoto;
+  if (p && p.url) URL.revokeObjectURL(p.url);
+  window._addPhoto = null;
+  if (quiet) return;
+  if (window._addFormData) window._addFormData.photo = false;
+  addPhotoPaint();
+  saveAddDraft();
 }
 // The add-a-spot pin. It can be dragged, as well as moved by tapping the map.
 function placeAddPin(lat, lng) {
@@ -6382,7 +6504,7 @@ function pinDragHint() {
   const calm =
     h.contains('motion-off') ||
     (!h.contains('motion-on') && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  // After the map has flown there (wherePickPoint and pdsPlace fly for 0.8s).
+  // After the map has flown there (wherePickPoint flies for 0.8s).
   setTimeout(
     () => {
       if (moved || tmpMarker !== m) return;
@@ -6403,10 +6525,6 @@ function pinDragHint() {
 }
 function addPinMoved(lat, lng) {
   window._pinChecked = true;
-  if (document.getElementById('pinDropBanner')) {
-    showPinConfirmBar(lat, lng);
-    return;
-  }
   const fl = document.getElementById('f_lat'),
     fn = document.getElementById('f_lng');
   if (fl) fl.value = lat.toFixed(5);
@@ -6416,6 +6534,14 @@ function addPinMoved(lat, lng) {
     updateEditPinUI();
     return;
   }
+  // Moved by hand after picking a search result: the result's name no longer
+  // applies, so the box takes the new address.
+  if (!_wherePicking && _wherePicked) {
+    _autoWhere = val('f_where');
+    _wherePicked = false;
+  }
+  const pe = document.getElementById('f_pin_err');
+  if (pe) pe.hidden = true;
   saveAddDraft();
   reverseGeocode(lat, lng);
 }
@@ -6474,7 +6600,8 @@ function updateAddressFromPin() {
   if (!p.before) p.before = { addr: val('f_addr'), fp: _fp ? { ..._fp } : null };
   reverseGeocode(parseFloat(val('f_lat')), parseFloat(val('f_lng')), true);
 }
-// On phones the dimmed overlay covers the map, so lower the sheet while dragging.
+// On phones the sheet covers the map, so it steps down while the pin is
+// dragged (Edit spot's "Move pin on map" and Add a spot's "Move the pin").
 // The form stays in place underneath.
 function editPinOnMap() {
   if (!tmpMarker) return;
@@ -6484,14 +6611,26 @@ function editPinOnMap() {
   map.setView(tmpMarker.getLatLng(), Math.max(map.getZoom(), 16));
   const bar = document.createElement('div');
   bar.id = 'pinConfirmBar';
-  bar.innerHTML = `<div class="pcb-label">${ic('droppin')} Drag the pin to the right place</div>
+  // Add a spot moves its pin with a tap too; Edit spot only by dragging.
+  bar.innerHTML = `<div class="pcb-label">${ic('droppin')} ${adding ? 'Drag the pin or tap the map' : 'Drag the pin to the right place'}</div>
     <div class="pcb-btns"><button class="pcb-confirm" onclick="editPinDone()">${ic('confirm')} Done</button></div>`;
   document.body.appendChild(bar);
+  const p = tmpMarker.getLatLng();
+  formVnCheck(p.lat, p.lng);
 }
 function editPinDone() {
   const bar = document.getElementById('pinConfirmBar');
   if (bar) bar.remove();
   openSidebar();
+  if (document.getElementById('addSpotForm')) {
+    setSheetDim(null);
+    const isl = document.getElementById('floatingIsland');
+    if (isl) isl.style.display = 'none';
+    if (tmpMarker) {
+      const p = tmpMarker.getLatLng();
+      addFocus(p.lat, p.lng, null, true);
+    }
+  }
 }
 function askEditPinSave(id) {
   modal(
@@ -6508,45 +6647,6 @@ function editPinSaveYes(id) {
   closeModal();
   saveSpot(id);
 }
-// Opens on the given pin, or on the middle of the map.
-function startPinDrop(at) {
-  adding = true;
-  const isl = document.getElementById('floatingIsland');
-  if (isl) isl.style.display = 'none';
-  const b = document.createElement('div');
-  b.id = 'pinDropBanner';
-  b.innerHTML = `<div class="pdb-title">${ic('droppin')} Drop a pin</div>
-    <div class="pdb-sub">Drag the pin or tap the map to place your spot</div>
-    ${pdsHTML()}
-    <div class="pdb-btns">
-      <button class="pdb-use-loc" onclick="useMyLocationForPin()">${ic('locate')} Use my location</button>
-      <button class="pdb-cancel" onclick="cancelAdd()">${ic('close')} Cancel</button>
-    </div>`;
-  document.body.appendChild(b);
-  const c = at || map.getCenter();
-  placeAddPin(c.lat, c.lng);
-  showPinConfirmBar(c.lat, c.lng);
-}
-function confirmPinDrop(lat, lng) {
-  const b = document.getElementById('pinDropBanner');
-  if (b) b.remove();
-  adding = false;
-  window._addDraftCoords = [lat, lng];
-  navPush('add');
-  openSidebar();
-  renderAddForm(null, lat, lng);
-  saveAddDraft();
-  setTimeout(() => reverseGeocode(lat, lng), 100);
-}
-function changeSpotLocation() {
-  window._addFormData = collectAddFields();
-  const lat = parseFloat(val('f_lat')),
-    lng = parseFloat(val('f_lng'));
-  closeSidebar();
-  adding = true;
-  startPinDrop(isNaN(lat) || isNaN(lng) ? null : { lat, lng });
-  saveAddDraft();
-}
 // Leaves any add-a-spot draft alone; that belongs to cancelAdd().
 function cancelEdit() {
   clearEditPin();
@@ -6554,41 +6654,37 @@ function cancelEdit() {
   if (isl) isl.style.display = '';
   renderList();
 }
+// Throws the add-a-spot draft away (Start over, a shared place replacing it).
 function cancelAdd() {
   adding = false;
   window._roughPin = null;
   window._pinChecked = false;
   window._addFormData = null;
-  window._pendingPin = null;
-  window._addDraftCoords = null;
+  window._addId = null;
+  addPhotoClear(true);
   if (cur) draftClear(addDraftKey());
   clearResume();
-  const b = document.getElementById('pinDropBanner');
-  if (b) b.remove();
-  const bar = document.getElementById('pinConfirmBar');
-  if (bar) bar.remove();
-  if (tmpMarker) {
-    map.removeLayer(tmpMarker);
-    tmpMarker = null;
-  }
-  const isl = document.getElementById('floatingIsland');
-  if (isl) isl.style.display = '';
+  addLeaveUI();
   renderList();
 }
 function useMyLocationForPin() {
-  const btn = document.querySelector(
-    document.getElementById('pinDropBanner') ? '.pdb-use-loc' : '.form-use-loc',
-  );
+  const btn = document.querySelector('.form-use-loc');
+  const label = ic('locate') + " I'm here now";
   if (btn) btn.innerHTML = ic('wait', 'ic-spin') + ' Locating…';
-  if (window._me) {
-    const [lat, lng] = window._me;
+  const put = (lat, lng) => {
+    if (!document.getElementById('addSpotForm')) return; // closed meanwhile
     placeAddPin(lat, lng);
-    map.setView([lat, lng], 17);
+    addFocus(lat, lng, 17);
     addPinMoved(lat, lng);
-    if (btn) btn.innerHTML = ic('locate') + ' Use my location';
+    whereNote('Pin moved to where you are. Drag it if it needs adjusting.');
+  };
+  if (window._me) {
+    put(window._me[0], window._me[1]);
+    if (btn) btn.innerHTML = label;
     return;
   }
   if (!navigator.geolocation) {
+    if (btn) btn.innerHTML = label;
     showToast('Location not available');
     return;
   }
@@ -6605,14 +6701,12 @@ function useMyLocationForPin() {
           fillOpacity: 0.92,
           weight: 2.5,
         }).addTo(map);
-      placeAddPin(lat, lng);
-      map.setView([lat, lng], 17);
-      addPinMoved(lat, lng);
-      if (btn) btn.innerHTML = ic('locate') + ' Use my location';
+      put(lat, lng);
+      if (btn) btn.innerHTML = label;
     },
     () => {
       showToast('Could not get your location. Please allow location access.');
-      if (btn) btn.innerHTML = ic('locate') + ' Use my location';
+      if (btn) btn.innerHTML = label;
     },
     { enableHighAccuracy: true, timeout: 8000 },
   );
@@ -6644,7 +6738,7 @@ function whereSearchHTML() {
   return `<div class="where">
     <label for="f_where">Where is it?</label>
     <div class="where-box">
-      <input id="f_where" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="whereList" aria-describedby="whereNote" autocomplete="off" spellcheck="false" placeholder="Street, place or Google Maps link" oninput="whereInput()" onkeydown="whereKey(event)">
+      <input id="f_where" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="whereList" aria-describedby="whereNote" autocomplete="off" spellcheck="false" placeholder="Street, place or Google Maps link" oninput="whereInput()" onkeydown="whereKey(event)" onfocus="whereFocus()">
       <ul id="whereList" class="where-list" role="listbox" aria-label="Places" hidden></ul>
     </div>
     <div id="whereNote" class="where-note" aria-live="polite"></div>
@@ -6833,7 +6927,7 @@ function placeFromShare(title, text, url) {
 }
 /* ── A MAP LINK'S PLACE ──
    One reader for every place a link can be pasted or shared: Search, Share to
-   Bác Hơi, "Where is it?" and Drop a pin, so the same link gives the same place
+   Bác Hơi and Add a spot's "Where is it?", so the same link gives the same place
    everywhere. sh is { title, text, url } (a paste is all text). still() says if
    the answer is still wanted; null when it isn't. Otherwise it returns one of:
      { at: { lat, lng }, name, addr, info }  the place (it may be outside Vietnam)
@@ -6871,7 +6965,7 @@ async function linkPlace(sh, still) {
   return { fail: fail || 'none' };
 }
 
-// "Where is it?" and Drop a pin: the link's place, or for a link with no
+// "Where is it?": the link's place, or for a link with no
 // position, where its address is (addrPlace). info comes along for the form.
 async function linkPin(sh, still, say) {
   const r = await linkPlace(sh, still);
@@ -7111,7 +7205,9 @@ function roughPinYes() {
 function roughPinMove() {
   window._roughThen = null;
   closeModal();
-  if (tmpMarker) map.setView(tmpMarker.getLatLng(), Math.max(map.getZoom(), 17));
+  if (!tmpMarker) return;
+  if (isPhoneLayout() && document.getElementById('addSpotForm')) return addMovePin();
+  map.setView(tmpMarker.getLatLng(), Math.max(map.getZoom(), 17));
   pinDragHint();
 }
 // A note with "Try again" after it, for a link that couldn't be opened.
@@ -7136,6 +7232,7 @@ function whereInput() {
   if (_whereCtl) _whereCtl.abort();
   _whereEmpty = false;
   _whereLink = false;
+  _wherePicked = false;
   whereNote('');
   if (hasMapLink(q) || /^https?:\/\//i.test(q)) {
     whereClose();
@@ -7178,6 +7275,7 @@ async function whereLink(q) {
   }
   if (r.rough) roughPinSet(r.at.lat, r.at.lng);
   wherePickPoint(r.at.lat, r.at.lng);
+  _wherePicked = true;
   whereNote(r.rough ? ROUGH_NOTE : LINK_PIN_NOTE);
 }
 function whereFillFromLink(info) {
@@ -7323,9 +7421,15 @@ function whereKey(e) {
   } else if (e.key === 'Escape') {
     if (n) {
       e.preventDefault();
+      e.stopPropagation(); // only the list closes, not the sheet
       whereClose();
     }
   }
+}
+// The box holds the address the pin gave: tapping in selects it, so typing replaces it.
+function whereFocus() {
+  const inp = document.getElementById('f_where');
+  if (inp && inp.value && inp.value === _autoWhere) inp.select();
 }
 // Nominatim, for one wider search on Enter (never as you type: its rules).
 async function nominatimPlaces(q, c) {
@@ -7381,6 +7485,7 @@ function wherePick(i) {
   whereClose();
   if (_whereLink) roughPinSet(it.lat, it.lng); // a link's street: only roughly the door
   wherePickPoint(it.lat, it.lng);
+  _wherePicked = true;
   whereNote(
     _whereLink
       ? ROUGH_NOTE
@@ -7390,237 +7495,14 @@ function wherePick(i) {
   );
   _whereLink = false;
 }
+// The pin to a search result or a link's place. The map flies there (jumps
+// with Animations off), keeping the pin above the sheet on phones.
 function wherePickPoint(lat, lng) {
   placeAddPin(lat, lng);
-  // Animations setting: Off, or Follow system with reduced motion, jumps instead.
-  const h = document.documentElement.classList;
-  const calm =
-    h.contains('motion-off') ||
-    (!h.contains('motion-on') && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const z = Math.max(map.getZoom(), 17);
-  if (calm) map.setView([lat, lng], z);
-  else map.flyTo([lat, lng], z, { duration: 0.8 });
+  addFocus(lat, lng, Math.max(map.getZoom(), 17), true);
+  _wherePicking = true;
   addPinMoved(lat, lng);
-}
-/* ── DROP A PIN: search ──
-   Phones open Add a spot on Drop a pin. Its search box finds an address or place
-   with the same Photon lookup as "Where is it?" (biased to the map view, else
-   Hanoi), as you type from 3 characters, nearest to the map view first. Picking a
-   result drops the pin there; the person can still drag it or tap the map. A
-   pasted map link works too (the same link reader and short-link opener). */
-let _pdsTimer = null,
-  _pdsCtl = null,
-  _pdsItems = [],
-  _pdsActive = -1,
-  _pdsQuery = '',
-  _pdsEmpty = false,
-  _pdsLink = false; // the results are a link's street in several areas: "Which street?"
-const PDS_ICONS = { place: 'pin', street: 'directions', area: 'areas' };
-function pdsHTML() {
-  return `<div class="pds">
-      <div class="pds-box">${ic('search')}<input id="pdsInput" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pdsList" aria-describedby="pdsNote" aria-label="Search an address or place" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search an address or place" oninput="pdsInput()" onkeydown="pdsKey(event)" onblur="setTimeout(pdsClose, 150)"></div>
-      <ul id="pdsList" class="pds-list" role="listbox" aria-label="Places" hidden></ul>
-      <div id="pdsNote" class="pds-note" aria-live="polite"></div>
-    </div>`;
-}
-function pdsNote(msg) {
-  const el = document.getElementById('pdsNote');
-  if (el) el.textContent = msg || '';
-  if (msg === ROUGH_NOTE) pinDragHint();
-}
-function pdsClose() {
-  const list = document.getElementById('pdsList'),
-    inp = document.getElementById('pdsInput');
-  if (list) {
-    list.hidden = true;
-    list.innerHTML = '';
-  }
-  if (inp) {
-    inp.setAttribute('aria-expanded', 'false');
-    inp.removeAttribute('aria-activedescendant');
-  }
-  _pdsItems = [];
-  _pdsActive = -1;
-}
-function pdsInput() {
-  const q = val('pdsInput').trim();
-  clearTimeout(_pdsTimer);
-  if (_pdsCtl) _pdsCtl.abort();
-  _pdsEmpty = false;
-  _pdsLink = false;
-  pdsNote('');
-  if (hasMapLink(q) || /^https?:\/\//i.test(q)) {
-    pdsClose();
-    return pdsLink(q);
-  }
-  const c = coordsFromLink(q);
-  if (c) {
-    pdsClose();
-    if (!inVietnam(c.lat, c.lng)) return pdsNote(VN_ONLY_MSG);
-    return pdsPlace(c.lat, c.lng, '', LINK_PIN_NOTE);
-  }
-  if (q.length < 3) return pdsClose();
-  _pdsTimer = setTimeout(() => pdsSearch(q), 300);
-}
-// A pasted link (linkPin): the pin at its place, its house number or its street
-// ("Which street?" when that's in several areas). Its name and address are kept
-// for the form.
-async function pdsLink(q) {
-  const still = () => val('pdsInput').trim() === q;
-  pdsNote(LINK_OPENING);
-  const r = await linkPin({ text: q }, still, pdsNote);
-  if (!r) return;
-  if (r.at && !inVietnam(r.at.lat, r.at.lng)) return pdsNote(VN_ONLY_MSG);
-  const fd = window._addFormData || {};
-  if (r.info && ((r.info.name && !fd.name) || (r.info.addr && !fd.addr)))
-    window._addFormData = { ...fd, name: fd.name || r.info.name, addr: fd.addr || r.info.addr };
-  if (r.fail === 'net') return linkNote(document.getElementById('pdsNote'), LINK_NET_MSG, pdsInput);
-  if (r.fail) return pdsNote(LINK_NONE_MSG);
-  if (r.streets) {
-    _pdsQuery = '';
-    _pdsLink = true;
-    return pdsShow(r.streets);
-  }
-  if (r.rough) roughPinSet(r.at.lat, r.at.lng);
-  pdsPlace(r.at.lat, r.at.lng, r.info.name, r.rough ? ROUGH_NOTE : LINK_PIN_NOTE);
-}
-// Nearest to the bias point first, without repeats.
-function pdsSort(items, c) {
-  const seen = new Set();
-  return items
-    .filter((it) => {
-      const k = it.title + '|' + it.sub;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    })
-    .map((it) => ({ ...it, d: dist(c.lat, c.lng, it.lat, it.lng) }))
-    .sort((a, b) => a.d - b.d)
-    .slice(0, 6);
-}
-// typed: what is in the box (a link, when searching a link's place name)
-async function pdsSearch(q, typed) {
-  if (!navigator.onLine) {
-    pdsClose();
-    return pdsNote('Search needs an internet connection.');
-  }
-  const c = placesBias();
-  _pdsCtl = new AbortController();
-  let items;
-  try {
-    items = await photonPlaces(q, c, _pdsCtl.signal);
-  } catch (e) {
-    if (e.name === 'AbortError') return;
-    pdsClose();
-    return pdsNote("Search isn't working right now. Try again, or tap the map.");
-  }
-  if (val('pdsInput').trim() !== (typed || q)) return;
-  _pdsQuery = q;
-  if (!items.length) {
-    pdsClose();
-    _pdsEmpty = true;
-    return pdsNote('No places found yet. Press Enter to search more widely, or tap the map.');
-  }
-  pdsShow(pdsSort(items, c));
-}
-function pdsShow(items) {
-  const list = document.getElementById('pdsList'),
-    inp = document.getElementById('pdsInput');
-  if (!list || !inp) return;
-  _pdsItems = items;
-  _pdsActive = -1;
-  list.innerHTML =
-    (_pdsLink ? '<li class="where-ask" role="presentation">Which street?</li>' : '') +
-    items
-      .map(
-        (it, i) =>
-          `<li id="pds_${i}" role="option" aria-selected="false" class="pds-item" onmousedown="event.preventDefault()" onclick="pdsPick(${i})">${ic(PDS_ICONS[it.kind] || 'pin')}<span class="pds-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span></li>`,
-      )
-      .join('') + '<li class="where-credit" role="presentation">© OpenStreetMap contributors</li>';
-  list.hidden = false;
-  inp.setAttribute('aria-expanded', 'true');
-  pdsNote(_pdsLink ? 'Which street? Choose one, or tap the map.' : '');
-}
-function pdsKey(e) {
-  const n = _pdsItems.length;
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    if (!n) return;
-    e.preventDefault();
-    _pdsActive = (_pdsActive + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
-    document.querySelectorAll('#pdsList .pds-item').forEach((li, i) => {
-      li.classList.toggle('on', i === _pdsActive);
-      li.setAttribute('aria-selected', i === _pdsActive ? 'true' : 'false');
-    });
-    document.getElementById('pdsInput').setAttribute('aria-activedescendant', 'pds_' + _pdsActive);
-  } else if (e.key === 'Enter') {
-    e.preventDefault();
-    if (n) pdsPick(_pdsActive >= 0 ? _pdsActive : 0);
-    else if (_pdsEmpty) pdsNominatim(_pdsQuery);
-  } else if (e.key === 'Escape' && n) {
-    e.preventDefault();
-    pdsClose();
-  }
-}
-// One wider search on Enter, only after Photon found nothing (Nominatim's rules).
-async function pdsNominatim(q) {
-  if (!q) return;
-  _pdsEmpty = false;
-  pdsNote('Searching…');
-  try {
-    const c = placesBias();
-    const items = await nominatimPlaces(q, c);
-    if (!items.length) return pdsNote('No places found. Try a street name, or tap the map.');
-    pdsShow(pdsSort(items, c));
-  } catch (e) {
-    pdsNote("Search isn't working right now. Try again, or tap the map.");
-  }
-}
-function pdsPick(i) {
-  const it = _pdsItems[i];
-  if (!it) return;
-  const label = it.title + (it.sub ? ', ' + it.sub : '');
-  const inp = document.getElementById('pdsInput');
-  if (inp) {
-    inp.value = label;
-    inp.blur(); // the phone keyboard goes away, so the map shows
-  }
-  pdsClose();
-  if (_pdsLink) roughPinSet(it.lat, it.lng); // a link's street: only roughly the door
-  pdsPlace(
-    it.lat,
-    it.lng,
-    label,
-    _pdsLink
-      ? ROUGH_NOTE
-      : it.kind === 'street'
-        ? 'Found the street. Drag the pin to the exact spot.'
-        : 'Drag the pin if it needs adjusting.',
-  );
-  _pdsLink = false;
-}
-// Drops the pin and moves the map there; the confirm bar shows the place's name.
-function pdsPlace(lat, lng, label, note) {
-  window._pdsPin = label ? { lat, lng, label } : null;
-  placeAddPin(lat, lng);
-  const h = document.documentElement.classList;
-  const calm =
-    h.contains('motion-off') ||
-    (!h.contains('motion-on') && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const z = Math.max(map.getZoom(), 17);
-  if (calm) map.setView([lat, lng], z);
-  else map.flyTo([lat, lng], z, { duration: 0.8 });
-  addPinMoved(lat, lng);
-  pdsNote(note || '');
-}
-// The picked place's name for the confirm bar, while the pin is still on it.
-function pdsPinLabel(lat, lng) {
-  const p = window._pdsPin;
-  if (p && p.lat === lat && p.lng === lng) return `<div class="pcb-addr">${esc(p.label)}</div>`;
-  if (p) {
-    window._pdsPin = null; // moved by hand: the name no longer applies
-    pdsNote('');
-  }
-  return '';
+  _wherePicking = false;
 }
 /* ── SHARE TO BÁC HƠI ──
    Installed on Android, Bác Hơi appears in the Share menu (share_target in
@@ -7911,11 +7793,12 @@ function shareAddSpot(pl) {
   npClear(); // a "Not on Bác Hơi yet" card: Add a spot takes over its pin
   if (cur) draftClear(addDraftKey());
   clearEditPin();
-  window._addFormData = { name: pl.name || '', addr: pl.addr || '' };
-  window._addDraftCoords = null;
+  addPhotoClear(true); // a new place: a photo chosen for the old draft goes
+  window._addFormData = { name: pl.name || '', addr: pl.addr || '', where: pl.addr || '' };
+  window._addId = null;
   window._pinChecked = false;
   window._roughPin = null;
-  // A link pasted in Search leaves its sheet open on phones: it closes, so the map shows.
+  // A link pasted in Search leaves its sheet open on phones: it closes first.
   if (isPhoneLayout()) {
     const sb = document.getElementById('sidebar');
     if (sb && sb.classList.contains('open')) {
@@ -7924,31 +7807,19 @@ function shareAddSpot(pl) {
     }
   }
   if (pl.lat == null) return startAdd();
-  adding = true;
   if (pl.rough) roughPinSet(pl.lat, pl.lng);
   map.setView([pl.lat, pl.lng], 17, { animate: false });
-  // Phones get the Drop a pin banner, which already says to drag the pin.
-  if (isPhoneLayout()) {
-    startPinDrop({ lat: pl.lat, lng: pl.lng });
-    if (pl.rough) pdsNote(ROUGH_NOTE);
-    saveAddDraft();
-    return;
-  }
-  navPush('add');
-  openSidebar();
-  placeAddPin(pl.lat, pl.lng);
-  renderAddForm(null, pl.lat.toFixed(5), pl.lng.toFixed(5));
+  addOpen({ lat: pl.lat, lng: pl.lng });
   if (pl.rough) window._pinChecked = true; // the door question (roughPinAsk) covers it
-  saveAddDraft();
-  setTimeout(() => reverseGeocode(pl.lat, pl.lng), 100);
-  showToast(
+  if (pl.addr) _wherePicked = true;
+  whereNote(
     pl.rough
       ? ROUGH_NOTE
       : pl.from === 'map'
         ? 'Pin placed. Drag it if it needs adjusting.'
         : 'Pin placed from the shared link. Drag it if it needs adjusting.',
   );
-  if (pl.rough) pinDragHint();
+  saveAddDraft();
 }
 // Fills the address and place from the pin, but never over what someone typed:
 // only when the field is empty or still holds the last auto-filled value.
@@ -8046,17 +7917,6 @@ function vnNote(box, ok, before) {
     box.insertBefore(n, before || null);
   }
 }
-// Drop a pin (phones): Confirm location stays off outside Vietnam.
-async function pinBarVnCheck(lat, lng) {
-  const ok = await pinInVietnam(lat, lng);
-  const p = window._pendingPin;
-  if (!p || p.lat !== lat || p.lng !== lng) return; // the pin moved meanwhile
-  const bar = document.getElementById('pinConfirmBar');
-  if (!bar) return;
-  const btn = bar.querySelector('.pcb-confirm');
-  if (btn) btn.disabled = !ok;
-  vnNote(bar, ok, bar.querySelector('.pcb-btns'));
-}
 // The add and edit forms: Save stays off outside Vietnam.
 let _vnSeq = 0;
 async function formVnCheck(lat, lng) {
@@ -8066,9 +7926,9 @@ async function formVnCheck(lat, lng) {
   vnNote(document.getElementById('f_vn_box'), ok);
   const save = document.getElementById('f_save');
   if (save) save.disabled = !ok;
-  // Moving an existing spot's pin on a phone: say it on the map too.
+  // Moving the pin on a phone with the sheet lowered: say it on the map too.
   const bar = document.getElementById('pinConfirmBar');
-  if (bar && window._editPin) vnNote(bar, ok, bar.querySelector('.pcb-btns'));
+  if (bar && (window._editPin || adding)) vnNote(bar, ok, bar.querySelector('.pcb-btns'));
 }
 async function reverseGeocode(lat, lng, force) {
   const el = document.getElementById('f_addr');
@@ -8087,6 +7947,13 @@ async function reverseGeocode(lat, lng, force) {
       _autoAddr = el.value;
     } else if (force) {
       showToast("Couldn't find an address for that spot.");
+    }
+    // Add a spot: "Where is it?" shows the address, unless someone typed or
+    // picked something there.
+    const wh = document.getElementById('f_where');
+    if (wh && addr && document.activeElement !== wh && (!wh.value.trim() || wh.value === _autoWhere)) {
+      wh.value = addr;
+      _autoWhere = addr;
     }
     // Match an urban area, else Outer Hanoi / Outside Hanoi. Nominatim may give the
     // old district ("Quận Tây Hồ") or only a 2025 ward ("Phường Xuân Đỉnh"). With
@@ -8144,14 +8011,14 @@ function askPinCorrect() {
       '<p style="font-size:14px;color:var(--muted);margin:0 0 14px">You haven\'t moved it since it dropped' +
       (addr ? ', and it\'s at <b>' + esc(addr) + '</b>.' : ' in the middle of the map.') +
       '</p>' +
-      '<button class="btn-gold" style="width:100%" onclick="pinCorrectYes()">Yes, submit</button>' +
-      '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal();changeSpotLocation()">Move pin</button>',
+      '<button class="btn-gold" style="width:100%" onclick="pinCorrectYes()">Yes, save it</button>' +
+      '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal();addMovePin()">Move the pin</button>',
   );
 }
 function pinCorrectYes() {
   window._pinChecked = true;
   closeModal();
-  saveSpot('');
+  saveNewSpot();
 }
 // Live check of the Nickname field in the add/edit form. Returns the problem, or ''.
 function checkNickField() {
@@ -8179,7 +8046,9 @@ function showNickError(msg) {
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   } else showToast(msg);
 }
+// Edit spot's Save changes. A new spot is saved by saveNewSpot.
 async function saveSpot(editId) {
+  if (!editId) return saveNewSpot();
   const name = val('f_name'),
     lat = parseFloat(val('f_lat')),
     lng = parseFloat(val('f_lng'));
@@ -8253,7 +8122,7 @@ async function saveSpot(editId) {
     return;
   }
   if (_ae) _ae.style.display = 'none';
-  if ((!editId || editPinHasMoved()) && !(await pinInVietnam(lat, lng))) {
+  if (editPinHasMoved() && !(await pinInVietnam(lat, lng))) {
     formVnCheck(lat, lng);
     if (_ae) {
       _ae.innerHTML = ic('warning-full') + ' ' + esc(VN_ONLY_MSG);
@@ -8261,25 +8130,13 @@ async function saveSpot(editId) {
     }
     return;
   }
-  if (!editId && !window._pinChecked) {
-    askPinCorrect();
-    return;
-  }
-  if (!editId && roughPinHere(lat, lng)) {
-    roughPinAsk(() => saveSpot('')); // a link's street, not its door
-    return;
-  }
-  if (editId && editPinHasMoved() && !window._editPin.confirmed) {
+  if (editPinHasMoved() && !window._editPin.confirmed) {
     askEditPinSave(editId);
     return;
   }
   const vibes = [...document.querySelectorAll('#f_vibes input:checked')].map(
     (i) => i.value,
   );
-  if (!editId) {
-    const dup = spots.find((s) => dist(s.lat, s.lng, lat, lng) < 0.05);
-    if (dup && !confirm(`"${spotTitle(dup)}" is very close by (under 50m). Add anyway?`)) return;
-  }
   // The province and place (a new place name is added as a pending one here).
   const plc = await placeForSave(lat, lng);
   if (!plc) return;
@@ -8301,7 +8158,7 @@ async function saveSpot(editId) {
   };
   // Only the creator and admins see the Nickname field; others leave it alone.
   if (_nickEl) formData.nickname = nameTidy(_nickEl.value) || null;
-  if (editId) {
+  {
     const existing = byId(editId);
     const update = { ...formData };
     if (canVerifySpot(existing) && !existing.verified) {
@@ -8367,96 +8224,697 @@ async function saveSpot(editId) {
     showDetail(editId);
     return;
   }
-  const createdBy = cur ? cur.id : 'anon';
-  const verified = cur && (cur.role === 'active' || cur.role === 'admin');
-  const id = 's' + Date.now();
-  const spotData = {
-    id,
-    ...formData,
-    status: 'active',
-    photos: [],
-    created_by: createdBy,
-    created_at: new Date().toISOString(),
-    verified,
-    verified_by: verified ? cur.id : null,
-    verified_at: verified ? new Date().toISOString().slice(0, 10) : null,
-    reports: [],
-  };
-  const { error } = await db.from('spots').insert([spotData]);
-  if (error) {
-    const nm = nicknameErrorMessage(error);
-    if (nm) {
-      showNickError(nm);
-      return;
-    }
-    if (/spots_in_vietnam/.test(error.message || '')) {
-      const _ve = document.getElementById('addSpotErr');
-      if (_ve) {
-        _ve.innerHTML = ic('warning-full') + ' ' + esc(VN_ONLY_MSG);
-        _ve.style.display = 'block';
-      }
-      return;
-    }
-    if (/place_|places_|spots_province/.test(error.message || '')) {
-      placeErr(placeErrMsg(error));
-      return;
-    }
-    alert('Error saving: ' + error.message);
+}
+
+/* ── ADD A SPOT: Save to the map ──
+   The rules before saving, in order: a name and a pin; inside Vietnam; a pin
+   nobody moved asks "Is the pin on the right spot?"; a pin only on the street
+   asks "Is the pin at the door?"; a spot under 50 m away asks "Add anyway?";
+   then the place (a new place name is added as a pending one). A second tap
+   while saving does nothing, and the spot's id is made once, so trying again
+   after an answer that got lost can't add it twice. Nothing else is assumed:
+   price, hours and payment stay empty until someone says (step 2). */
+let _addSaving = false;
+function addErr(msg) {
+  const e = document.getElementById('addSpotErr');
+  if (!e) return;
+  e.innerHTML = msg ? ic('warning-full') + ' ' + esc(msg) : '';
+  e.hidden = !msg;
+}
+async function saveNewSpot() {
+  if (_addSaving || !cur || !document.getElementById('addSpotForm')) return;
+  const name = val('f_name'),
+    lat = parseFloat(val('f_lat')),
+    lng = parseFloat(val('f_lng'));
+  const noPin = isNaN(lat) || isNaN(lng);
+  const ni = document.getElementById('f_name');
+  if (ni) ni.classList.toggle('field-bad', !name);
+  const ne = document.getElementById('f_name_err');
+  if (ne) ne.hidden = !!name;
+  const pe = document.getElementById('f_pin_err');
+  if (pe) pe.hidden = !noPin;
+  addErr('');
+  if (!name || noPin) {
+    if (!name && ni) ni.focus();
     return;
   }
-  window._addDraftCoords = null;
+  _addSaving = true;
+  const btn = document.getElementById('f_save');
+  if (btn) {
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    btn.textContent = 'Saving…';
+  }
+  let saved = false;
+  try {
+    saved = await addSaveRun(name, lat, lng);
+  } catch (e) {
+    addErr("The spot wasn't saved. Please try again.");
+  } finally {
+    _addSaving = false;
+    const b = document.getElementById('f_save');
+    if (b && !saved) {
+      b.removeAttribute('aria-busy');
+      b.textContent = 'Save to the map';
+      b.disabled = false;
+      formVnCheck(lat, lng); // stays off outside Vietnam
+    }
+  }
+}
+// True once the spot is saved and step 2 shows.
+async function addSaveRun(name, lat, lng) {
+  if (!(await pinInVietnam(lat, lng))) {
+    formVnCheck(lat, lng);
+    addErr(VN_ONLY_MSG);
+    return false;
+  }
+  if (!window._pinChecked) {
+    askPinCorrect();
+    return false;
+  }
+  if (roughPinHere(lat, lng)) {
+    roughPinAsk(saveNewSpot); // a link's street, not its door
+    return false;
+  }
+  const dup = spots.find((s) => dist(s.lat, s.lng, lat, lng) < 0.05);
+  if (dup && !confirm(`"${spotTitle(dup)}" is very close by (under 50m). Add anyway?`)) return false;
+  // The province and place (a new place name is added as a pending one here).
+  const plc = await placeForSave(lat, lng);
+  if (!plc) return false;
+  if (!window._addId) window._addId = 's' + Date.now();
+  const id = window._addId;
+  const verified = cur.role === 'active' || cur.role === 'admin';
+  const now = new Date();
+  const row = {
+    id,
+    name,
+    lat,
+    lng,
+    district: plc.district,
+    province: plc.province,
+    place_id: plc.place_id,
+    address: val('f_addr'),
+    price_per_glass: '',
+    open_h: null,
+    close_h: null,
+    payment: '',
+    vibes: [],
+    description: '',
+    hours_note: null,
+    status: 'active',
+    photos: [],
+    created_by: cur.id,
+    created_at: now.toISOString(),
+    verified,
+    verified_by: verified ? cur.id : null,
+    verified_at: verified ? now.toISOString().slice(0, 10) : null,
+    reports: [],
+  };
+  let error = null;
+  try {
+    ({ error } = await db.from('spots').insert([row]));
+  } catch (e) {
+    error = { message: String((e && e.message) || e) };
+  }
+  // This id again: the first try reached the database and only its answer was lost.
+  if (error && error.code === '23505' && /spots_pkey/.test(error.message || '')) error = null;
+  if (error) {
+    const m = error.message || '';
+    if (/spots_in_vietnam/.test(m)) addErr(VN_ONLY_MSG);
+    else if (/place_|places_|spots_province/.test(m)) placeErr(placeErrMsg(error));
+    else
+      addErr(
+        navigator.onLine
+          ? "The spot wasn't saved. Please try again."
+          : "You're offline, so the spot wasn't saved. Try again when you're connected.",
+      );
+    return false;
+  }
+  const firstSpot = !spots.some((x) => x.createdBy === cur.id);
+  const photo = window._addPhoto;
+  window._addPhoto = null; // it goes up in step 2
+  window._addId = null;
   window._addFormData = null;
   window._pinChecked = false;
-  if (cur) draftClear(addDraftKey());
+  window._roughPin = null;
+  draftClear(addDraftKey());
   clearResume();
-  const firstSpot = !!cur && !spots.some((x) => x.createdBy === cur.id);
   spots.push({
     id,
     name,
-    nickname: formData.nickname || '',
-    nicknameBy: formData.nickname && cur ? cur.id : null,
-    nicknameSetAt: formData.nickname ? new Date().toISOString() : null,
+    nickname: '',
+    nicknameBy: null,
+    nicknameSetAt: null,
     lat,
     lng,
-    district: formData.district,
-    province: formData.province,
-    placeId: formData.place_id,
-    address: formData.address,
-    pricePerGlass: formData.price_per_glass,
-    openH: formData.open_h,
-    closeH: formData.close_h,
-    hoursNote: formData.hours_note || '',
-    payment: formData.payment,
-    vibes,
-    desc: formData.description,
+    district: row.district,
+    province: row.province,
+    placeId: row.place_id,
+    address: row.address,
+    pricePerGlass: '',
+    openH: null,
+    closeH: null,
+    hoursNote: '',
+    payment: '',
+    vibes: [],
+    desc: '',
     status: 'active',
     photos: [],
     reviews: [],
     reports: [],
-    createdBy,
+    createdBy: cur.id,
     verified,
     verifiedBy: verified ? cur.id : null,
-    verifiedAt: verified ? spotData.verified_at : null,
+    verifiedAt: row.verified_at,
     createdAt: Date.now(),
   });
-  if (tmpMarker) {
-    map.removeLayer(tmpMarker);
-    tmpMarker = null;
+  addLeaveUI();
+  drawMarkers();
+  // Step 1's Back entry becomes step 2's.
+  const sig = 'added:' + id;
+  if (_navSig === 'add') {
+    _navStack[_navStack.length - 1] = sig;
+    _navSig = sig;
+  } else navPush(sig);
+  renderAddMore(id, { firstSpot, photo });
+  checkBadges(); // its pop-ups wait until step 2 has closed (momentsBlocked)
+  return true;
+}
+
+/* ── ADD A SPOT, step 2: "It's on the map!" ──
+   The spot is saved. Then a glass's price, the opening hours and how people
+   pay; Rate it and Menu photo; and More details (nickname, vibe, description).
+   All optional. Each choice is saved as it's made (a tap at once, typing after
+   a pause) and kept on this device until it is, so closing, Back, Rate it or
+   a reload loses nothing; what couldn't be saved is tried again the next time
+   the app opens, and the person is told. The photo chosen in step 1 goes up
+   here. Badge pop-ups wait until this page has closed (momentsBlocked). */
+const PAY_OPTS = [
+  ['cash', 'Cash only'],
+  ['qr', 'QR transfer'],
+  ['card', 'Card'],
+];
+// Saved as "Cash only", "QR transfer", or the ways together: "Cash, QR transfer, Card".
+function payText(list) {
+  const on = PAY_OPTS.filter((o) => (list || []).includes(o[0]));
+  if (on.length < 2) return on.length ? on[0][1] : '';
+  return on.map((o) => (o[0] === 'cash' ? 'Cash' : o[1])).join(', ');
+}
+const AM_EMPTY = { price: '', open: '', close: '', pay: [], nick: '', vibes: [], desc: '' };
+let _am = null; // { id, vals, sent, more, photo, nickBad, failed, run, timer, otherOpen }
+function amKey() {
+  return 'bhAddMore:' + cur.id;
+}
+function amStore(t) {
+  if (cur && t) draftSet(amKey(), { id: t.id, vals: t.vals, sent: t.sent, more: !!t.more });
+}
+function renderAddMore(id, o = {}) {
+  const s = byId(id);
+  if (!s || !cur) return;
+  const t = (_am = {
+    id,
+    vals: { ...AM_EMPTY, ...(o.vals || {}) },
+    sent: { ...AM_EMPTY, ...(o.sent || {}) },
+    more: !!o.more,
+    photo: o.photo ? { file: o.photo.file, url: o.photo.url, state: 'wait' } : null,
+    nickBad: null,
+    failed: false,
+    run: null,
+    timer: null,
+    otherOpen: false,
+  });
+  amStore(t);
+  setResume('added', id);
+  const isl = document.getElementById('floatingIsland');
+  if (isl && isPhoneLayout()) isl.style.display = 'none';
+  setSheetDim(isPhoneLayout() ? 'list' : null); // a tap above the sheet closes it (saving)
+  const chip = (lbl, on, attrs) =>
+    `<button type="button" class="ci-chip" aria-pressed="${on ? 'true' : 'false'}" ${attrs}>${lbl}</button>`;
+  document.getElementById('sidebarBody').innerHTML = `<div class="panel spot-form add-panel add2" data-spot="${id}">
+    <form class="add-scroll" onsubmit="return false">
+      <div class="sf-head add-head">
+        <h2 class="add-title" id="amTitle" tabindex="-1"><span class="add-title-ic" id="amIco">${ic(o.firstSpot ? 'pin-full' : 'glass-full')}</span>${o.firstSpot ? 'Your first spot is on the map!' : 'It’s on the map!'}</h2>
+        <button type="button" class="add-x" onclick="addMoreClose()" aria-label="Close">${ic('close')}</button>
+      </div>
+      <p class="add-sub">Know any of these? Leave the rest for someone else.</p>
+      <div id="amPhoto" class="am-up" aria-live="polite" hidden></div>
+      <div class="am-sec" role="group" aria-labelledby="amPriceL">
+        <div class="am-lbl" id="amPriceL">A glass of bia hơi</div>
+        <div class="ci-chips am-chips" id="amPrice">${PRICE_CHIPS.map((p) => chip(p[0], false, `data-v="${p[1]}" onclick="amSetPrice('${p[1]}')"`)).join('')}${chip('Other', false, 'id="amOtherBtn" aria-expanded="false" aria-controls="amOtherRow" onclick="amOtherTap()"')}</div>
+        <div class="ci-other-row" id="amOtherRow" hidden><select id="amOther" class="ci-other" aria-label="Other price" onchange="amSetPrice(this.value, true)">${priceOptionsHTML('')}</select></div>
+      </div>
+      <div class="am-sec" role="group" aria-labelledby="amHoursL">
+        <div class="am-lbl" id="amHoursL">Opening hours</div>
+        <div class="row2">
+          <div><label for="amOpen">Opens</label><input id="amOpen" type="number" inputmode="numeric" min="0" max="23" placeholder="e.g. 16" oninput="amHours()"></div>
+          <div><label for="amClose">Closes</label><input id="amClose" type="number" inputmode="numeric" min="0" max="30" placeholder="e.g. 23" oninput="amHours()"></div>
+        </div>
+        <div class="pw-hint">24-hour clock. Use 24 or more for after midnight, e.g. 25 for 1am.</div>
+        <div id="amHoursErr" class="field-err" role="alert" hidden></div>
+      </div>
+      <div class="am-sec" role="group" aria-labelledby="amPayL">
+        <div class="am-lbl" id="amPayL">How do you pay?</div>
+        <div class="ci-chips am-chips" id="amPay">${PAY_OPTS.map((p) => chip(p[1], false, `data-v="${p[0]}" onclick="amPay('${p[0]}')"`)).join('')}</div>
+      </div>
+      <div class="rt-extras am-extras">
+        <button type="button" class="rt-extra" onclick="addMoreRate()">${ic('glass')} Rate it</button>
+        <button type="button" class="rt-extra" onclick="addMoreMenu()">${ic('photos')} Menu photo</button>
+      </div>
+      <button type="button" class="am-more-btn" id="amMoreBtn" aria-expanded="false" aria-controls="amMore" onclick="amMoreToggle()">More details: nickname, vibe, description</button>
+      <div id="amMore" class="am-more" hidden>
+        <div><label for="f_nick">Nickname</label><input id="f_nick" maxlength="30" autocomplete="off" placeholder="e.g. Flower Valley Hơi" data-spot="${id}" oninput="amNick()"><div class="field-note">What regulars call it. Leave it blank if it hasn't got one.</div><div id="f_nick_err" class="field-err" role="alert" hidden></div></div>
+        <div role="group" aria-labelledby="amVibeL"><div class="am-lbl2" id="amVibeL">Vibe</div><div class="tagpick" id="amVibes">${VIBES.map((x) => `<label><input type="checkbox" value="${x}" onchange="amVibe(this)">${vibeHTML(x)}</label>`).join('')}</div></div>
+        <div><label for="amDesc">Description</label><textarea id="amDesc" placeholder="What is this place? e.g. street-side bia hơi on a busy corner, serves grilled snacks…" oninput="amDescInput()"></textarea><div class="field-note">Neutral facts, not a review. Your own take goes in Rate it.</div></div>
+      </div>
+    </form>
+    <div class="add-foot">
+      <div id="amErr" class="add-err" role="alert" hidden></div>
+      <button type="button" id="amDone" class="btn-gold add-save" onclick="addMoreDone()">Done</button>
+    </div>
+  </div>`;
+  const v = t.vals;
+  document.getElementById('amOpen').value = v.open;
+  document.getElementById('amClose').value = v.close;
+  document.getElementById('f_nick').value = v.nick;
+  document.getElementById('amDesc').value = v.desc;
+  document.querySelectorAll('#amVibes input').forEach((b) => {
+    b.checked = v.vibes.includes(b.value);
+    b.parentElement.classList.toggle('on', b.checked);
+  });
+  amMoreToggle(t.more);
+  amPaint();
+  amPhotoPaint();
+  document.getElementById('sidebar').scrollTop = 0;
+  document.getElementById('amTitle').focus({ preventScroll: true });
+  if (o.firstSpot) playReward(document.querySelector('#amIco svg.ic'), 'firstSpot');
+  if (t.photo) amPhotoUp(t);
+}
+// The chips and the Other list, from what's chosen.
+function amPaint() {
+  const t = _am;
+  if (!t) return;
+  const v = t.vals;
+  const isChip = PRICE_CHIPS.some((p) => p[1] === v.price);
+  const other = (!!v.price && !isChip) || t.otherOpen;
+  document.querySelectorAll('#amPrice .ci-chip[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v.price)));
+  const ob = document.getElementById('amOtherBtn');
+  if (ob) {
+    ob.setAttribute('aria-pressed', String(!!v.price && !isChip));
+    ob.setAttribute('aria-expanded', String(other));
   }
-  if (cur) {
-    await checkAndUpgrade();
-    await checkBadges();
+  const row = document.getElementById('amOtherRow');
+  if (row) row.hidden = !other;
+  const sel = document.getElementById('amOther');
+  if (sel && !isChip && sel.value !== v.price) sel.innerHTML = priceOptionsHTML(v.price);
+  document.querySelectorAll('#amPay .ci-chip').forEach((b) => b.setAttribute('aria-pressed', String(v.pay.includes(b.dataset.v))));
+}
+// After a change: kept on this device at once, saved after ms.
+function amChanged(ms) {
+  const t = _am;
+  if (!t) return;
+  amStore(t);
+  clearTimeout(t.timer);
+  t.timer = setTimeout(() => amSave(t), ms);
+}
+// A price chip (tapping the chosen one again clears it), or a price from Other.
+function amSetPrice(p, fromOther) {
+  const t = _am;
+  if (!t) return;
+  if (fromOther) t.vals.price = p;
+  else {
+    t.vals.price = t.vals.price === p ? '' : p;
+    t.otherOpen = false;
   }
+  amPaint();
+  amChanged(300);
+}
+function amOtherTap() {
+  const t = _am;
+  if (!t) return;
+  const row = document.getElementById('amOtherRow');
+  const isChip = PRICE_CHIPS.some((p) => p[1] === t.vals.price);
+  if (row && row.hidden) {
+    t.otherOpen = true;
+    if (isChip) {
+      t.vals.price = '';
+      amChanged(300);
+    }
+    amPaint();
+    document.getElementById('amOther').focus();
+  } else {
+    t.otherOpen = false;
+    if (t.vals.price && !isChip) {
+      t.vals.price = '';
+      amChanged(300);
+    }
+    amPaint();
+  }
+}
+function amPay(k) {
+  const t = _am;
+  if (!t) return;
+  const on = t.vals.pay.includes(k);
+  t.vals.pay = PAY_OPTS.map((o) => o[0]).filter((x) => (x === k ? !on : t.vals.pay.includes(x)));
+  amPaint();
+  amChanged(300);
+}
+function amHours() {
+  const t = _am;
+  if (!t) return;
+  t.vals.open = val('amOpen');
+  t.vals.close = val('amClose');
+  const e = document.getElementById('amHoursErr');
+  if (e && !e.hidden && !amHoursIssue(t.vals)) e.hidden = true;
+  amChanged(900);
+}
+function amNick() {
+  const t = _am;
+  if (!t) return;
+  t.vals.nick = document.getElementById('f_nick').value;
+  amNickPaint(t);
+  amChanged(900);
+}
+function amVibe(box) {
+  const t = _am;
+  if (!t) return;
+  box.parentElement.classList.toggle('on', box.checked);
+  t.vals.vibes = [...document.querySelectorAll('#amVibes input:checked')].map((i) => i.value);
+  amChanged(300);
+}
+function amDescInput() {
+  const t = _am;
+  if (!t) return;
+  t.vals.desc = document.getElementById('amDesc').value;
+  amChanged(900);
+}
+function amMoreToggle(force) {
+  const t = _am;
+  const box = document.getElementById('amMore');
+  const btn = document.getElementById('amMoreBtn');
+  if (!t || !box) return;
+  const open = typeof force === 'boolean' ? force : box.hidden;
+  box.hidden = !open;
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+  if (open !== t.more) {
+    t.more = open;
+    amStore(t);
+  }
+}
+// Problems that stop a choice being saved, as words, or ''.
+function amHoursIssue(v) {
+  if (v.open === '' && v.close === '') return '';
+  if (v.open === '' || v.close === '') return 'Add both hours: when it opens and when it closes.';
+  const a = +v.open,
+    b = +v.close;
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || a > 23 || b < 0 || b > 30 || a === b)
+    return 'Use an opening hour from 0 to 23 and a different closing hour from 0 to 30.';
+  return '';
+}
+function amNickIssue(t) {
+  const n = nameTidy(t.vals.nick);
+  if (!n) return '';
+  const s = byId(t.id);
+  const rule = nameRuleIssue(n, 'nickname', t.id, s ? s.name : '');
+  if (rule) return rule;
+  return t.nickBad && t.nickBad.n === n ? t.nickBad.msg : '';
+}
+function amNickPaint(t) {
+  if (t !== _am) return;
+  const el = document.getElementById('f_nick'),
+    err = document.getElementById('f_nick_err');
+  if (!el || !err) return;
+  const issue = amNickIssue(t);
+  err.innerHTML = issue ? ic('warning-full') + ' ' + esc(issue) : '';
+  err.hidden = !issue;
+  el.classList.toggle('field-bad', !!issue);
+}
+// What's chosen and not yet saved, as a database update. Hours that aren't
+// both there, or a nickname that breaks the rules, wait until they're fixed.
+function amPatch(t) {
+  const v = t.vals,
+    was = t.sent,
+    p = {};
+  if (v.price !== was.price) p.price_per_glass = v.price;
+  if (!amHoursIssue(v) && (v.open !== was.open || v.close !== was.close)) {
+    p.open_h = v.open === '' ? null : +v.open;
+    p.close_h = v.close === '' ? null : +v.close;
+  }
+  if (payText(v.pay) !== payText(was.pay)) p.payment = payText(v.pay);
+  const n = nameTidy(v.nick);
+  if (n !== nameTidy(was.nick) && !amNickIssue(t)) p.nickname = n || null;
+  if (v.vibes.join('|') !== was.vibes.join('|')) p.vibes = v.vibes.slice();
+  if (v.desc.trim() !== was.desc.trim()) p.description = v.desc.trim();
+  return p;
+}
+// Saves what's left. One save at a time; a change made meanwhile goes in the
+// next round. Resolves true when everything that can be saved is.
+function amSave(t) {
+  t = t || _am;
+  if (!t) return Promise.resolve(true);
+  clearTimeout(t.timer);
+  t.timer = null;
+  if (t.run) return t.run.then(() => amSave(t));
+  const run = (t.run = amFlush(t));
+  run.then(() => {
+    if (t.run === run) t.run = null;
+  });
+  return run;
+}
+async function amFlush(t) {
+  for (let i = 0; i < 6; i++) {
+    const patch = amPatch(t);
+    if (!Object.keys(patch).length) break;
+    const r = await amSend(t, patch);
+    if (r === false) {
+      t.failed = true;
+      amErrPaint(t);
+      return false;
+    }
+  }
+  t.failed = false;
+  amErrPaint(t);
+  return true;
+}
+// One update. true when saved, 'nick' when only the nickname was refused (the
+// rest is sent again without it), false when it didn't work.
+async function amSend(t, patch) {
+  const snap = JSON.parse(JSON.stringify(t.vals));
+  let data = null,
+    error = null;
+  try {
+    ({ data, error } = await db
+      .from('spots')
+      .update(patch)
+      .eq('id', t.id)
+      .select('nickname,nickname_by,nickname_set_at')
+      .maybeSingle());
+  } catch (e) {
+    error = { message: String((e && e.message) || e) };
+  }
+  if (error) {
+    const nm = 'nickname' in patch ? nicknameErrorMessage(error) : '';
+    if (!nm) return false;
+    t.nickBad = { n: nameTidy(snap.nick), msg: nm };
+    amNickPaint(t);
+    return 'nick';
+  }
+  const s = byId(t.id);
+  const w = t.sent;
+  if ('price_per_glass' in patch) {
+    w.price = snap.price;
+    if (s) s.pricePerGlass = patch.price_per_glass;
+  }
+  if ('open_h' in patch) {
+    w.open = snap.open;
+    w.close = snap.close;
+    if (s) Object.assign(s, { openH: patch.open_h, closeH: patch.close_h });
+  }
+  if ('payment' in patch) {
+    w.pay = snap.pay.slice();
+    if (s) s.payment = patch.payment;
+  }
+  if ('nickname' in patch) {
+    w.nick = snap.nick;
+    if (s)
+      Object.assign(s, {
+        nickname: data ? data.nickname || '' : patch.nickname || '',
+        nicknameBy: data ? data.nickname_by || null : patch.nickname ? cur.id : null,
+        nicknameSetAt: data ? data.nickname_set_at || null : patch.nickname ? new Date().toISOString() : null,
+      });
+  }
+  if ('vibes' in patch) {
+    w.vibes = snap.vibes.slice();
+    if (s) s.vibes = patch.vibes.slice();
+  }
+  if ('description' in patch) {
+    w.desc = snap.desc;
+    if (s) s.desc = patch.description;
+  }
+  amStore(t);
+  if ('open_h' in patch || 'nickname' in patch) drawMarkers();
+  return true;
+}
+function amErrPaint(t) {
+  if (t !== _am) return;
+  const e = document.getElementById('amErr');
+  if (!e) return;
+  e.hidden = !t.failed;
+  e.innerHTML = t.failed
+    ? ic('warning-full') +
+      ' Your changes weren’t saved yet. Check your connection. <button type="button" class="add-link" onclick="amSave()">Try again</button>'
+    : '';
+}
+// Hours or a nickname that can't be saved stop Done and Rate it, with the reason.
+function amBlocked(t) {
+  const hi = amHoursIssue(t.vals);
+  if (hi) {
+    const e = document.getElementById('amHoursErr');
+    if (e) {
+      e.innerHTML = ic('warning-full') + ' ' + esc(hi);
+      e.hidden = false;
+      e.scrollIntoView({ block: 'center', behavior: motionReduced() ? 'auto' : 'smooth' });
+    }
+    const f = document.getElementById(t.vals.open === '' ? 'amOpen' : 'amClose');
+    if (f) f.focus({ preventScroll: true });
+    return true;
+  }
+  if (amNickIssue(t)) {
+    amMoreToggle(true);
+    amNickPaint(t);
+    const f = document.getElementById('f_nick');
+    if (f) {
+      f.scrollIntoView({ block: 'center', behavior: motionReduced() ? 'auto' : 'smooth' });
+      f.focus({ preventScroll: true });
+    }
+    return true;
+  }
+  return false;
+}
+// Done: everything saved, then the spot opens. If saving fails, it says so
+// with Try again and stays open.
+async function addMoreDone() {
+  const t = _am;
+  if (!t || amBlocked(t)) return;
+  const b = document.getElementById('amDone');
+  if (b) {
+    if (b.getAttribute('aria-busy')) return;
+    b.setAttribute('aria-busy', 'true');
+    b.textContent = 'Saving…';
+  }
+  const ok = await amSave(t);
+  if (_am !== t) return;
+  if (b) {
+    b.removeAttribute('aria-busy');
+    b.textContent = 'Done';
+  }
+  if (!ok) return;
+  _am = null;
+  draftClear(amKey());
+  clearResume();
+  addMoreToSpot(t.id, false);
+}
+// Rate it: what's chosen is saved on the way, and the spot opens with the
+// rating screen over it.
+function addMoreRate() {
+  const t = _am;
+  if (!t || amBlocked(t)) return;
+  addMoreExit(t);
+  addMoreToSpot(t.id, true);
+}
+// Menu photo: the Menu tab's upload, over this page, which stays open.
+function addMoreMenu() {
+  const t = _am;
+  if (t) uploadMenuPhoto(t.id);
+}
+function addMoreToSpot(id, rate) {
+  // Step 2's Back entry becomes the spot's.
+  if (_navSig === 'added:' + id) {
+    _navStack[_navStack.length - 1] = 'detail:' + id;
+    _navSig = 'detail:' + id;
+  }
+  Promise.resolve(showDetail(id)).then(() => {
+    if (rate) openRate(id);
+  });
+}
+// X, Back, a swipe down or a tap outside: saved on the way out, to the map.
+function addMoreClose(fromBack) {
+  const t = _am;
+  if (!t) return;
+  if (!fromBack && _navSig === 'added:' + t.id) navTrim(1);
+  addMoreExit(t);
+  if (isPhoneLayout()) closeSidebar();
   renderList();
-  showDetail(id);
-  modal(
-    '<div style="text-align:center"><div class="es-ico" id="spotAddedIco" style="margin-bottom:6px">' + ic(firstSpot ? 'pin-full' : 'glass-full') + '</div>' +
-      '<h2 style="margin:0 0 8px">' + (firstSpot ? 'Your first spot is on the map! Rate it now?' : 'Spot added! Rate it now?') + '</h2>' +
-      '<p style="font-size:14px;color:var(--muted);margin:0 0 14px">You know this place, so your review helps the next person decide.</p>' +
-      '<button class="btn-gold" style="width:100%" onclick="closeModal();openRate(\'' + id + '\')">Rate it now</button>' +
-      '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal()">Not now</button></div>',
-  );
-  if (firstSpot) playReward(document.querySelector('#spotAddedIco svg.ic'), 'firstSpot');
+}
+// Leaving step 2 other than by Done: what's left is saved, and anything that
+// couldn't be is said. A failed save is kept and tried again next time.
+function addMoreExit(t) {
+  _am = null;
+  clearResume();
+  const bad = [];
+  if (amHoursIssue(t.vals)) bad.push('the hours (add both, opening and closing)');
+  if (amNickIssue(t)) bad.push('the nickname (' + amNickIssue(t).replace(/\.$/, '') + ')');
+  amSave(t).then((ok) => {
+    if (ok) draftClear(amKey());
+    const msg = [];
+    if (!ok) msg.push("Some details weren't saved. We'll try again next time you open Bác Hơi.");
+    if (bad.length) msg.push('Not saved: ' + bad.join(' and ') + '.');
+    if (msg.length) showToast(ic('warning-full') + ' ' + esc(msg.join(' ')), 6000);
+  });
+}
+// A reload on step 2 opens it again, as it was.
+function addMoreResume(id) {
+  const d = cur && draftGet(amKey());
+  const s = byId(id);
+  if (!s || !d || d.id !== id) return clearResume();
+  navPush('added:' + id);
+  openSidebar();
+  renderAddMore(id, { vals: d.vals, sent: d.sent, more: d.more });
+  amSave();
+}
+// Details left unsaved last time (closed while offline): tried again quietly.
+function addMoreRetry(skipId) {
+  const d = cur && draftGet(amKey());
+  if (!d || d.id === skipId) return;
+  const s = byId(d.id);
+  if (!s || s.createdBy !== cur.id) return draftClear(amKey());
+  const t = { id: d.id, vals: { ...AM_EMPTY, ...d.vals }, sent: { ...AM_EMPTY, ...d.sent } };
+  amSave(t).then((ok) => {
+    if (!ok) return;
+    draftClear(amKey());
+    showToast(ic('success-full') + ' Saved the details you added to ' + esc(spotTitle(s)) + '.');
+  });
+}
+// The photo from step 1, going up now that the spot is saved.
+async function amPhotoUp(t) {
+  const ph = t && t.photo;
+  if (!ph || ph.state === 'busy' || ph.state === 'done') return;
+  ph.state = 'busy';
+  amPhotoPaint();
+  const r = await uploadSpotPhoto(t.id, ph.file, 'place');
+  ph.state = r.row ? 'done' : 'fail';
+  amPhotoPaint();
+  if (r.row) {
+    URL.revokeObjectURL(ph.url);
+    checkBadges();
+    if (_am !== t) showToast(ic('success-full') + ' Photo added.');
+  } else if (_am !== t)
+    showToast(ic('warning-full') + " Your photo didn't upload. You can add it again from the spot's photos.", 6000);
+}
+function amPhotoPaint() {
+  const t = _am;
+  const box = document.getElementById('amPhoto');
+  if (!box) return;
+  const ph = t && t.photo;
+  box.hidden = !ph;
+  if (!ph) return;
+  const img = ph.state === 'done' ? '' : `<img src="${esc(ph.url)}" alt="" width="44" height="44">`;
+  box.innerHTML =
+    img +
+    (ph.state === 'done'
+      ? `<span>${ic('success-full')} Photo added</span>`
+      : ph.state === 'fail'
+        ? `<span>${ic('warning-full')} Your photo didn't upload.</span><button type="button" class="add-link" onclick="amPhotoUp(_am)">Try again</button>`
+        : `<span>${ic('wait', 'ic-spin')} Adding your photo…</span>`);
 }
 
 /* ── BADGES / QUESTS: progress display (used within the add/edit spot form) ── */
@@ -13026,14 +13484,20 @@ function wpResultsHTML(raw, c) {
    kept when the pin moves, unless it moves to another province. */
 // { province, id, newName, auto }: what the form will save.
 let _fp = null;
-function placeFieldHTML(s, fd) {
+// mini (Add a spot): one quiet line with Change, until the place can't be
+// worked out from the pin; then the full field, as in Edit spot.
+function placeFieldHTML(s, fd, mini) {
   _fp = s
     ? { province: spotProvince(s), id: s.placeId, newName: '', auto: false }
     : fd && fd.fp
       ? { ...fd.fp }
       : { province: '', id: null, newName: '', auto: true, looking: true };
   return (
-    '<div><label id="f_place_l">Place</label><div class="pf-box" role="group" aria-labelledby="f_place_l"><span id="f_place_lbl" class="pf-lbl"></span>' +
+    '<div id="f_place_wrap"' +
+    (mini ? ' class="pf-wrap pf-mini"' : '') +
+    '><label id="f_place_l">Place</label><div class="pf-box" role="group" aria-labelledby="f_place_l">' +
+    (mini ? ic('areas') : '') +
+    '<span id="f_place_lbl" class="pf-lbl"></span>' +
     '<button type="button" class="pf-change" onclick="placeChangeOpen()">Change</button></div>' +
     '<div id="f_place_note" class="field-note" hidden></div><div id="f_place_err" class="field-err" role="alert" hidden></div></div>'
   );
@@ -13063,12 +13527,21 @@ function placeFieldPaint() {
     note.hidden = !n;
   }
   if (t) placeErr('');
+  // Add a spot: the full field only when the place needs picking.
+  const w = document.getElementById('f_place_wrap');
+  if (w && w.classList.contains('pf-wrap')) {
+    const pick = !_fp.looking && (!t || (_fp.province === 'Hanoi' && _fp.id == null && !_fp.newName));
+    const err = document.getElementById('f_place_err');
+    w.classList.toggle('pf-mini', !pick && !(err && !err.hidden));
+  }
 }
 function placeErr(msg) {
   const el = document.getElementById('f_place_err');
   if (!el) return;
   el.textContent = msg;
   el.hidden = !msg;
+  const w = document.getElementById('f_place_wrap');
+  if (w && msg) w.classList.remove('pf-mini');
   if (msg) el.scrollIntoView({ block: 'center', behavior: motionReduced() ? 'auto' : 'smooth' });
 }
 // The pin's place: the Hanoi area when it's in Hanoi, else the province from the
@@ -18692,6 +19165,9 @@ function navTraverseDone() {
 // The phone sheet closed by its handle, its X, a tap outside or a swipe: every
 // view it held goes, and so do their Back entries.
 function closeSheet() {
+  // Add a spot: step 1 keeps its draft, step 2 saves what's chosen.
+  if (document.querySelector('#sidebarBody > .add2')) return addMoreClose();
+  if (document.getElementById('addSpotForm')) return closeAdd();
   closeSidebar();
   if (isPhoneLayout()) navTrim(_navStack.length);
 }
@@ -18736,6 +19212,13 @@ window.addEventListener('popstate', function () {
   // Back from the check-in sheet to the spot underneath.
   if (_popped && _popped.indexOf('checkin:') === 0) {
     ciCloseUI();
+    _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+    return;
+  }
+  // Back from Add a spot: step 1 keeps its draft; step 2 saves and closes.
+  if (_popped === 'add') addLeaveUI();
+  if (_popped && _popped.indexOf('added:') === 0 && _am) {
+    addMoreClose(true);
     _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
     return;
   }
