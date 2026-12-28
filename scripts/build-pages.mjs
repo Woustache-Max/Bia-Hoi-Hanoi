@@ -160,13 +160,18 @@ function countedReviews(s) {
       return true;
     });
 }
-// A creator's own review doesn't count toward the score (scoredReviews).
-const scoredReviews = (s) => countedReviews(s).filter((r) => !(r.user_id && r.user_id === s.created_by));
-function spotAvg(s) {
-  const a = scoredReviews(s).map(revAvg).filter((x) => x > 0);
+// The score shown counts everyone's latest rating, the person who added the
+// spot included (spotAvg and ratingCount in app.js).
+const meanOf = (rs) => {
+  const a = rs.map(revAvg).filter((x) => x > 0);
   return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-}
-const ratingCount = (s) => scoredReviews(s).filter((r) => revAvg(r) > 0).length;
+};
+const spotAvg = (s) => meanOf(countedReviews(s));
+const ratingCount = (s) => countedReviews(s).filter((r) => revAvg(r) > 0).length;
+// Rankings leave out the person who added the spot (scoredReviews in app.js):
+// the order of place pages, and whether Google gets the star data.
+const scoredReviews = (s) => countedReviews(s).filter((r) => !(r.user_id && r.user_id === s.created_by));
+const rankAvg = (s) => meanOf(scoredReviews(s));
 function dist(a, b, c, d) {
   const R = 6371,
     dx = ((c - a) * Math.PI) / 180,
@@ -303,6 +308,9 @@ async function main() {
       coverFull: coverPhoto ? coverPhoto.url : '', // share previews only
       avg: spotAvg(s),
       ratingCount: ratingCount(s),
+      rankAvg: rankAvg(s), // for ordering lists only
+      // Star data for Google only once someone besides the person who added it has rated.
+      starsOk: rankAvg(s) > 0,
       reviewCount: counted.length,
       counted,
       cats: RCATS.map(([k, label]) => {

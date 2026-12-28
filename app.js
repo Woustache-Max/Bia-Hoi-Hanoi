@@ -125,11 +125,11 @@ const VIBES = [
   'Friendly',
 ];
 const RCATS = [
-  ['beer', 'Beer quality'],
-  ['food', 'Food & snacks'],
+  ['beer', 'Beer'],
+  ['food', 'Food'],
   ['atmosphere', 'Atmosphere'],
   ['clean', 'Cleanliness'],
-  ['value', 'Staff / Service'],
+  ['value', 'Service'],
 ];
 // One list drives every badge: earning (badgesFor), progress bars (badgeProgressList
 // and the Quests screen) and Help. `goal` is the count badgeCounts() must reach;
@@ -151,8 +151,8 @@ const BADGES = [
   { id: 'pioneer', name: 'Pioneer', desc: 'Wrote the first review on 5 spots.', goal: 5, sec: 'reviews' },
   { id: 'wordsmith', name: 'Wordsmith', desc: 'Wrote 1,500+ words across your reviews', goal: 1500, sec: 'reviews' },
   { id: 'all_rounder', name: 'All-Rounder', desc: 'Rated all 5 categories in 20 reviews', goal: 20, sec: 'reviews' },
-  { id: 'beer_sommelier', name: 'Beer Sommelier', desc: 'Rated beer quality at 10 different spots', goal: 10, sec: 'reviews' },
-  { id: 'foodie', name: 'Foodie', desc: 'Rated Food & snacks at 10 different spots', goal: 10, sec: 'reviews' },
+  { id: 'beer_sommelier', name: 'Beer Sommelier', desc: 'Rated the beer at 10 different spots', goal: 10, sec: 'reviews' },
+  { id: 'foodie', name: 'Foodie', desc: 'Rated the food at 10 different spots', goal: 10, sec: 'reviews' },
   /* Check-ins */
   { id: 'the_usual', name: 'The Usual', desc: 'Checked in at the same spot 5 times', goal: 5, sec: 'checkins' },
   { id: 'hoi_hopper', name: 'Hơi Hopper', desc: 'Checked in at 10 different spots', goal: 10, sec: 'checkins' },
@@ -233,7 +233,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.50.2';
+const APP_VERSION = '0.51.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -687,7 +687,7 @@ async function loadMyCheckins() {
     (data || []).forEach((r) => (_myCheckins[r.spot_id] = r.created_at));
     const open = document.querySelector('#sidebarBody .sv[data-spot]');
     if (open && _myCheckins[open.dataset.spot]) {
-      const b = open.querySelector('.sv-btn.primary');
+      const b = open.querySelector('.sv-btn-checkin');
       if (b) b.innerHTML = checkInLabel(open.dataset.spot);
     }
   } catch (e) {}
@@ -891,8 +891,8 @@ function countedReviews(s) {
       return true;
     });
 }
-// A spot creator's own review still shows, but it doesn't count toward the spot's
-// score or its place in Top rated.
+// Rankings only: a spot creator's own review doesn't count toward its place in
+// Top rated (or anything built on it). The score shown counts everyone.
 function scoredReviews(s) {
   return countedReviews(s).filter(
     (r) => !(r.userId && r.userId !== 'anon' && r.userId === s.createdBy),
@@ -901,15 +901,28 @@ function scoredReviews(s) {
 function reviewCount(s) {
   return countedReviews(s).length;
 }
-// The number shown next to a score: the reviews that make up that score.
+// The number shown next to a score: everyone's latest rating, the person who
+// added the spot included.
 function ratingCount(s) {
-  return scoredReviews(s).filter((r) => revAvg(r) > 0).length;
+  return countedReviews(s).filter((r) => revAvg(r) > 0).length;
+}
+// "1 rating so far", then "2 ratings".
+function ratingsLabel(n) {
+  return n === 1 ? '1 rating so far' : n + ' ratings';
+}
+// One category's average over everyone's latest rating (0 if nobody rated it).
+function catAvg(s, key) {
+  const v = countedReviews(s)
+    .map((r) => r.ratings[key])
+    .filter((x) => x > 0);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
 }
 function myLatestReview(s) {
   return cur && s ? countedReviews(s).find((r) => r.userId === cur.id) : null;
 }
+// The score shown everywhere: the average of everyone's latest rating.
 function spotAvg(s) {
-  const a = scoredReviews(s)
+  const a = countedReviews(s)
     .map(revAvg)
     .filter((x) => x > 0);
   return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -1721,7 +1734,34 @@ function svChipsHTML(s) {
     .slice(0, 2)
     .map((v) => `<span class="chip chip-soft sv-peek-only">${vibeHTML(v)}</span>`)
     .join('');
-  return verified + stateChip + risk + vibes;
+  const price = s.pricePerGlass
+    ? '<span class="chip chip-price">' + ic('price') + ' ' + esc(s.pricePerGlass) + '</span>'
+    : '';
+  return stateChip + price + verified + risk + vibes;
+}
+// Under the name: the score large, "Beer 3.5 · Food 4.0" beside it (one nobody
+// has rated says "not rated yet"; with neither rated, no line), and the number
+// of ratings under those.
+function svScoreHTML(s) {
+  const avg = spotAvg(s);
+  if (!avg) return '<div class="sv-score-top"><span class="sv-noscore">No ratings yet</span></div>';
+  const two = RCATS.slice(0, 2).map((c) => [c[1], catAvg(s, c[0])]);
+  const cats = two.some((x) => x[1])
+    ? '<span class="sv-cats">' +
+      two
+        .map((x) => (x[1] ? `<b>${x[0]} ${x[1].toFixed(1)}</b>` : `<span class="sv-cat-na">${x[0]} not rated yet</span>`))
+        .join(' · ') +
+      '</span>'
+    : '';
+  return `<div class="sv-score-top"><span class="sv-big">${avg.toFixed(1)}<span class="sr-only"> out of 5</span></span><span class="sv-score-side">${cats}<span>${ratingsLabel(ratingCount(s))}</span></span></div>`;
+}
+// Rating is for spots that are open for business: none on a closed one.
+function canRateSpot(s) {
+  return !!s && (!s.status || s.status === 'active');
+}
+// The Rate button's words: "Your rating" once you've rated the spot.
+function rateLabel(s, long) {
+  return cur && myLatestReview(s) ? 'Your rating' : long ? 'Rate this Hơi' : 'Rate';
 }
 // All five categories, always. An empty one says so rather than disappearing.
 function svRatingsHTML(s) {
@@ -1736,17 +1776,7 @@ function svRatingsHTML(s) {
 function spotViewHTML(s) {
   const id = s.id;
   const canVerify = canVerifySpot(s) && !s.verified;
-  const avg = spotAvg(s);
-  const n = reviewCount(s);
-  const pill = avg
-    ? `<span class="sv-pill">${scoreGlass(avg)}</span>`
-    : '<span class="sv-meta">No ratings yet</span>';
-  const meta = [
-    n ? n + ' review' + (n === 1 ? '' : 's') : '',
-    s.pricePerGlass ? esc(s.pricePerGlass) : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const rateOk = canRateSpot(s);
   const cover =
     coverUrl(s) || (s.photos && s.photos.length ? s.photos[0].url : '');
   const coverIdx = s.photos
@@ -1814,22 +1844,23 @@ function spotViewHTML(s) {
         <div class="sv-title">
           <h2 class="sv-name">${esc(spotTitle(s))}</h2>
           ${s.nickname ? `<div class="sv-signname">${esc(s.name)}</div>` : ''}
-          <div class="sv-rating">${pill}${meta ? `<span class="sv-meta">${meta}</span>` : ''}</div>
-          <div class="sv-chips">${svChipsHTML(s)}</div>
-          ${s.address ? `<div class="sv-addr">${ic('pin')} <span>${esc(s.address)}</span></div>` : ''}
         </div>
       </div>
-      <div class="sv-actions">
-        <button type="button" class="sv-btn primary" onclick="checkIn('${id}')">${checkInLabel(id)}</button>
+      ${svScoreHTML(s)}
+      <div class="sv-chips">${svChipsHTML(s)}</div>
+      <div class="sv-actions${rateOk ? '' : ' sv-actions-two'}">
+        ${rateOk ? `<button type="button" class="sv-btn primary sv-btn-rate" onclick="openRate('${id}')">${ic('glass')} ${rateLabel(s)}</button>` : ''}
+        <button type="button" class="sv-btn sv-btn-checkin" onclick="checkIn('${id}')">${checkInLabel(id)}</button>
         <a class="sv-btn" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Directions</a>
-        <button type="button" class="sv-btn sv-btn-icon" onclick="shareSpot('${id}')" aria-label="Share" title="Share">${ic('share')}</button>
       </div>
       <div class="sv-full-only">
-        <div class="sv-more">
-          ${canVerify ? `<button class="btn-verify" onclick="verifySpot('${id}')">${ic('verified')} Verify spot</button>` : ''}
-          <button id="bk-btn-${id}" class="btn-line btn-sm btn-bk${bookmarked ? ' on' : ''}" onclick="toggleBookmark('${id}')">${bookmarked ? ic('save-full') + ' Saved' : ic('save') + ' Save'}</button>
-          <button class="btn-line btn-sm" onclick="spotMoreMenu('${id}')">${ic('more')} More</button>
+        <div class="sv-actions sv-actions-2">
+          <button type="button" id="bk-btn-${id}" class="${bkBtnClass(bookmarked)}" onclick="toggleBookmark('${id}')">${bookmarked ? ic('save-full') + ' Saved' : ic('save') + ' Save'}</button>
+          <button type="button" class="sv-btn sv-btn-2" onclick="shareSpot('${id}')">${ic('share')} Share</button>
+          <button type="button" class="sv-btn sv-btn-2" onclick="spotMoreMenu('${id}')">${ic('more')} More</button>
         </div>
+        ${canVerify ? `<div class="sv-more"><button class="btn-verify" onclick="verifySpot('${id}')">${ic('verified')} Verify spot</button></div>` : ''}
+        ${s.address ? `<div class="sv-addr">${ic('pin')} <span>${esc(s.address)}</span></div>` : ''}
         ${s.desc ? `<div class="desc">${esc(s.desc)}</div>` : ''}
         ${hetBiaBoxHTML(s)}
         ${!s.verified ? `<div class="hint-verify">Added anonymously, not yet verified.${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
@@ -1852,21 +1883,18 @@ function spotViewHTML(s) {
               ? sortedReviews(s, 'newest')
                   .map((r) => reviewHTML(s, r))
                   .join('')
-              : cur
+              : cur && rateOk
                 ? emptyStateHTML({
                     icon: ic('review'),
                     title: 'No reviews yet',
-                    text: 'Been here? Be the first to rate the beer, food and vibe. Your take helps the next thirsty traveller.',
+                    text: 'Been here? Be the first to rate the beer, the food or both. Your take helps the next thirsty traveller.',
                     cta: 'Write a review',
-                    onclick: 'goToReviewForm()',
+                    onclick: `openRate('${id}')`,
                   })
-                : '<div style="color:var(--muted);font-size:13px">No reviews yet. Be the first.</div>'
+                : '<div style="color:var(--muted);font-size:13px">No reviews yet.' + (rateOk ? ' Be the first.' : '') + '</div>'
           }</div>
         </section>
-        <section class="sv-sec">
-          <h3 class="sv-stitle" id="reviewFormHead">${myLatestReview(s) ? 'Your review' : 'Add your review'}</h3>
-          ${reviewFormHTML(id)}
-        </section>
+        ${rateOk ? `<section class="sv-sec sv-rate-sec"><button type="button" class="btn-gold sv-rate-big" onclick="openRate('${id}')">${ic('glass-full')} ${rateLabel(s, true)}</button></section>` : ''}
       </div>
     </div></div>
     <button type="button" class="sv-expand" onclick="expandFromPeek()">View full details <span aria-hidden="true">${ic('up')}</span></button>
@@ -2191,7 +2219,7 @@ function drawMarkers() {
           : '';
     const popAvg = spotAvg(s);
     m.bindPopup(
-      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(spotTitle(s))}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span class="rate-pill">${scoreGlass(popAvg)}</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} review${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();isPhoneLayout()?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--nav-bg);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details ${ic('next')}</button></div>`,
+      `${popPhoto}<div style="padding:6px 8px 6px"><b style="font-size:14px">${esc(spotTitle(s))}</b>${popOpen}<div style="margin:5px 0">${popAvg ? `<span class="rate-pill">${scoreGlass(popAvg)}</span> <span style="color:#888;font-size:11px">(${ratingCount(s)} rating${ratingCount(s) === 1 ? '' : 's'})</span>` : '<span style="color:#888;font-size:11px">No ratings yet</span>'}</div>${s.pricePerGlass ? `<div style="color:#888;font-size:11px;margin-bottom:6px">${esc(s.pricePerGlass)}</div>` : ''}<button onclick="map.closePopup();isPhoneLayout()?peekDetail('${s.id}'):showDetail('${s.id}')" style="background:var(--gold);color:var(--nav-bg);border:none;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;width:100%;font-family:inherit">View details ${ic('next')}</button></div>`,
       {
         maxWidth: 220,
         autoPanPaddingBottomRight: L.point(0, 80),
@@ -2821,7 +2849,7 @@ function listOrder(list, origin, place) {
     else {
       const ranked = list
         .filter(isRanked)
-        .sort((a, b) => adjRating(b) - adjRating(a) || spotAvg(b) - spotAvg(a));
+        .sort((a, b) => adjRating(b) - adjRating(a) || rankingAvg(b).avg - rankingAvg(a).avg);
       const unranked = list
         .filter((s) => !isRanked(s))
         .sort((a, b) => spotTime(b) - spotTime(a));
@@ -3049,7 +3077,6 @@ function showResultBar(shown, total) {
 /* ============================================================
    DETAIL — spot detail panel
    ============================================================ */
-let chosen = {};
 function toggleMore(id) {
   const m = document.getElementById('txm_' + id);
   const e = document.getElementById('txe_' + id);
@@ -3124,7 +3151,8 @@ function resumeWork() {
   const r = draftGet('bhResume');
   if (!r || !cur || r.uid !== cur.id || Date.now() - r.at > RESUME_MAX_AGE)
     return;
-  if (r.kind === 'review' && byId(r.id)) showDetail(r.id);
+  if (r.kind === 'review' && byId(r.id))
+    Promise.resolve(showDetail(r.id)).then(() => openRate(r.id));
   if (r.kind === 'add') {
     const d = draftGet(addDraftKey());
     if (d) restoreAddDraft(d);
@@ -3133,34 +3161,24 @@ function resumeWork() {
 function reviewDraftKey(id) {
   return 'bhDraftReview:' + cur.id + ':' + id;
 }
-function saveReviewDraft(id) {
-  if (!cur || !id) return;
+// A new rating keeps a draft on this device as it's tapped and typed (a change
+// to a posted rating doesn't).
+function saveReviewDraft() {
+  const t = _rt;
+  if (!cur || !t || t.rid) return;
   const ratings = {};
   RCATS.forEach((c) => {
-    if (chosen[c[0]] > 0) ratings[c[0]] = chosen[c[0]];
+    if (t.vals[c[0]] > 0) ratings[c[0]] = t.vals[c[0]];
   });
-  const el = document.getElementById('revTxt');
+  const el = document.getElementById('rtTxt');
   const txt = el ? el.value : '';
   if (!txt.trim() && !Object.keys(ratings).length) {
-    draftClear(reviewDraftKey(id));
+    draftClear(reviewDraftKey(t.sid));
     clearResume();
     return;
   }
-  draftSet(reviewDraftKey(id), { ratings, txt });
-  setResume('review', id);
-}
-function restoreReviewDraft(id) {
-  chosen = {};
-  if (!cur || !document.getElementById('revTxt')) return;
-  const d = draftGet(reviewDraftKey(id));
-  if (!d) return;
-  chosen = { ...d.ratings };
-  RCATS.forEach((c) => paintPick(c[0], chosen[c[0]] || 0));
-  const el = document.getElementById('revTxt');
-  if (el) {
-    el.value = d.txt || '';
-    updateCharCount(el);
-  }
+  draftSet(reviewDraftKey(t.sid), { ratings, txt });
+  setResume('review', t.sid);
 }
 /* ── SPOT SHEET: PHOTOS AND MENU ──
    Two tabs, "Photos · n" and "Menu · n". Photos is the strip it always was.
@@ -3387,7 +3405,6 @@ async function showDetail(id) {
     if (sc) sc.scrollTop = 0;
   }
   _sd_sb.scrollTop = 0;
-  restoreReviewDraft(id);
   // Async: fetch replies, then re-render review list
   if (s.reviews.length) {
     const rids = s.reviews.map((r) => r.id);
@@ -3771,11 +3788,11 @@ function reviewHTML(s, r) {
     : '';
   return `<div class="review" id="rv-${r.id}">
     <div class="who"><span>${whoLink}${avgBadge}${countedReviews(s).includes(r) ? '' : ' <small style="color:var(--muted);font-weight:400">Earlier review, not counted</small>'}</span>
-      <span>${cur && r.userId === cur.id ? `<button class="vote" onclick="editReview('${s.id}','${r.id}')">edit</button> · ` : ''}${admin || (cur && r.userId === cur.id) ? `<button class="vote" style="color:var(--red)" onclick="delReview('${s.id}','${r.id}')">delete</button>` : ''}</span></div>
+      <span>${cur && r.userId === cur.id ? `<button class="vote" onclick="openRate('${s.id}','${r.id}')">edit</button> · ` : ''}${admin || (cur && r.userId === cur.id) ? `<button class="vote" style="color:var(--red)" onclick="delReview('${s.id}','${r.id}')">delete</button>` : ''}</span></div>
     <div class="rgrid">${RCATS.filter((c) => r.ratings[c[0]] > 0)
       .map(
         (c) =>
-          `<span><b style="font-size:13px">${r.ratings[c[0]]}${ic('glass-full')}</b> <span style="color:var(--muted)">${c[1]}</span></span>`,
+          `<span><b style="font-size:13px">${r.ratings[c[0]]}${ic(c[0] === 'food' ? 'bowl' : 'glass-full')}</b> <span style="color:var(--muted)">${c[1]}</span></span>`,
       )
       .join('')}</div>
     ${r.txt ? (r.txt.length > 200 ? `<div class="txt">${esc(r.txt.slice(0, 200))}<span id="txe_${r.id}">… </span><span id="txm_${r.id}" style="display:none">${esc(r.txt.slice(200))} </span><button class="vote" id="txb_${r.id}" onclick="toggleMore('${r.id}')">Read more</button></div>` : `<div class="txt">${esc(r.txt)}</div>`) : ''}
@@ -3817,170 +3834,287 @@ async function deleteReply(replyId, rid, sid) {
     repliesCache[rid] = repliesCache[rid].filter((r) => r.id !== replyId);
   showDetail(sid);
 }
-function reviewFormHTML(id) {
-  if (!cur) {
-    return `<div>
-      <div class="rv-box">
-        <p>Been here? Create a free account to rate this spot<br><span>It's free and takes a minute.</span></p>
-        <div style="display:flex;gap:7px;flex-shrink:0">
-          <button class="btn-gold btn-sm" onclick="joinGo(true,'rate','${id}')">Create a free account</button>
-          <button class="btn-line btn-sm" onclick="joinGo(false,'rate','${id}')">Sign in</button>
-        </div>
-      </div>
-    </div>`;
-  }
-  const mine = myLatestReview(byId(id));
-  if (mine) {
-    return `<div class="rv-box">
-      <p>You've reviewed this spot<br><span>Been back? Update your review.</span></p>
-      <button class="btn-gold btn-sm" onclick="editReview('${id}','${mine.id}')">Edit your review</button>
-    </div>`;
-  }
-  const isNewcomer = cur.role === 'newcomer';
-  const textNote = isNewcomer
-    ? `<span> (${NEWCOMER_CHAR_LIMIT} character limit until you reach Active status)</span>`
-    : '';
-  const charCounter = isNewcomer
-    ? `<div class="char-count" id="charCount">0 / ${NEWCOMER_CHAR_LIMIT}</div>`
-    : '';
-  const oninput = `oninput="saveReviewDraft('${id}')${isNewcomer ? ';updateCharCount(this)' : ''}"`;
-  return `<div>
-    ${isNewcomer ? `<div class="hint-upgrade">${ic('latest-full')} Write reviews (up to ${NEWCOMER_CHAR_LIMIT} chars). Complete the quest in your profile to unlock full reviews!</div>` : ''}
-    ${RCATS.map(
-      (c) => `
-    <div class="rate-row"><span class="lbl">${c[1]}</span>
-      <span class="gpick" id="gp_${c[0]}">${[1, 2, 3, 4, 5].map((i) => `<span onclick="pick('${c[0]}',${i})">${ic('glass-full')}</span>`).join('')}<span class="clr" onclick="pick('${c[0]}',0)">clear</span></span></div>`,
-    ).join('')}
-    <div class="rv-thoughts">
-      <div class="rv-thoughts-lbl">Your thoughts${textNote}</div>
-      <textarea id="revTxt" class="rv-text" placeholder="What's the crowd like? Best snacks? What makes it special…" ${oninput}></textarea>
-      ${charCounter}
-    </div>
-    <div id="revError" class="rv-error" style="display:none"></div>
-    <div class="rv-note">Rate at least 2 categories to post. A written review is optional.</div>
-    <button class="btn-gold" style="width:100%;margin-top:8px;padding:11px;font-size:15px;border-radius:10px" onclick="submitReview('${id}')">Post review</button>
-  </div>`;
-}
-
-function updateCharCount(el) {
-  const c = document.getElementById('charCount');
-  if (!c) return;
-  const len = el.value.length;
-  c.textContent = `${len} / ${NEWCOMER_CHAR_LIMIT}`;
-  c.className = 'char-count' + (len > NEWCOMER_CHAR_LIMIT ? ' over' : '');
-}
-
-function paintPick(cat, v) {
-  const sp = document.querySelectorAll('#gp_' + cat + ' span');
-  sp.forEach((el, i) => {
-    if (i < 5) el.classList.toggle('on', i < v);
-  });
-}
-function pick(cat, v) {
-  chosen[cat] = v;
-  paintPick(cat, v);
-  const panel = document.querySelector('#sidebarBody .detail');
-  if (panel) saveReviewDraft(panel.dataset.spot);
-}
-let eChosen = {};
-function editReview(sid, rid) {
-  if (!cur) return;
+/* ── THE RATING SCREEN ──
+   "How was it?": Beer and Food large, then Atmosphere, Cleanliness and Service,
+   then a few words and a photo. One rating of any kind is enough to post, for a
+   new rating and for a change. Tapping the same glass again clears that row.
+   It's its own layer over the app, not the pop-up, so the photo upload or a
+   message can open over it without losing what was tapped. Back closes it.
+   Opening it saves nothing: a rating is only made by Post rating. */
+let _rt = null; // { sid, rid, vals: { beer: 4, ... }, opener }
+const RATE_ICON = { beer: 'glass-full', food: 'bowl' };
+function openRate(sid, rid) {
   const s = byId(sid);
   if (!s) return;
-  const r = s.reviews.find((x) => x.id === rid);
-  if (!r) return;
-  if (r.userId !== cur.id && cur.role !== 'admin') return;
-  eChosen = {};
-  RCATS.forEach((c) => (eChosen[c[0]] = r.ratings[c[0]] || 0));
-  window._editReviewSid = sid;
-  window._editReviewRid = rid;
-  modal(`<h2 style="margin:0 0 10px;font-size:18px">Edit your review</h2>
-    ${RCATS.map(
-      (c) => `<div class="rate-row"><span class="lbl">${c[1]}</span>
-      <span class="gpick" id="egp_${c[0]}">${[1, 2, 3, 4, 5].map((i) => `<span onclick="epick('${c[0]}',${i})">${ic('glass-full')}</span>`).join('')}<span class="clr" onclick="epick('${c[0]}',0)">clear</span></span></div>`,
-    ).join('')}
-    <textarea id="eRevTxt" style="width:100%;padding:8px 10px;border:1.5px solid var(--line-2);border-radius:var(--r-sm);font-size:14px;font-family:inherit;resize:vertical;min-height:72px;margin-top:8px">${esc(r.txt || '')}</textarea>
-    <button class="btn-gold" style="width:100%;margin-top:10px" onclick="saveReviewEdit()">Save changes</button>
-    <button class="btn-line" style="width:100%;margin-top:6px" onclick="closeModal()">Cancel</button>`);
-  RCATS.forEach((c) => epick(c[0], eChosen[c[0]]));
-}
-function epick(cat, v) {
-  eChosen[cat] = v;
-  const sp = document.querySelectorAll('#egp_' + cat + ' span');
-  sp.forEach((el, i) => {
-    if (i < 5) el.classList.toggle('on', i < v);
-  });
-}
-async function saveReviewEdit() {
-  const sid = window._editReviewSid,
-    rid = window._editReviewRid;
-  const s = byId(sid);
-  if (!s) return;
-  const r = s.reviews.find((x) => x.id === rid);
-  if (!r) return;
-  const ratings = {};
-  RCATS.forEach((c) => (ratings[c[0]] = eChosen[c[0]] || 0));
-  if (RCATS.filter((c) => ratings[c[0]] > 0).length < 2)
-    return showToast('Rate at least 2 categories.');
-  const txtEl = document.getElementById('eRevTxt');
-  let txt = txtEl ? txtEl.value.trim() : '';
-  if (cur && cur.role === 'newcomer' && txt.length > NEWCOMER_CHAR_LIMIT)
-    return showToast(
-      'Review too long for your level (' + NEWCOMER_CHAR_LIMIT + ' max).',
-    );
-  const { error } = await db
-    .from('reviews')
-    .update({ ratings, txt })
-    .eq('id', rid);
-  if (error) return showToast('Could not save: ' + error.message);
-  r.ratings = ratings;
-  r.txt = txt;
-  closeModal();
-  showDetail(sid);
-  showToast(ic('success-full') + ' Review updated.');
-}
-
-async function submitReview(id) {
-  if (!cur) {
-    joinPrompt('review', id);
-    return;
-  }
-  const s = byId(id);
-  const mine = myLatestReview(s);
-  if (mine) return editReview(id, mine.id);
-  const ratings = {};
-  RCATS.forEach((c) => (ratings[c[0]] = chosen[c[0]] || 0));
+  if (!cur) return joinPrompt('rate', sid);
+  const r = rid ? s.reviews.find((x) => x.id === rid) : myLatestReview(s);
+  if (rid && !r) return;
+  if (r && r.userId !== cur.id && cur.role !== 'admin') return;
+  if (!r && !canRateSpot(s)) return;
+  if (_rt) closeRateUI(true);
+  const vals = {};
   let txt = '';
-  const txtEl = document.getElementById('revTxt');
-  if (txtEl) txt = txtEl.value.trim();
-  // Anonymous users cannot write text reviews
-  if (!cur && txt) {
-    authModal(true);
-    return;
+  const from = r ? r.ratings : (draftGet(reviewDraftKey(sid)) || {}).ratings;
+  RCATS.forEach((c) => {
+    const v = Math.round(+((from || {})[c[0]] || 0));
+    if (v >= 1 && v <= 5) vals[c[0]] = v;
+  });
+  if (r) txt = r.txt || '';
+  else {
+    const d = draftGet(reviewDraftKey(sid));
+    if (d && typeof d.txt === 'string') txt = d.txt;
   }
-  if (cur && cur.role === 'newcomer' && txt.length > NEWCOMER_CHAR_LIMIT) {
-    alert(
-      `Reviews are limited to ${NEWCOMER_CHAR_LIMIT} characters until you reach Active status.`,
+  _rt = { sid, rid: r ? r.id : null, vals, opener: document.activeElement };
+  navPush('rate:' + sid);
+  // A draft brought back: a reload from here reopens it (the draft reminder).
+  if (!r && (Object.keys(vals).length || txt.trim())) setResume('review', sid);
+  momentsStepAside();
+  const big = (c) =>
+    `<div class="rt-box" role="group" aria-labelledby="rtl_${c[0]}">
+      <div class="rt-box-head"><span class="rt-lbl" id="rtl_${c[0]}">${c[1]}</span><span class="rt-state" id="rts_${c[0]}"></span></div>
+      <div class="rt-icons">${rateBtnsHTML(c)}</div>
+    </div>`;
+  const small = (c) =>
+    `<div class="rt-row" role="group" aria-labelledby="rtl_${c[0]}">
+      <span class="rt-lbl" id="rtl_${c[0]}">${c[1]}</span>
+      <div class="rt-icons">${rateBtnsHTML(c)}</div>
+    </div>`;
+  const el = document.createElement('div');
+  el.id = 'rateScreen';
+  el.className = 'rt';
+  el.innerHTML = `<div class="rt-panel" role="dialog" aria-modal="true" aria-labelledby="rtTitle">
+    <div class="rt-head">
+      <div class="rt-titles"><h2 id="rtTitle">How was it?</h2><div class="rt-spot">${esc(spotTitle(s))}</div></div>
+      <button type="button" class="rt-x" onclick="closeRate()" aria-label="Close">${ic('close')}</button>
+    </div>
+    <div class="rt-body">
+      ${big(RCATS[0])}${big(RCATS[1])}
+      <p class="rt-else">Anything else? Skip what you like.</p>
+      ${RCATS.slice(2).map(small).join('')}
+      <div class="rt-extras">
+        <button type="button" class="rt-extra" id="rtWordsBtn" onclick="rateWords()">${ic('edit')} Add a few words</button>
+        <button type="button" class="rt-extra" onclick="ratePhoto()">${ic('photos')} Add a photo</button>
+      </div>
+      <div class="rt-words" id="rtWords" hidden>
+        <label class="rt-words-lbl" for="rtTxt">A few words</label>
+        <textarea id="rtTxt" class="rv-text" placeholder="What's the crowd like? Best snacks? What makes it special…" oninput="rateTxt()"></textarea>
+        <div class="char-count" id="rtCount" aria-live="polite" hidden></div>
+      </div>
+    </div>
+    <div class="rt-foot">
+      <div class="rt-err" id="rtErr" role="alert" hidden></div>
+      <button type="button" class="btn-gold rt-post" id="rtPost" onclick="ratePost()"></button>
+    </div>
+  </div>`;
+  el.addEventListener('keydown', rateKey);
+  document.body.appendChild(el);
+  const ta = document.getElementById('rtTxt');
+  ta.value = txt;
+  if (txt) rateWords(true);
+  RCATS.forEach((c) => ratePaint(c[0]));
+  rateTxt(true);
+  rateFit();
+  if (window.visualViewport) {
+    visualViewport.addEventListener('resize', rateFit);
+    visualViewport.addEventListener('scroll', rateFit);
+  }
+  requestAnimationFrame(() => el.classList.add('show'));
+  const head = document.getElementById('rtTitle');
+  head.tabIndex = -1;
+  head.focus({ preventScroll: true });
+}
+function rateBtnsHTML(c) {
+  return [1, 2, 3, 4, 5]
+    .map(
+      (i) =>
+        `<button type="button" class="rt-g" data-v="${i}" aria-label="${i} out of 5" aria-pressed="false" onclick="rateTap('${c[0]}',${i})">${ic(RATE_ICON[c[0]] || 'glass-full')}</button>`,
+    )
+    .join('');
+}
+// The screen follows the visible part of the page, so the post button stays
+// in view above a phone's keyboard.
+function rateFit() {
+  const el = document.getElementById('rateScreen');
+  const vv = window.visualViewport;
+  if (!el || !vv) return;
+  el.style.height = vv.height + 'px';
+  el.style.top = vv.offsetTop + 'px';
+}
+function rateTap(k, v) {
+  const t = _rt;
+  if (!t) return;
+  if (t.vals[k] === v) delete t.vals[k];
+  else t.vals[k] = v;
+  ratePaint(k);
+  if (k === 'beer') ratePaint('food');
+  if (k === 'food') ratePaint('beer');
+  rateTxt(true);
+  saveReviewDraft();
+}
+function ratePaint(k) {
+  const t = _rt;
+  const box = document.querySelector('#rateScreen [aria-labelledby="rtl_' + k + '"]');
+  if (!t || !box) return;
+  const v = t.vals[k] || 0;
+  box.classList.toggle('rated', v > 0);
+  box.querySelectorAll('.rt-g').forEach((b, i) => {
+    b.classList.toggle('on', i < v);
+    b.setAttribute('aria-pressed', i + 1 === v ? 'true' : 'false');
+  });
+  const st = document.getElementById('rts_' + k);
+  if (!st) return;
+  const other = k === 'beer' ? 'food' : 'beer';
+  st.textContent = v
+    ? v + ' / 5'
+    : t.vals[other]
+      ? k === 'food'
+        ? 'Did you eat too?'
+        : 'Had a beer too?'
+      : 'Tap to rate';
+}
+function rateWords(quiet) {
+  const w = document.getElementById('rtWords');
+  const b = document.getElementById('rtWordsBtn');
+  if (!w) return;
+  w.hidden = false;
+  if (b) b.hidden = true;
+  if (!quiet) document.getElementById('rtTxt').focus();
+}
+// The words, the newcomers' counter (only near or past the limit) and the post
+// button, which says what's missing until it can post.
+function rateTxt(quiet) {
+  const t = _rt;
+  const ta = document.getElementById('rtTxt');
+  const btn = document.getElementById('rtPost');
+  if (!t || !ta || !btn) return;
+  const len = ta.value.trim().length;
+  const limited = cur && cur.role === 'newcomer';
+  const over = limited && len > NEWCOMER_CHAR_LIMIT;
+  const cnt = document.getElementById('rtCount');
+  if (cnt) {
+    cnt.hidden = !(limited && len >= NEWCOMER_CHAR_LIMIT - 50);
+    cnt.textContent = len + ' / ' + NEWCOMER_CHAR_LIMIT;
+    cnt.className = 'char-count' + (over ? ' over' : '');
+  }
+  const rated = RCATS.some((c) => t.vals[c[0]] > 0);
+  btn.disabled = !rated || over;
+  btn.textContent = !rated
+    ? 'Rate the beer, the food or both'
+    : over
+      ? 'Too long to post'
+      : t.rid
+        ? 'Save changes'
+        : 'Post rating';
+  const err = document.getElementById('rtErr');
+  if (err) err.hidden = true;
+  if (!quiet) saveReviewDraft();
+}
+// A photo of the spot, with the upload the spot page uses. The screen stays
+// open with everything tapped so far.
+function ratePhoto() {
+  const t = _rt;
+  if (!t || !cur) return;
+  if (photoAddLeft() <= 0)
+    return showToast(
+      `You've used all ${NEWCOMER_PHOTO_LIMIT} photo uploads available as a newcomer. Write ${QUEST_A_REVIEWS} reviews to become an Active member and upload unlimited photos!`,
+      6000,
     );
-    return;
+  window._pendingUploadSpotId = t.sid;
+  window._pendingUploadKind = 'place';
+  proceedUpload();
+}
+// Escape closes; Tab stays inside the screen.
+function rateKey(e) {
+  if (document.getElementById('modal')) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    return closeRate();
   }
-  const errEl = document.getElementById('revError');
-  const rated = RCATS.filter((c) => ratings[c[0]] && ratings[c[0]] > 0);
-  if (rated.length < 2) {
-    if (errEl) {
-      errEl.textContent = 'Please rate at least 2 categories before posting.';
-      errEl.style.display = 'block';
+  if (e.key !== 'Tab') return;
+  const f = [...e.currentTarget.querySelectorAll('button:not([disabled]):not([hidden]), textarea')].filter(
+    (x) => x.offsetParent !== null,
+  );
+  if (!f.length) return;
+  const first = f[0],
+    last = f[f.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !e.currentTarget.contains(document.activeElement))) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+// Closed with its own X: also drops its Back entry. Back itself uses closeRateUI().
+function closeRate() {
+  const sig = _rt ? 'rate:' + _rt.sid : '';
+  closeRateUI();
+  if (sig && _navSig === sig) navTrim(1);
+}
+function closeRateUI(swap) {
+  const el = document.getElementById('rateScreen');
+  const t = _rt;
+  _rt = null;
+  if (window.visualViewport) {
+    visualViewport.removeEventListener('resize', rateFit);
+    visualViewport.removeEventListener('scroll', rateFit);
+  }
+  if (el) el.remove();
+  if (swap) return;
+  clearResume(); // the draft stays for next time
+  if (t && t.opener && t.opener.isConnected && t.opener.focus) {
+    try {
+      t.opener.focus({ preventScroll: true });
+    } catch (e) {}
+  }
+}
+// The database said no: say why, and keep everything tapped so it can be tried again.
+function rateError(msg) {
+  rateTxt(true);
+  const btn = document.getElementById('rtPost');
+  if (btn) btn.removeAttribute('aria-busy');
+  const err = document.getElementById('rtErr');
+  if (err) {
+    err.textContent = msg;
+    err.hidden = false;
+  } else showToast(esc(msg), 5000);
+}
+async function ratePost() {
+  const t = _rt;
+  const s = t && byId(t.sid);
+  if (!t || !s || !cur) return;
+  const ratings = {};
+  RCATS.forEach((c) => (ratings[c[0]] = t.vals[c[0]] || 0));
+  if (!RCATS.some((c) => ratings[c[0]] > 0)) return;
+  const ta = document.getElementById('rtTxt');
+  const txt = ta ? ta.value.trim() : '';
+  if (cur.role === 'newcomer' && txt.length > NEWCOMER_CHAR_LIMIT) return;
+  const btn = document.getElementById('rtPost');
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  btn.textContent = t.rid ? 'Saving…' : 'Posting…';
+  const id = t.sid;
+  if (t.rid) {
+    const r = s.reviews.find((x) => x.id === t.rid);
+    if (!r) return rateError("Couldn't find that rating. Please close this and try again.");
+    const { error } = await db.from('reviews').update({ ratings, txt }).eq('id', t.rid);
+    if (error) {
+      if (_rt === t) rateError("Couldn't save your changes: " + error.message);
+      else showToast(esc("Couldn't save your changes: " + error.message), 5000);
+      return;
     }
+    r.ratings = ratings;
+    r.txt = txt;
+    if (_rt === t) closeRate();
+    showDetail(id);
+    showToast(ic('success-full') + ' Rating updated.');
     return;
   }
-  if (errEl) errEl.style.display = 'none';
-  const who = cur ? cur.name : 'Anonymous';
-  const userId = cur ? cur.id : null;
   const reviewData = {
     id: 'r' + Date.now(),
     spot_id: id,
-    user_id: userId,
-    who,
+    user_id: cur.id,
+    who: cur.name,
     ratings,
     txt,
     review_date: new Date().toISOString().slice(0, 10),
@@ -3991,42 +4125,63 @@ async function submitReview(id) {
   const beenBefore = myBeenSet();
   const { error } = await db.from('reviews').insert([reviewData]);
   if (error && (error.message || '').includes('review_exists')) {
-    // Reviewed on another device: load that review so the page offers Edit instead.
+    // Rated on another device: load that rating so the page offers it to change.
     const { data: rows } = await db
       .from('reviews')
       .select('*')
       .eq('spot_id', id)
-      .eq('user_id', userId);
+      .eq('user_id', cur.id);
     (rows || []).forEach((row) => {
       if (!s.reviews.some((x) => x.id === row.id)) s.reviews.unshift(dbToReview(row));
     });
-    showToast("You've already reviewed this spot. You can edit your review instead.", 5000);
+    if (_rt === t) closeRate();
+    showToast("You've already rated this spot. You can change your rating instead.", 5000);
     showDetail(id);
     return;
   }
   if (error) {
-    alert('Error saving review: ' + error.message);
+    if (_rt === t) rateError("Couldn't post your rating: " + error.message);
+    else showToast(esc("Couldn't post your rating: " + error.message), 5000);
     return;
   }
   s.reviews.unshift({
     id: reviewData.id,
-    userId: userId || 'anon',
-    who,
+    userId: cur.id,
+    who: reviewData.who,
     ratings,
     txt,
     when: reviewData.review_date,
     createdAt: new Date().toISOString(),
     helpful: [],
   });
-  chosen = {};
-  if (cur) {
-    draftClear(reviewDraftKey(id));
-    clearResume();
-    districtStampIfNew(s, beenBefore, 'review');
-    await checkAndUpgrade();
-    await checkBadges();
-  }
+  draftClear(reviewDraftKey(id));
+  if (_rt === t) closeRate();
+  clearResume();
   showDetail(id);
+  districtStampIfNew(s, beenBefore, 'review');
+  await checkAndUpgrade();
+  await checkBadges();
+  // New badges show beside your name in Reviews: redraw, but only if this
+  // spot is still open in full and nothing else has been opened since.
+  const sb = document.getElementById('sidebar');
+  if (!_rt && !sb.classList.contains('peek') && document.querySelector(`#sidebarBody .sv[data-spot="${id}"]`))
+    showDetail(id);
+}
+// Reward moments (badge cards, New place stamps) wait while the rating screen
+// is open, so they never cover a rating someone is filling in.
+function rateScreenClosed() {
+  return new Promise((res) => {
+    const tick = () => (document.getElementById('rateScreen') ? setTimeout(tick, 250) : res());
+    tick();
+  });
+}
+// The rating screen opening: a reward already on screen goes, rather than
+// sitting on top of it.
+function momentsStepAside() {
+  const bc = document.getElementById('badgeCard');
+  if (bc && bc._done) bc._done();
+  const st = document.getElementById('stampCard');
+  if (st) st.classList.remove('show');
 }
 
 async function voteHelpful(sid, rid) {
@@ -4671,6 +4826,9 @@ function lbBgClick(e) {
 }
 
 /* ── SOCIAL: bookmarks ── */
+function bkBtnClass(on) {
+  return 'sv-btn sv-btn-2 btn-bk' + (on ? ' on' : '');
+}
 async function toggleBookmark(id) {
   if (!cur) {
     joinPrompt('save', id);
@@ -4685,7 +4843,7 @@ async function toggleBookmark(id) {
   await db.from('profiles').update({ bookmarks: next }).eq('id', cur.id);
   const btn = document.getElementById('bk-btn-' + id);
   if (btn) {
-    btn.className = 'btn-line btn-sm btn-bk' + (added ? ' on' : '');
+    btn.className = bkBtnClass(added);
     btn.innerHTML = added ? ic('save-full') + ' Saved' : ic('save') + ' Save';
     if (added) {
       saveFly(btn);
@@ -7926,15 +8084,10 @@ async function saveSpot(editId) {
     '<div style="text-align:center"><div class="es-ico" id="spotAddedIco" style="margin-bottom:6px">' + ic(firstSpot ? 'pin-full' : 'glass-full') + '</div>' +
       '<h2 style="margin:0 0 8px">' + (firstSpot ? 'Your first spot is on the map! Rate it now?' : 'Spot added! Rate it now?') + '</h2>' +
       '<p style="font-size:14px;color:var(--muted);margin:0 0 14px">You know this place, so your review helps the next person decide.</p>' +
-      '<button class="btn-gold" style="width:100%" onclick="closeModal();goToReviewForm()">Rate it now</button>' +
+      '<button class="btn-gold" style="width:100%" onclick="closeModal();openRate(\'' + id + '\')">Rate it now</button>' +
       '<button class="btn-line" style="width:100%;margin-top:8px" onclick="closeModal()">Not now</button></div>',
   );
   if (firstSpot) playReward(document.querySelector('#spotAddedIco svg.ic'), 'firstSpot');
-}
-function goToReviewForm() {
-  const el = document.getElementById('reviewFormHead');
-  if (el)
-    el.scrollIntoView({ behavior: motionReduced() ? 'auto' : 'smooth', block: 'start' });
 }
 
 /* ── BADGES / QUESTS: progress display (used within the add/edit spot form) ── */
@@ -8891,7 +9044,7 @@ function joinResumeRun(tries) {
   map.setView([s.lat, s.lng], Math.max(map.getZoom(), 16), { animate: false });
   Promise.resolve(showDetail(s.id)).then(() => {
     if (r.kind === 'save' && !(cur.bookmarks || []).includes(s.id)) toggleBookmark(s.id);
-    else if (r.kind === 'rate' || r.kind === 'review') setTimeout(goToReviewForm, 350);
+    else if (r.kind === 'rate' || r.kind === 'review') openRate(s.id);
     else if (r.kind === 'photo') uploadPhoto(s.id);
     else if (r.kind === 'menuphoto') uploadMenuPhoto(s.id);
   });
@@ -10328,7 +10481,7 @@ function forfeitRate(id) {
     const s = byId(id);
     if (!s) return;
     if (typeof map !== 'undefined' && map && map.setView) map.setView([s.lat, s.lng], 16);
-    Promise.resolve(showDetail(id)).then(() => setTimeout(goToReviewForm, 350));
+    Promise.resolve(showDetail(id)).then(() => openRate(id));
   });
 }
 /* ── Invite friends (the menu item) ──
@@ -13817,7 +13970,13 @@ function districtStampIfNew(s, before, kind, delay) {
   const p = placeOf(s);
   if (!cur || !before || !p || before.has(p.id)) return;
   _stampP = new Promise((res) =>
-    setTimeout(() => showDistrictStamp(p, kind).then(res), motionReduced() ? 0 : delay || 0),
+    setTimeout(
+      () =>
+        rateScreenClosed()
+          .then(() => showDistrictStamp(p, kind))
+          .then(res),
+      motionReduced() ? 0 : delay || 0,
+    ),
   );
 }
 function showDistrictStamp(p, kind) {
@@ -16855,6 +17014,7 @@ async function badgeRewardHTML(id) {
 }
 async function showBadgeToast(b) {
   await _stampP; // a New place stamp plays first
+  await rateScreenClosed();
   const capH = await badgeRewardHTML(b.id);
   return new Promise((res) => {
     const old = document.getElementById('badgeCard');
@@ -16887,6 +17047,7 @@ async function showBadgeToast(b) {
         res();
       }, 350);
     };
+    el._done = done;
     const hold = () => clearTimeout(timer);
     const go = () => (timer = setTimeout(done, 4500));
     const how = el.querySelector('.badge-card-how');
@@ -17733,7 +17894,7 @@ function showHelp() {
       s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. On a phone, <b>Drop a pin</b> has a search box too: type an address or place name (accents optional) and pick it from the list. Spots can only be added in Vietnam. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
       s(ic('nonla-full') + ' Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
       s(ic('hours-full') + ' Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
-      s(ic('review-full') + ' Reviews & ratings', 'Open a spot and scroll to “Add your review.” Rate it across categories (beer, food, atmosphere, cleanliness, service) and add a comment if you’re signed in. You can mark other people’s reviews as ' + ic('helpful-full') + ' Helpful and reply to them.') +
+      s(ic('review-full') + ' Reviews & ratings', 'Open a spot and tap <b>Rate</b> (you need a free account). Rate the beer, the food or both: one rating of any kind is enough to post. Atmosphere, cleanliness and service are there too, and you can add a few words or a photo. Tap the same glass again to take it back. To change your rating later, tap <b>Your rating</b>. You can mark other people’s reviews as ' + ic('helpful-full') + ' Helpful and reply to them.') +
       s(ic('photos-full') + ' Photos', 'On a spot, tap “Add photo” to upload one. Photos are automatically shrunk so they load fast and save space. Tap ' + ic('like-full') + ' to like a photo.') +
       s(ic('photos-full') + ' Menus', 'The Menu tab on a spot shows photos of its menu, newest first, with the day each was added. One over six months old is marked “May be out of date”. Tap “Add a menu photo” to add one. Put a photo in the wrong tab? Open it and tap “Move to Menu” or “Move to Photos”.') +
       s(ic('hours-full') + ' Check-ins & freshness', 'Sitting at a spot? Tap <b>' + ic('confirm') + ' Check in</b> to confirm it’s still open. You need to be nearby for it to count. Each spot shows when it was “last checked in,” so everyone can trust the info is fresh.') +
@@ -18083,6 +18244,12 @@ window.addEventListener('popstate', function () {
   if (modalEl) {
     // Only the modal goes away — whatever view was open underneath is untouched.
     modalRemove();
+    _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+    return;
+  }
+  // Back from the rating screen to the spot underneath.
+  if (_popped && _popped.indexOf('rate:') === 0) {
+    closeRateUI();
     _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
     return;
   }

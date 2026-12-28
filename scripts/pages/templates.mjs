@@ -169,7 +169,7 @@ function describe(v, ctx) {
   if (about) bits.push(/[.!?]$/.test(about) ? about : about + '.');
   else bits.push(`${v.title} is a bia hơi in ${placeName(v, ctx)}.`);
   if (s.price_per_glass) bits.push(`${s.price_per_glass} a glass.`);
-  if (v.ratingCount) bits.push(`Rated ${v.avg.toFixed(1)} from ${v.ratingCount} review${v.ratingCount === 1 ? '' : 's'}.`);
+  if (v.ratingCount) bits.push(`Rated ${v.avg.toFixed(1)} from ${v.ratingCount} rating${v.ratingCount === 1 ? '' : 's'}.`);
   if (hoursText(s)) bits.push(`Open ${hoursText(s)}.`);
   if (s.vibes.length) bits.push(s.vibes.slice(0, 3).join(', ') + '.');
   bits.push('Photos, ratings and directions on Bác Hơi.', 'On Bác Hơi, Vietnam’s bia hơi map.', 'Bia hơi in ' + v.placeShort + '.');
@@ -222,7 +222,7 @@ export function spotPage(v, ctx) {
     : `<div class="hero-ph" aria-hidden="true"><img src="/icon-192.png" alt="" width="96" height="96"></div>`;
 
   const rating = v.avg
-    ? `<span class="score-n">${v.avg.toFixed(1)}${ic('glass-full')}</span><span class="score-t">${v.reviewCount} review${v.reviewCount === 1 ? '' : 's'}<br>Rated by people who drink here</span>`
+    ? `<span class="score-n">${v.avg.toFixed(1)}${ic('glass-full')}</span><span class="score-t">${v.ratingCount === 1 ? '1 rating so far' : v.ratingCount + ' ratings'}<br>Rated by people who drink here</span>`
     : `<span class="score-t"><b style="color:var(--ink)">No ratings yet</b><br>Been here? Rate it in Bác Hơi</span>`;
 
   const facts = [
@@ -445,7 +445,7 @@ ${nearHTML}
           ],
         }
       : {}),
-    ...(v.ratingCount && v.avg
+    ...(v.starsOk && v.ratingCount && v.avg
       ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: +v.avg.toFixed(1), reviewCount: v.ratingCount, bestRating: 5, worstRating: 1 } }
       : {}),
   };
@@ -474,7 +474,7 @@ const rowMeta = (v) =>
   [v.avg ? v.ratingCount + ' rating' + (v.ratingCount === 1 ? '' : 's') : 'No ratings yet', v.s.price_per_glass, v.s.nickname ? v.s.name : '']
     .filter(Boolean)
     .join(' · ');
-const byRank = (a, b) => (b.s.status === 'active') - (a.s.status === 'active') || b.avg - a.avg || a.title.localeCompare(b.title);
+const byRank = (a, b) => (b.s.status === 'active') - (a.s.status === 'active') || b.rankAvg - a.rankAvg || a.title.localeCompare(b.title);
 const nSpots = (n) => n + ' spot' + (n === 1 ? '' : 's');
 
 export function placePage(p, ctx) {
