@@ -235,6 +235,19 @@ header h1 {
   letter-spacing: 0.2px;
   font-weight: 800;
 }
+/* The logo and name: one link home (keyboard and screen readers too). */
+.logo-home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--r-sm);
+}
+.logo-home:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
 header .logo {
   height: 30px;
   width: 30px;
@@ -5676,14 +5689,6 @@ html.drawer-on .drawer-scrim {
   line-height: 1.4;
   color: var(--mn-note);
 }
-.dr-sec {
-  margin: 14px 0 2px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  color: var(--mn-muted);
-}
 .dr-item {
   display: flex;
   align-items: center;
@@ -5764,7 +5769,6 @@ html.drawer-on .drawer-scrim {
 }
 /* Follow-through: the rows trail the app's slide, one after another. */
 .drawer .dr-head,
-.drawer .dr-sec,
 .drawer .dr-item,
 .drawer .dr-row,
 .drawer .dr-foot {
@@ -5773,7 +5777,6 @@ html.drawer-on .drawer-scrim {
   transition: opacity var(--t-exit) var(--ease-in), transform var(--t-exit) var(--ease-in);
 }
 html.drawer-on .drawer .dr-head,
-html.drawer-on .drawer .dr-sec,
 html.drawer-on .drawer .dr-item,
 html.drawer-on .drawer .dr-row,
 html.drawer-on .drawer .dr-foot {
@@ -7821,7 +7824,7 @@ img.av-img {
   color: var(--muted);
 }
 
-/* ── Menu: Dark mode at the top, and sections that fold ──
+/* ── Menu: one short list ──
    Colours are the menu's own (--mn-*), set for each theme. */
 .dr-item.dr-dark {
   margin: 2px 0 4px;
@@ -7832,80 +7835,61 @@ img.av-img {
 .dr-item.dr-dark:focus-visible {
   background: var(--mn-raised-hover);
 }
-button.dr-sec {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* Your picture and name: one button to your profile. */
+button.dr-me {
   width: 100%;
-  min-height: 40px;
-  margin: 10px 0 0;
-  padding: 8px 6px;
+  padding: 6px;
   background: none;
   border: none;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   box-shadow: none;
   text-align: left;
   font-family: inherit;
+  color: inherit;
   cursor: pointer;
 }
-button.dr-sec:hover,
-button.dr-sec:focus-visible {
+button.dr-me:hover,
+button.dr-me:focus-visible {
   background: var(--mn-hover);
-  color: var(--mn-sec-hover);
 }
-.dr-sec-n {
+.dr-me .dr-name {
+  display: block;
+  white-space: nowrap;
+}
+.dr-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mn-note);
+}
+/* The "new" dot (Discover, Lost spots): lost spots you haven't seen. */
+.dr-dot,
+.dr-dot-sr {
   display: none;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  box-sizing: border-box;
-  border-radius: var(--r-pill);
-  align-items: center;
-  justify-content: center;
-  background: var(--mn-chip);
-  color: var(--mn-chip-ink);
-  font-size: 10.5px;
-  letter-spacing: 0;
 }
-.dr-sec[aria-expanded='false'] .dr-sec-n {
-  display: inline-flex;
+.has-new {
+  position: relative; /* holds the hidden ", new" for screen readers */
 }
-.dr-sec-dot {
-  display: none;
+.has-new > .dr-dot {
+  display: inline-block;
+  flex-shrink: 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--red);
 }
-.dr-sec-new {
-  display: none;
-}
-.dr-sec.has-new[aria-expanded='false'] .dr-sec-dot {
-  display: inline-block;
-}
-/* "new", read out by screen readers only */
-.dr-sec.has-new[aria-expanded='false'] .dr-sec-new {
+.has-new > .dr-dot-sr {
   display: block;
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
-.dr-sec .dr-chev {
-  width: 16px;
-  height: 16px;
-  margin-left: auto;
-  color: var(--mn-chev);
-  transition: transform var(--t-state) var(--ease);
+/* On dark cards the red is too dim; the brighter red of the Latest dot reads. */
+[data-theme='dark'] .has-new > .dr-dot {
+  background: #f0652a;
 }
-.dr-sec[aria-expanded='false'] .dr-chev {
-  transform: rotate(-90deg);
-}
-.dr-grp[hidden] {
-  display: none;
+.dr-item > .dr-count {
+  min-width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
 }
 
 /* Settings screens (Appearance, Privacy & account) in the side panel */
@@ -8009,6 +7993,198 @@ button.dr-sec:focus-visible {
 }
 .set-list + .set-note {
   margin-top: 12px;
+}
+
+/* ── Discover, Settings, Help & about: pages the menu opens ── */
+.hub-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 14px;
+}
+.hub-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+}
+.hub-title:focus {
+  outline: none;
+}
+.hub-x {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--mn-close);
+  color: var(--ink);
+  box-shadow: none;
+  cursor: pointer;
+}
+.hub-x .ic {
+  width: 18px;
+  height: 18px;
+}
+.hub-x:hover {
+  background: color-mix(in srgb, var(--ink) 14%, var(--card));
+}
+.hub-x:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+/* A settings screen opened on its own: Close at the top right, by its title. */
+.panel.has-x {
+  position: relative;
+}
+.hub-x-abs {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+}
+.panel.has-x > .set-title {
+  padding-right: 52px;
+  margin-top: 8px;
+}
+.hub .set-list {
+  margin-top: 0;
+}
+.hub-sec {
+  margin: 20px 4px 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+/* Rows that are links (the guides, All spots) look like the others. */
+a.set-item {
+  box-sizing: border-box;
+  color: var(--ink);
+  text-decoration: none;
+}
+.set-item .hub-meta {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+/* The grey lines stay readable on the hover colour (dark mode). */
+.set-item:hover .set-item-txt span,
+.set-item:focus-visible .set-item-txt span,
+.set-item:hover .hub-meta,
+.set-item:focus-visible .hub-meta {
+  color: color-mix(in srgb, var(--ink) 78%, transparent);
+}
+/* Switches on these pages: the menu's switch colours, which read on a card. */
+.set-item .dm-switch {
+  background: var(--mn-switch-off);
+}
+.set-item .dm-switch.on {
+  background: var(--mn-switch-on);
+}
+.set-item:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+/* Help & about: questions that open one at a time. */
+.hq {
+  border-bottom: 1px solid var(--line);
+}
+.hq:last-child {
+  border-bottom: none;
+}
+.hq-q {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px 10px 16px;
+  box-sizing: border-box;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.hq-q::-webkit-details-marker {
+  display: none;
+}
+.hq-q > span {
+  flex: 1;
+  min-width: 0;
+}
+.hq-q:hover,
+.hq-q:focus-visible {
+  background: var(--tint-gold);
+}
+.hq-q:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.hq-chev {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform var(--t-state) var(--ease);
+}
+.hq[open] .hq-chev {
+  transform: rotate(90deg);
+}
+.hq-a {
+  padding: 0 16px 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.hq-a p {
+  margin: 0;
+}
+.hq-a a {
+  color: var(--tone-gold);
+  font-weight: 600;
+}
+.hq-a .inst-why {
+  margin: 0 0 8px;
+}
+.help-contact {
+  margin: 16px 4px 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.help-contact a {
+  color: var(--tone-gold);
+  font-weight: 700;
+}
+.help-links {
+  margin: 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.help-link {
+  padding: 2px 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  font: inherit;
+  color: var(--tone-gold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Your own profile: Badges & quests and Wrapped, near the top. */
+.prof-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.prof-quick button {
+  flex: 1 1 140px;
+  justify-content: center;
 }
 
 /* ── Places: the Where chip, the Where picker, the Place field, New places ── */

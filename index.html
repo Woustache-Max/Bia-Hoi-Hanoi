@@ -128,9 +128,7 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
 <div id="app">
   <div class="drawer-scrim" id="drawerScrim" onclick="closeDrawer()"></div>
   <header>
-    <div id="logoWrap" style="position:relative;display:flex;align-items:center">
-      <img class="logo" src="icon-192.png" alt="Bác Hơi, home" onclick="goHome()" style="cursor:pointer"><h1 onclick="goHome()" style="cursor:pointer;margin:0 0 0 10px">Bác Hơi</h1>
-    </div>
+    <h1 id="logoWrap"><a class="logo-home" href="/" onclick="goHome();return false" aria-label="Bác Hơi, home"><img class="logo" src="icon-192.png" alt=""><span>Bác Hơi</span></a></h1>
     <span class="spacer"></span>
     <button type="button" class="hdr-round" id="hdrRandom" onclick="surpriseSpot()" aria-label="Random spot" title="Random spot: picks one on your screen"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-random"/></svg></button>
     <button id="headerAddBtn" class="btn-gold btn-sm" onclick="startAdd()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-addspot-full"/></svg> Add spot</button>

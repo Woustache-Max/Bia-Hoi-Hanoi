@@ -233,7 +233,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.52.0';
+const APP_VERSION = '0.53.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -1507,7 +1507,8 @@ function updateBell() {
   if (dot) dot.style.display = n ? 'block' : 'none';
   const mc = document.getElementById('menuNotifCount');
   if (mc) {
-    mc.textContent = n ? (n > 9 ? '9+' : n) + ' new' : '';
+    // The number alone, as in the menu's design; screen readers hear "3 new".
+    mc.innerHTML = n ? (n > 9 ? '9+' : n) + '<span class="sr-only"> new</span>' : '';
     mc.style.display = n ? 'inline-flex' : 'none';
   }
   menuDots();
@@ -5724,7 +5725,7 @@ async function showFeaturedLists() {
     if (_tb) _tb.style.display = 'none';
   }
   document.getElementById('sidebarBody').innerHTML =
-    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' ' + backLbl('All spots') + '</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
   let lists = [];
   try {
     const { data } = await db
@@ -5735,7 +5736,7 @@ async function showFeaturedLists() {
     lists = data || [];
   } catch (e) {}
   const head =
-    '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><h2 style="margin:4px 0 10px">' + ic('featured-full') + ' Featured Lists</h2>';
+    '<span class="back" onclick="bhBack()">' + ic('back') + ' ' + backLbl('All spots') + '</span><h2 style="margin:4px 0 10px">' + ic('featured-full') + ' Featured Lists</h2>';
   const body = lists.length
     ? lists.map(listCardHTML).join('')
     : '<div class="txt-muted" style="padding:12px 2px">No featured lists yet. Check back soon!</div>';
@@ -8911,6 +8912,7 @@ async function showProfile(uid) {
         ${isOwn ? '<button class="vote" style="font-size:11px;margin-top:4px" onclick="editUsername()">' + ic('edit') + ' Edit name</button>' : '<div class="prof-acts"><button class="' + (_isF ? 'btn-line' : 'btn-gold') + ' btn-sm" onclick="toggleFollow(\'' + uid + '\')">' + (_isF ? ic('confirm') + ' Following' : ic('invite') + ' Follow') + '</button><button class="btn-line btn-sm prof-more" aria-label="More options" onclick="profileMoreMenu(\'' + uid + '\')">' + ic('more') + '</button></div>'}
       </div>
     </div>
+    ${isOwn ? '<div class="prof-quick"><button type="button" class="btn-line btn-sm" onclick="showQuests()">' + ic('cap') + ' Badges &amp; quests</button><button type="button" class="btn-line btn-sm" onclick="showWrapped()">' + ic('wrapped') + ' Bia Hơi Wrapped</button></div>' : ''}
     ${u.bio || isOwn ? `<div style="margin:0 0 8px;font-size:13px;line-height:1.5">${u.bio ? esc(u.bio) : '<span style="color:var(--muted)">No bio yet.</span>'}${isOwn ? ' <button class="vote" style="font-size:11px" onclick="editBio()" aria-label="Edit bio">' + ic('edit') + '</button>' : ''}</div>` : ''}
     ${isOwn && hasCrownTitle(u) ? crownPickerHTML(u) : ''}
     <div class="factbox">
@@ -9792,8 +9794,8 @@ async function logout() {
 }
 
 /* ── MENU: the push-over drawer ──
-   The avatar (top right) opens one menu for everything, grouped as You, Explore,
-   Bác Hơi and Settings. The app slides left, shrinks and tilts to reveal it on
+   The avatar (top right) opens one short menu; Discover, Settings and Help &
+   about hold the rest. The app slides left, shrinks and tilts to reveal it on
    the right. Back, Escape, ✕ or a tap on the app closes it. */
 /* Members without a photo get one of these pictures instead of their initial
    (an initial in a circle could read as a button: an X looked like Close).
@@ -9890,14 +9892,16 @@ function setUserLabel() {
   renderDrawerIfOpen();
   updateBell();
 }
-function drawerItem(icon, label, action, extra) {
+// id: for rows the menu updates in place (the Discover dot, the unread number).
+function drawerItem(icon, label, action, extra, id) {
   return (
-    '<button type="button" class="dr-item" onclick="drawerGo(function(){' +
+    '<button type="button" class="dr-item"' +
+    (id ? ' id="' + id + '"' : '') +
+    ' onclick="drawerGo(function(){' +
     action +
     '})">' +
-    // Help, About and Blocked people hold a "?", an "i" or a slash inside a full
-    // glass. Lines are gold in the menu, so the mark is drawn in the menu colour,
-    // cut out of the beer.
+    // Help and Admin hold a "?" or a mark inside a full glass. Lines are gold in
+    // the menu, so the mark is drawn in the menu colour, cut out of the beer.
     ic(icon, ['help', 'info', 'blocked'].includes(icon) ? 'ic-cut' : '') +
     '<span class="dr-lbl">' +
     label +
@@ -9906,63 +9910,29 @@ function drawerItem(icon, label, action, extra) {
     '</button>'
   );
 }
-/* ── Menu sections ──
-   Each heading (You, Explore, Bác Hơi, Settings) opens and closes its section.
-   You and Explore start open, Bác Hơi and Settings closed; each person's choice
-   is remembered on this device, like Animations. A closed section shows how many
-   items it holds, and a dot when something inside is new. Closed items are
-   hidden, so Tab skips them. */
-const MENU_SECS_KEY = 'bhMenuSecs';
-const MENU_SECS_DEFAULT = { you: true, explore: true, bachoi: false, settings: false };
-function menuSecsSaved() {
-  try {
-    const v = JSON.parse(localStorage.getItem(MENU_SECS_KEY) || '{}');
-    return v && typeof v === 'object' ? v : {};
-  } catch (e) {
-    return {};
-  }
-}
-function menuSecOpen(k) {
-  const v = menuSecsSaved();
-  return typeof v[k] === 'boolean' ? v[k] : MENU_SECS_DEFAULT[k];
-}
-function toggleMenuSec(k) {
-  const open = !menuSecOpen(k);
-  const v = menuSecsSaved();
-  v[k] = open;
-  try {
-    localStorage.setItem(MENU_SECS_KEY, JSON.stringify(v));
-  } catch (e) {}
-  const b = document.getElementById('drSec_' + k),
-    g = document.getElementById('drGrp_' + k);
-  if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (g) g.hidden = !open;
-  menuDots();
-}
-// A section heading and its items; nothing when it has no items.
-function drawerSection(k, title, items) {
-  if (!items.length) return '';
-  const open = menuSecOpen(k);
-  return (
-    '<button type="button" class="dr-sec" id="drSec_' + k + '" aria-expanded="' + open + '" aria-controls="drGrp_' + k + '" onclick="toggleMenuSec(\'' + k + '\')">' +
-    '<span class="dr-sec-t">' + title + '</span>' +
-    '<span class="dr-sec-n" aria-hidden="true">' + items.length + '</span>' +
-    '<span class="dr-sec-dot" aria-hidden="true"></span><span class="dr-sec-new">, new</span>' +
-    ic('down', 'dr-chev') +
-    '</button><div class="dr-grp" id="drGrp_' + k + '" role="group" aria-labelledby="drSec_' + k + '"' + (open ? '' : ' hidden') + '>' +
-    items.join('') +
-    '</div>'
-  );
-}
-// The dot on a closed section's heading: unread notifications (You), and lost
-// spots added since you last opened Lost spots (Explore).
+/* ── The menu: one short list, nothing folds ──
+   Signed in: your picture and name (opens your profile), Dark mode, Admin panel
+   for admins, Notifications, My lists, Discover, Invite friends, Settings,
+   Install app until it's installed, Help & about. Signed out: Join free and
+   Sign in, then Dark mode, Discover, Invite friends, Settings, Install app,
+   Help & about. The rest lives on the Discover, Settings and Help pages. */
+// The menu used to fold into sections, remembered on the device. That setting
+// is no longer read; this clears it from phones that still have it.
+try {
+  localStorage.removeItem('bhMenuSecs');
+} catch (e) {}
+// The red dot on Discover (and on Lost spots inside it): lost spots added since
+// you last opened Lost spots. Unread notifications show as a number.
 function menuDots() {
-  const set = (k, on) => {
-    const b = document.getElementById('drSec_' + k);
-    if (b) b.classList.toggle('has-new', !!on);
-  };
-  set('you', cur && unreadCount() > 0);
-  set('explore', lostNewCount() > 0);
+  const on = lostNewCount() > 0;
+  ['drDiscover', 'dcLost'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('has-new', on);
+  });
+}
+// A dot read out as "new" by screen readers.
+function newDotHTML() {
+  return '<span class="dr-dot" aria-hidden="true"></span><span class="sr-only dr-dot-sr">, new</span>';
 }
 const LOST_SEEN_KEY = 'bhLostSeen';
 function lostIds() {
@@ -10011,19 +9981,16 @@ function renderDrawer() {
     '</button><div class="dr-panel">';
   if (cur)
     h +=
-      '<div class="dr-head">' +
+      '<button type="button" class="dr-head dr-me" onclick="drawerGo(function(){showProfile(cur.id)})">' +
       avatarHTML(cur, 'dr-av') +
-      '<div class="dr-who"><div class="dr-name">' +
+      '<span class="dr-who"><span class="dr-name">' +
       esc(cur.name) +
-      '</div>' +
-      rolePill(cur.role) +
-      '</div></div>';
+      '</span><span class="dr-sub">Profile and badges</span></span></button>';
   else
     h +=
       '<div class="dr-head dr-head-out"><div class="dr-who"><div class="dr-name">Bác Hơi</div><div class="dr-note">Create a free account to add spots, write reviews and save your favourites.</div>' +
       '<div class="dr-join"><button type="button" class="btn-gold btn-sm dr-signin" onclick="drawerGo(function(){openJoin(true)})">Join free</button>' +
       '<button type="button" class="btn-ghost btn-sm dr-signin" onclick="drawerGo(function(){openJoin(false)})">Sign in</button></div></div></div>';
-  // Dark mode first, above every section; then Admin, for admins.
   h +=
     '<button type="button" class="dr-item dr-dark" id="drDark" onclick="menuDarkToggle()" role="switch" aria-checked="' +
     dark +
@@ -10033,58 +10000,24 @@ function renderDrawer() {
     (dark ? ' on' : '') +
     '" id="dmSwitch" aria-hidden="true"></span></button>';
   if (admin) h += drawerItem('admin', 'Admin panel', 'openAdmin()');
-  const you = [],
-    explore = [],
-    bachoi = [],
-    settings = [];
-  if (cur) {
-    you.push(
-      drawerItem('bell', 'Notifications', 'openInbox()', '<span class="dr-count" id="menuNotifCount" style="display:none"></span>'),
-      drawerItem('profile', 'Profile', 'showProfile(cur.id)'),
-      drawerItem('cap', 'Badges &amp; quests', 'showQuests()'),
-      drawerItem('lists', 'My lists', 'showLists(cur.id)'),
-      drawerItem('wrapped', 'Bia Hơi Wrapped', 'showWrapped()'),
-    );
-  }
-  explore.push(drawerItem('home', 'Home', 'goHome()'), drawerItem('featured', 'Featured lists', 'showFeaturedLists()'));
-  if (cur) explore.push(drawerItem('leaderboard', 'Leaderboard', 'showLeaderboard()'));
-  explore.push(
-    drawerItem('candle', 'Lost spots', 'showLostSpots()', '<span class="dr-meta" id="archiveStat"></span>'),
-    drawerItem('games', 'Games', 'openGames()'),
-  );
-  bachoi.push(drawerItem('invite', 'Invite friends', 'inviteFriends()'));
-  if (window.bhCanInstall && window.bhCanInstall()) bachoi.push(drawerItem('install', itx('menu'), 'bhInstall()'));
-  bachoi.push(drawerItem('help', 'Help &amp; FAQ', 'showHelp()'), drawerItem('info', 'About', 'showAbout()'));
-  settings.push(drawerItem('motion', 'Appearance', 'showAppearance()'));
-  if (cur) {
-    const sug = distSuggestOn();
-    settings.push(
-      '<button type="button" class="dr-item" onclick="toggleDistSuggest()" role="switch" aria-checked="' +
-        sug +
-        '">' +
-        ic('areas') +
-        '<span class="dr-lbl">Area suggestions</span><span class="dm-switch' +
-        (sug ? ' on' : '') +
-        '" aria-hidden="true"></span></button>',
-      drawerItem('private', 'Privacy &amp; account', 'showPrivacyAccount()'),
-      drawerItem('signout', 'Sign out', 'logout()'),
-    );
-  }
+  if (cur)
+    h +=
+      drawerItem(
+        'bell',
+        'Notifications',
+        'openInbox()',
+        '<span class="dr-count" id="menuNotifCount" style="display:none"></span>',
+      ) + drawerItem('lists', 'My lists', 'showLists(cur.id)');
   h +=
-    drawerSection('you', 'You', you) +
-    drawerSection('explore', 'Explore', explore) +
-    drawerSection('bachoi', 'Bác Hơi', bachoi) +
-    drawerSection('settings', 'Settings', settings);
-  h +=
-    '<div class="dr-foot"><a href="/spots/">All spots</a><a href="/guide/what-is-bia-hoi/">What is bia hơi?</a><a href="/guide/how-to-order/">How to order</a><a onclick="drawerGo(showPrivacy)">Privacy</a><a onclick="drawerGo(showTerms)">Terms</a><span>Bác Hơi v' +
-    APP_VERSION +
-    '</span></div></div>';
+    drawerItem('featured', 'Discover', 'showDiscover()', newDotHTML(), 'drDiscover') +
+    drawerItem('invite', 'Invite friends', 'inviteFriends()') +
+    drawerItem('settings', 'Settings', 'showSettings()');
+  if (window.bhCanInstall && window.bhCanInstall()) h += drawerItem('install', itx('menu'), 'bhInstall()');
+  h += drawerItem('help', 'Help &amp; about', 'showHelp()');
+  h += '<div class="dr-foot"><span>Bác Hơi v' + APP_VERSION + '</span></div></div>';
   d.innerHTML = h;
   // Rows trail the panel in, one after another (styles.css, --i).
-  d.querySelectorAll('.dr-head, .dr-sec, .dr-item, .dr-row, .dr-foot').forEach((el, i) =>
-    el.style.setProperty('--i', Math.min(i, 14)),
-  );
-  updateArchiveStat();
+  d.querySelectorAll('.dr-head, .dr-item, .dr-foot').forEach((el, i) => el.style.setProperty('--i', Math.min(i, 14)));
   updateBell();
 }
 // Settings → Appearance: Animations and Layout, both kept on this device.
@@ -10121,6 +10054,240 @@ function showPrivacyAccount() {
       row('delete', 'Delete account', 'Delete your account and your data', 'showDeleteAccount()') +
       '</div><p class="set-note">How we use your data: <a onclick="showPrivacy()">Privacy Policy</a></p>',
   );
+}
+/* ── Discover, Settings, Help & about: pages the menu opens ──
+   Each opens in the side panel with its title and a Close button (back to the
+   map). A page opened from one of them shows "← Discover" (or Settings, Help &
+   about), and Back returns there before the map (the popstate handler). */
+const NAV_NAMES = {
+  discover: 'Discover',
+  settings: 'Settings',
+  help: 'Help & about',
+  'privacy-account': 'Privacy & account',
+};
+// The words on a page's Back link: the page underneath when it's one of the
+// above, else def.
+function backLbl(def) {
+  const under = _navStack[_navStack.length - 2] || '';
+  if (cur && under === 'profile:' + cur.id) return 'Your profile';
+  return NAV_NAMES[under] ? esc(NAV_NAMES[under]) : def;
+}
+// Close on these pages: straight back to the map, every page in between gone.
+function closePage() {
+  closeSidebar();
+  navTrim(_navStack.length);
+  renderList();
+}
+function hubPanel(sig, title, html) {
+  navPush(sig);
+  openSidebar();
+  const tb = document.querySelector('.toolbar');
+  if (tb) tb.style.display = 'none';
+  document.getElementById('sidebarBody').innerHTML =
+    '<div class="panel hub"><div class="hub-head"><h2 class="hub-title" tabindex="-1">' +
+    title +
+    '</h2><button type="button" class="hub-x" onclick="closePage()" aria-label="Close">' +
+    ic('close') +
+    '</button></div>' +
+    html +
+    '</div>';
+  document.getElementById('sidebar').scrollTop = 0;
+  // Keyboard and screen reader users land on the page they opened.
+  const t = document.querySelector('#sidebarBody .hub-title');
+  if (t) t.focus({ preventScroll: true });
+}
+// One row on these pages: a button (go: code to run) or a link (href). Optional:
+// id, meta (a short note before the arrow), dot (the "new" dot).
+function hubRowHTML(r) {
+  const inner =
+    ic(r.icon) +
+    '<span class="set-item-txt"><b>' +
+    r.t +
+    '</b><span>' +
+    r.sub +
+    '</span></span>' +
+    (r.meta ? '<span class="hub-meta">' + r.meta + '</span>' : '') +
+    (r.dot ? newDotHTML() : '') +
+    ic('next', 'set-item-go');
+  const id = r.id ? ' id="' + r.id + '"' : '';
+  return r.href
+    ? '<a class="set-item" href="' + r.href + '"' + id + '>' + inner + '</a>'
+    : '<button type="button" class="set-item"' + id + ' onclick="' + r.go + '">' + inner + '</button>';
+}
+/* Discover: groups of rows. To add a row, add an entry; show() hides it when it
+   returns false. Bia crawl and Help fill the map join the first group later. */
+const DISCOVER_GROUPS = [
+  {
+    rows: [
+      { icon: 'featured', t: 'Featured lists', sub: 'Hand-picked spots to try', go: 'showFeaturedLists()' },
+      {
+        icon: 'leaderboard',
+        t: 'Leaderboard',
+        sub: 'Who has added the most',
+        go: 'showLeaderboard()',
+        show: () => !!cur,
+      },
+      {
+        id: 'dcLost',
+        icon: 'candle',
+        t: 'Lost spots',
+        sub: 'Gone, not forgotten',
+        go: 'showLostSpots()',
+        meta: () => lostIds().length + ' lost',
+        dot: true,
+      },
+      { icon: 'games', t: 'Games', sub: 'For the table', go: 'openGames()' },
+    ],
+  },
+  {
+    title: 'New to bia hơi?',
+    rows: [
+      { icon: 'glass', t: 'What is bia hơi?', sub: 'The short story', href: '/guide/what-is-bia-hoi/' },
+      { icon: 'bowl', t: 'How to order', sub: 'Beer, food and the bill', href: '/guide/how-to-order/' },
+      { icon: 'pin', t: 'All spots', sub: 'The full list by area', href: '/spots/' },
+    ],
+  },
+];
+function showDiscover() {
+  const groups = DISCOVER_GROUPS.map((g) => {
+    const rows = g.rows
+      .filter((r) => !r.show || r.show())
+      .map((r) => hubRowHTML(Object.assign({}, r, { meta: r.meta ? r.meta() : '' })))
+      .join('');
+    if (!rows) return '';
+    return (g.title ? '<h3 class="hub-sec">' + esc(g.title) + '</h3>' : '') + '<div class="set-list">' + rows + '</div>';
+  }).join('');
+  hubPanel('discover', 'Discover', groups);
+  menuDots();
+}
+// Settings. Signed out, Appearance is all there is, so it opens straight away.
+function showSettings() {
+  if (!cur) return showAppearance();
+  const sug = distSuggestOn();
+  hubPanel(
+    'settings',
+    'Settings',
+    '<div class="set-list">' +
+      hubRowHTML({ icon: 'layout', t: 'Appearance', sub: 'Animations and layout', go: 'showAppearance()' }) +
+      '<button type="button" class="set-item" id="setSuggest" role="switch" aria-checked="' +
+      sug +
+      '" onclick="toggleDistSuggest()">' +
+      ic('areas') +
+      '<span class="set-item-txt"><b>Area suggestions</b><span>Areas you haven’t tried yet</span></span>' +
+      '<span class="dm-switch' +
+      (sug ? ' on' : '') +
+      '" aria-hidden="true"></span></button>' +
+      hubRowHTML({
+        icon: 'private',
+        t: 'Privacy &amp; account',
+        sub: 'Your data and blocked people',
+        go: 'showPrivacyAccount()',
+      }) +
+      hubRowHTML({ icon: 'signout', t: 'Sign out', sub: 'You can sign back in any time', go: 'settingsSignOut()' }) +
+      '</div>',
+  );
+}
+function settingsSignOut() {
+  closePage();
+  logout();
+}
+/* Help & about: eight questions that open one at a time, then how to reach us,
+   About, Terms and Privacy. The install answer shows the steps for this phone
+   and browser (the same steps as Install app). */
+const HELP_QA = [
+  [
+    'How do I add a spot?',
+    () =>
+      'Tap Add, find the place or drop a pin, type the name on the sign, then save it. You can also paste a Google Maps link. On Android, with Bác Hơi installed from Chrome, you can also tap Share in Google Maps and pick Bác Hơi.',
+  ],
+  [
+    'How do ratings work?',
+    () =>
+      'Tap Rate on a spot. Score the beer, the food or both, and anything else you noticed. You can change it any time.',
+  ],
+  [
+    'What does Hết bia mean?',
+    () =>
+      'The beer has run out for today. If it runs out while you are there, sign in, open the spot and mark it under “Has the beer run out here?” It clears at 6am, or when someone says the beer’s back.',
+  ],
+  [
+    'Why can’t I check in?',
+    () =>
+      'You need to be signed in and close to the spot, with location turned on for Bác Hơi. You can check in at the same spot once every 8 hours.',
+  ],
+  ['Something is wrong or closed?', () => 'Open the spot, tap More, then report it. We look at every report.'],
+  [
+    'How do I get badges?',
+    () => 'Add spots, rate, check in and add photos. Your profile shows what you have and what is next.',
+  ],
+  [
+    'How do I put it on my phone?',
+    () =>
+      '<p class="inst-why">' +
+      esc(itx('why')) +
+      '</p>' +
+      installStepsHTML(installEnv()) +
+      '<button type="button" class="inst-other" onclick="showInstall();installPicker()">' +
+      esc(itx('another')) +
+      '</button>',
+  ],
+  [
+    'How do I delete my account?',
+    () =>
+      cur
+        ? 'Settings, then Privacy &amp; account.'
+        : 'Sign in first, then go to Settings, Privacy &amp; account. Or use <a href="/delete-account/">bachoi.app/delete-account</a>.',
+  ],
+];
+function showHelp() {
+  hubPanel(
+    'help',
+    'Help &amp; about',
+    '<div class="set-list hq-list">' +
+      HELP_QA.map(
+        ([q, a], i) =>
+          '<details class="hq" ontoggle="helpOne(this)"><summary class="hq-q">' +
+          '<span>' +
+          q +
+          '</span>' +
+          ic('next', 'hq-chev') +
+          '</summary><div class="hq-a">' +
+          (i === 6 ? a() : '<p>' + a() + '</p>') +
+          '</div></details>',
+      ).join('') +
+      '</div>' +
+      '<p class="help-contact">Still stuck? <a href="mailto:contact@bachoi.app">contact@bachoi.app</a></p>' +
+      '<p class="help-links"><button type="button" class="help-link" onclick="showAbout()">About Bác Hơi</button> · ' +
+      '<button type="button" class="help-link" onclick="showTerms()">Terms</button> · ' +
+      '<button type="button" class="help-link" onclick="showPrivacy()">Privacy</button></p>',
+  );
+  installQR(); // on a computer, the install answer's QR code
+}
+// The "← Back" links in the side panel are drawn in many places as spans: each
+// one is made a button for the keyboard (Tab, Enter, Space) and screen readers.
+(function () {
+  const body = document.getElementById('sidebarBody');
+  if (!body || !window.MutationObserver) return;
+  new MutationObserver(() =>
+    body.querySelectorAll('span.back:not([role])').forEach((b) => {
+      b.setAttribute('role', 'button');
+      b.tabIndex = 0;
+    }),
+  ).observe(body, { childList: true });
+  body.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('span.back[role="button"]')) {
+      e.preventDefault();
+      t.click();
+    }
+  });
+})();
+// One question open at a time.
+function helpOne(d) {
+  if (!d.open) return;
+  document.querySelectorAll('#sidebarBody details.hq[open]').forEach((o) => {
+    if (o !== d) o.open = false;
+  });
 }
 function drawerIsOpen() {
   return document.documentElement.classList.contains('drawer-on');
@@ -10239,13 +10406,6 @@ function popHide(el, hide) {
   el._popT = setTimeout(done, cssMs('--t-state', 200) + 150);
 }
 /* ── ARCHIVE: lost spots, ghost pins ── */
-function updateArchiveStat() {
-  const el = document.getElementById('archiveStat');
-  if (!el) return;
-  const lost = spots.filter((s) => s.status === 'perm_closed').length;
-  el.textContent = lost + ' lost';
-  menuDots();
-}
 function toggleGhosts() {
   window._showGhosts = !window._showGhosts;
   try {
@@ -10271,7 +10431,7 @@ function ghostIcon() {
   });
 }
 function showLostSpots() {
-  lostMarkSeen(); // clears the dot on the menu's Explore heading
+  lostMarkSeen(); // clears the dot on Discover (in the menu) and on its Lost spots row
   navPush('lost');
   openSidebar();
   {
@@ -10283,7 +10443,7 @@ function showLostSpots() {
     .sort((a, b) => (b.closedAt || '').localeCompare(a.closedAt || ''));
   const body = document.getElementById('sidebarBody');
   let html =
-    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span>' +
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' ' + backLbl('All spots') + '</span>' +
     '<h2 style="margin:0 0 4px">' + ic('candle-full') + ' Lost spots</h2>' +
     '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Spots that have closed, kept here so they\'re never forgotten.</p>' +
     '<button type="button" class="ghost-toggle" id="ghostToggle" role="switch" aria-checked="' +
@@ -10728,7 +10888,9 @@ function gamesListRender() {
   );
   gmShow(
     '<div class="panel gm">' +
-      '<div class="gm-head"><button type="button" class="gm-backbtn" onclick="bhBack()" aria-label="Back">' + ic('back') + '</button>' +
+      '<div class="gm-head"><button type="button" class="gm-backbtn" onclick="bhBack()" aria-label="' +
+      (backLbl('') ? 'Back to ' + backLbl('') : 'Back') +
+      '">' + ic('back') + '</button>' +
       '<h2>Games at the Hơi</h2></div>' +
       '<p class="gm-sub">Table games for the whole table, whether you’re on beer, trà đá or Coke.</p>' +
       '<section class="gm-box">' +
@@ -14399,9 +14561,15 @@ const SUGGEST_MONTH = 30 * 24 * 3600 * 1000;
 function distSuggestOn() {
   return lsGet('bhDistSuggest') !== 'off';
 }
+// The switch on the Settings page.
 function toggleDistSuggest() {
   lsSet('bhDistSuggest', distSuggestOn() ? 'off' : null);
-  renderDrawer();
+  const b = document.getElementById('setSuggest');
+  if (!b) return;
+  const on = distSuggestOn();
+  b.setAttribute('aria-checked', on ? 'true' : 'false');
+  const sw = b.querySelector('.dm-switch');
+  if (sw) sw.classList.toggle('on', on);
 }
 async function distSuggestion() {
   if (!cur || !distSuggestOn()) return null;
@@ -14703,8 +14871,11 @@ function hideSplash() {
   }, wait);
 }
 window.hideSplash = hideSplash;
+// The logo: back to the map, every open page and its Back entry gone (on a
+// computer too, so a later Back doesn't bring one back).
 function goHome() {
-  closeSheet();
+  closeSidebar();
+  navTrim(_navStack.length);
   try {
     clearFilters();
   } catch (e) {}
@@ -14761,6 +14932,16 @@ function toggleFilters() {
   if (b) b.setAttribute('aria-expanded', open ? 'false' : 'true');
 }
 document.addEventListener('keydown', (e) => {
+  // Tab stays inside the open menu: past Help & about it goes round to Close.
+  if (e.key === 'Tab' && drawerIsOpen()) {
+    const f = [...document.querySelectorAll('#drawer button')].filter((x) => x.getClientRects().length);
+    const i = f.indexOf(document.activeElement);
+    if (i === -1 || (!e.shiftKey && i === f.length - 1) || (e.shiftKey && i === 0)) {
+      e.preventDefault();
+      f[e.shiftKey ? f.length - 1 : 0].focus();
+    }
+    return;
+  }
   if (e.key !== 'Escape') return;
   if (drawerIsOpen()) {
     closeDrawer();
@@ -14811,8 +14992,8 @@ let adminData = { spots: [], users: [], reviews: [] };
 
 async function openAdmin() {
   if (!cur || cur.role !== 'admin') return;
+  closeModal(); // first: it would otherwise remove the Back entry added below
   navPush('admin');
-  closeModal();
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
   bg.id = 'modal';
@@ -17027,7 +17208,7 @@ async function showWrapped() {
     if (_tb) _tb.style.display = 'none';
   }
   document.getElementById('sidebarBody').innerHTML =
-    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading your Wrapped…</div></div>';
+    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' ' + backLbl('All spots') + '</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading your Wrapped…</div></div>';
 
   const st = await wrappedStats(cur.id);
   window._lastWrapped = st;
@@ -17048,7 +17229,7 @@ async function showWrapped() {
 
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel">' +
-    '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span>' +
+    '<span class="back" onclick="bhBack()">' + ic('back') + ' ' + backLbl('All spots') + '</span>' +
     '<h2 style="margin:4px 0 2px">' + ic('wrapped-full') + ' Your Bác Hơi Wrapped</h2>' +
     '<div style="font-size:12px;color:var(--muted);margin-bottom:14px">Member since ' +
     (st.memberSince || '–') +
@@ -17271,7 +17452,7 @@ async function showQuests() {
 
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel">' +
-    '<span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span>' +
+    '<span class="back" onclick="bhBack()">' + ic('back') + ' ' + backLbl('All spots') + '</span>' +
     '<h2 style="margin:0 0 4px">' + ic('cap') + ' Badges &amp; Quests</h2>' +
     '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">Explore Vietnam\'s bia hơi scene and earn badges</p>' +
     familyHTML +
@@ -17706,7 +17887,7 @@ async function showLeaderboard(tab = 'spots') {
     .join('');
 
   document.getElementById('sidebarBody').innerHTML = `<div class="panel">
-    <span class="back" onclick="bhBack()">${ic('back')} All spots</span>
+    <span class="back" onclick="bhBack()">${ic('back')} ${backLbl('All spots')}</span>
     <h2 style="margin:0 0 4px">${ic('leaderboard')} Leaderboard</h2>
     <p style="font-size:13px;color:var(--muted);margin:0 0 14px">Top contributors to Bác Hơi</p>
     <div class="lb-tabs">${tabBtns}</div>
@@ -17926,14 +18107,22 @@ async function unblockUser(uid) {
 function blockedError(error) {
   return !!error && /blocked/i.test(error.message || '');
 }
-// Opens a settings screen in the side panel, like a profile.
+// Opens a settings screen in the side panel, like a profile. Opened from another
+// page: "← Settings" (or Back). Opened on its own (Appearance, signed out, straight
+// from the menu): a Close button instead, like the Settings page.
 function settingsPanel(sig, html) {
   navPush(sig);
   openSidebar();
   const tb = document.querySelector('.toolbar');
   if (tb) tb.style.display = 'none';
+  const top = _navStack.length < 2;
   document.getElementById('sidebarBody').innerHTML =
-    '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' Back</span>' + html + '</div>';
+    '<div class="panel' +
+    (top
+      ? ' has-x"><button type="button" class="hub-x hub-x-abs" onclick="closePage()" aria-label="Close">' + ic('close') + '</button>'
+      : '"><span class="back" onclick="bhBack()">' + ic('back') + ' ' + backLbl('Back') + '</span>') +
+    html +
+    '</div>';
   document.getElementById('sidebar').scrollTop = 0;
 }
 // Settings → Blocked people.
@@ -17967,7 +18156,9 @@ async function showBlocked() {
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel"><span class="back" onclick="bhBack()">' +
     ic('back') +
-    ' Back</span><h2 class="set-title">Blocked people</h2>' +
+    ' ' +
+    backLbl('Back') +
+    '</span><h2 class="set-title">Blocked people</h2>' +
     '<p class="set-note">People you block can’t reply to or react to your posts, and you won’t see theirs. They aren’t told.</p>' +
     (rows ||
       emptyStateHTML({
@@ -18210,79 +18401,6 @@ function showAbout() {
       '<button class="btn-gold btn-sm" style="margin-top:10px" onclick="closeModal()">Close</button>' +
       '</div>',
   );
-}
-// Every badge, grouped as on the Quests screen, for Help.
-function badgeListHTML() {
-  const line = (b) =>
-    '<div class="help-badge">' + capHTML(b.id, 'earned', 1, 'cap-sm') + '<span><b>' + b.name + '</b>: ' + b.desc + '</span></div>';
-  const groups = BADGE_SECTIONS.map(([sec, label]) => [
-    label,
-    BADGES.filter((b) => b.sec === sec),
-  ]);
-  groups.push([ic('invite') + ' Invites & welcome', BADGES.filter((b) => !b.sec)]);
-  return groups
-    .filter(([, list]) => list.length)
-    .map(
-      ([label, list]) =>
-        '<div style="font-weight:700;margin:8px 0 2px">' + label + '</div>' +
-        list.map(line).join(''),
-    )
-    .join('');
-}
-function showHelp() {
-  const s = (t, b) =>
-    '<details style="border-bottom:1px solid var(--line)"><summary style="cursor:pointer;list-style:none;padding:11px 2px;font-weight:700;font-size:14px">' +
-    t +
-    '</summary><div style="font-size:13px;line-height:1.55;padding:0 2px 12px">' +
-    b +
-    '</div></details>';
-  modal(
-    '<div class="scroll-fade" style="max-height:78vh;overflow-y:auto;text-align:left;padding-right:4px">' +
-      '<h2 style="margin:0 0 4px">' + ic('help-full') + ' Help &amp; FAQ</h2>' +
-      '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Everything you can do on Bác Hơi. Tap a topic to expand.</p>' +
-      s(ic('info-full') + ' Getting started', 'Bác Hơi is a community map of Vietnam’s best bia hơi spots. Browse the map or the side list and tap a beer icon to open a spot. You can explore freely; you only need a free account to add spots, write reviews, or upload photos.') +
-      // The same steps as Install app in the menu, for this phone and browser.
-      s(
-        ic('install-full') + ' Install it on your phone',
-        '<p class="inst-why">' +
-          esc(itx('why')) +
-          '</p>' +
-          installStepsHTML(installEnv()) +
-          '<p class="inst-note">' +
-          itxHTML(itx('zaloTip')) +
-          '</p><button type="button" class="inst-other" onclick="showInstall();installPicker()">' +
-          esc(itx('another')) +
-          '</button>',
-      ) +
-      s(
-        ic('droppin') + ' Add a spot from Google Maps',
-        '<b>Android</b> (with Bác Hơi installed from Chrome): open the place in Google Maps, tap <b>Share</b>, then pick <b>Bác Hơi</b>. It opens at that place: the spot if it’s already on the map, or Add a spot with the pin and name filled in. Installed from another browser, Bác Hơi isn’t in the Share menu.<br><br><b>iPhone</b>: in Google Maps, tap <b>Share</b>, then <b>Copy</b>. Open Add a spot and paste the link in <b>Where is it?</b><br><br><b>Any phone or browser</b>: copy the Google Maps link and paste it into <b>Search</b>: it opens the spot, or Add a spot if it’s new. Many links only give the address: then check the pin is at the door before you confirm.',
-      ) +
-      s(ic('search-full') + ' Finding a spot', 'Use <b>Search</b> to find a place by name, nickname, area, street or vibe. Search works without Vietnamese accents: try “tay ho”, “west lake” or “old quarter”, and small typos are fine. Or use <b>' + ic('filters-full') + ' Filters</b> to narrow by vibe (you can pick several), rating, price, open-now, or verified-only. Spots without confirmed hours show at the end of open-now results, marked “Hours not confirmed”. Tap the <b>' + ic('pin-full') + ' Where</b> chip at the top of a list to pick a province or a place, like Cát Bà, Sa Pa or Tây Hồ: the lists and the map show only its spots, and the map moves there. Zoomed out, the map shows places instead of single pins: a gold circle with the number of spots in each province or place. Tap one to zoom in. Dashed circles are places with no spots yet: tap one to add the first. Type a street or address and <b>Places</b> appear under the spots: tap one to move the map there and see the nearest spots. <b>Nearby</b> draws a circle around you (500 m to 5 km, from the chip at the top) and sorts lists by distance; every spot stays on the map. Tap ' + ic('close') + ' on the chip to turn it off. The <b>shuffle</b> button at the top picks a surprise spot from whatever’s on your screen.') +
-      s(ic('addtolist') + ' Adding a spot', 'Tap <b>+ Add spot</b>, then type the street or place in <b>Where is it?</b> (accents optional), or paste a Google Maps link (short links from its Share button work too), or move the pin on the map. On a phone, <b>Drop a pin</b> has a search box too: type an address or place name (accents optional) and pick it from the list. Spots can only be added in Vietnam. Fill in the details: name, price per glass, hours, vibes, and a photo. Anyone can add a spot; new ones start “unverified” until confirmed by an active member or admin.') +
-      s(ic('nonla-full') + ' Nicknames', 'Many spots have a nickname, what regulars call them (like Flower Valley Hơi), as well as the name on the sign. The nickname shows first, with the sign name under it, and you can search for either. Know what people call a spot? Open it and tap <b>Suggest a nickname</b> under Good to know, or give someone else’s suggestion a +1. An admin checks suggestions, and if yours is used you’re credited as “Named by” on the spot. If you added the spot, you can set its nickname yourself in Edit.') +
-      s(ic('hours-full') + ' Opening hours', 'Some spots don’t have confirmed hours yet. Know them? Open the spot and tap <b>Suggest hours</b> under Good to know. An admin checks suggestions before they go on the map, and you get a thank-you when yours is used. If you added the spot, you can set the hours yourself.') +
-      s(ic('review-full') + ' Reviews & ratings', 'Open a spot and tap <b>Rate</b> (you need a free account). Rate the beer, the food or both: one rating of any kind is enough to post. Atmosphere, cleanliness and service are there too, and you can add a few words or a photo. Tap the same glass again to take it back. To change your rating later, tap <b>Your rating</b>. You can mark other people’s reviews as ' + ic('helpful-full') + ' Helpful and reply to them.') +
-      s(ic('photos-full') + ' Photos', 'On a spot, tap “Add photo” to upload one. Photos are automatically shrunk so they load fast and save space. Tap ' + ic('like-full') + ' to like a photo.') +
-      s(ic('photos-full') + ' Menus', 'The Menu tab on a spot shows photos of its menu, newest first, with the day each was added. One over six months old is marked “May be out of date”. Tap “Add a menu photo” to add one. Put a photo in the wrong tab? Open it and tap “Move to Menu” or “Move to Photos”.') +
-      s(ic('hours-full') + ' Check-ins & freshness', 'Sitting at a spot? Tap <b>' + ic('confirm') + ' Check in</b> to confirm it’s still open. You need to be nearby for it to count. Each spot shows when it was “last checked in,” so everyone can trust the info is fresh.') +
-      s(ic('blocked-full') + ' Hết bia (beer’s run out)', 'At a spot and the keg’s empty? Tap <b>Mark Hết bia</b> so nobody makes a wasted trip. Flagged spots leave “Open now” until someone taps <b>Beer’s back</b>, or until 6am Hanoi time. You need to be signed in and at the spot.') +
-      s(ic('community-full') + ' Following & the Latest feed', 'Open someone’s profile and tap <b>Follow</b>. The <b>Latest</b> feed has two tabs: <b>Everyone</b> (all recent activity) and <b>Following</b> (just people you follow). There’s no messaging: following is only for seeing each other’s contributions.') +
-      s(ic('awards-full') + ' Badges, Quests & Rewards', 'Earn badges for contributing: adding spots, writing reviews, checking in, uploading photos, exploring areas, and more. The ' + ic('cap-full') + ' Badges &amp; Quests screen shows your progress. The Bác Hơi Legend badge takes ' + LEGEND_GOAL + ' other badges; earning ' + HALL_OF_FAME_COUNT + ' (every badge except Keeper of the Candle) puts you in the Hall of Fame with a title of your choice. Some awards are monthly (Photo / Reviewer / Explorer of the Month), and winning one repeatedly unlocks a prestige tier. Only spots in Hanoi’s 12 urban areas count toward City-Wide and Deep in the Districts.') +
-      s(ic('cap-full') + ' All ' + BADGES.length + ' badges', badgeListHTML()) +
-      s(ic('key-full') + ' Account & levels', 'Sign up free with an email (you’ll confirm it via a link). New members start as <b>Newcomer</b> with a shorter review limit; write <b>2 reviews</b> to become <b>Active</b>, which unlocks full-length reviews and auto-verified spots. Forgot your password? Use “Forgot password?” on the sign-in screen.') +
-      s(ic('leaderboard-full') + ' Leaderboard', 'See the top contributors by spots added, reviews written, or helpful votes. Switch between <b>Everyone</b> and <b>Following</b> to compare with just the people you follow.') +
-      s(ic('save-full') + ' Saved spots', 'Tap ' + ic('save-full') + ' Save on any spot to bookmark it, then find your saved spots from the <b>Saved</b> button or your profile. Saving is for spots you want to keep; ' + ic('like-full') + ' Like is only for photos, to tell the photographer you enjoyed it.') +
-      s(ic('bell-full') + ' Notifications', 'The ' + ic('bell-full') + ' bell lights up when someone likes your photo, marks your review helpful, replies to you, verifies your spot, or follows you.') +
-      s(ic('candle-full') + ' Lost spots & the archive', 'When a spot closes for good it isn’t deleted. It moves to the <b>Lost spots</b> page (in the menu: tap your picture or ' + ic('menu') + ' at the top right) so it’s never forgotten. Think a spot might be closing? Flag it via a spot’s ' + ic('more') + ' More ' + ic('next') + ' Report. Turn on <b>ghost pins</b> on the Lost spots page to see closed spots faintly on the map.') +
-      s(ic('games-full') + ' Games & sharing', 'The menu (top right) has table games to play at the hơi (Một Hai Ba Dô, Horse Racing and more). Use ' + ic('invite-full') + ' <b>Invite friends</b> in the menu, or a spot’s Share button, to send friends a link or QR code. Signed in, Invite friends gives your own invite link, so friends who join from it count as your invites.') +
-      s(ic('dark-full') + ' Dark mode', 'Open the menu (tap your picture or ' + ic('menu') + ' at the top right) and use the <b>Dark mode</b> switch at the top. Animations and Layout are in Settings ' + ic('next') + ' Appearance.') +
-      s(ic('report-full') + ' Reporting & safety', 'See something wrong, like a closed spot, wrong location, or bad content? Open the spot ' + ic('next') + ' ' + ic('more') + ' More ' + ic('next') + ' Report. Bác Hơi is for adults of legal drinking age; please enjoy responsibly and never drink and drive.') +
-      s(ic('private-full') + ' Privacy', 'We only collect what’s needed to run the app, and we never sell your data. Read the full <a onclick="showPrivacy()" style="color:var(--gold-dark);cursor:pointer">Privacy Policy</a> and <a onclick="showTerms()" style="color:var(--gold-dark);cursor:pointer">Terms of Use</a>.') +
-      '<div style="margin-top:14px;text-align:right"><button class="btn-gold btn-sm" onclick="closeModal()">Close</button></div>' +
-      '</div>',
-  );
-  installQR(); // on a computer, the Install section's QR code
 }
 // webPath: the same text as a public web page (bachoi.app/terms/, /privacy/).
 function policyModal(title, updated, bodyHtml, webPath) {
@@ -18661,6 +18779,29 @@ window.addEventListener('popstate', function () {
   if (_popped && _popped.indexOf('game:') === 0 && _top === 'games') {
     _navSig = 'games';
     gamesListRender();
+    return;
+  }
+  // Back to Discover, Settings or Help & about from a page opened there (and to
+  // Featured lists, Leaderboard or Lost spots from one opened there), not to the map.
+  var _restore = {
+    discover: showDiscover,
+    settings: cur ? showSettings : null,
+    help: showHelp,
+    'featured-lists': showFeaturedLists,
+    leaderboard: function () {
+      showLeaderboard(window._lbTab || 'spots');
+    },
+    lost: showLostSpots,
+  }[_top];
+  if (_restore) {
+    _navSig = _top;
+    _restore();
+    return;
+  }
+  // Back from Badges & quests or Wrapped to your profile, where their buttons are.
+  if ((_popped === 'quests' || _popped === 'wrapped') && cur && _top === 'profile:' + cur.id) {
+    _navSig = _top;
+    showProfile(cur.id);
     return;
   }
   clearResume(); // the user chose to leave; the draft stays for when they return
