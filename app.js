@@ -18998,7 +18998,9 @@ function firstData() {
       if (settled || falling) return;
       falling = true;
       const c = await readSavedCopy();
-      if (settled) return; // the live data won meanwhile
+      // The live data came while the copy was on its way: it stays, and
+      // nothing below (the copy, or "nothing") may touch it.
+      if (settled) return;
       if (c) {
         applyCopy(c);
         finish('copy');
@@ -19015,7 +19017,10 @@ function firstData() {
           return fallBack();
         }
         clearTimeout(timer);
-        if (!settled && !falling) {
+        // Live data before start-up has settled wins, even while the copy is
+        // still on its way: fallBack sees settled after its await and stops
+        // there, so the copy can never overwrite it.
+        if (!settled) {
           applyLiveData(d);
           finish('live');
         } else liveGot(d);
@@ -19170,6 +19175,8 @@ async function dataRetry() {
       return;
     }
   }
+  // The live data may have come in meanwhile (this try, slow): nothing to say.
+  if (dataMode === 'live') return;
   showToast(esc(OFFLINE_MSG), 4000);
 }
 window.addEventListener('online', () => {
