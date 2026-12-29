@@ -10785,3 +10785,585 @@ html.lay-desk:not(.side-hidden) .nodata-card {
     padding: 3px 7px;
   }
 }
+
+/* ============================================================
+   MY CRAWLS: the crawl home, Add to a crawl, a saved crawl (up, down,
+   remove), It's closed, and the end. Raised cards are the menu's
+   (--mn-raised), so they follow dark mode.
+   ============================================================ */
+/* The spot page's second row: Save, Crawl, Share, More, the icon over the
+   word, so four fit at 320 px. */
+.sv-actions-2 .sv-btn.sv-btn-2 {
+  flex-direction: column;
+  gap: 3px;
+  height: 56px;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 13px;
+  line-height: 1.1;
+}
+.sv-actions-2 .sv-btn.sv-btn-2 .ic {
+  width: 20px;
+  height: 20px;
+}
+:where(html.lay-phone) #sidebar.cwsb.cwhome {
+  height: 88vh;
+  height: 88dvh;
+}
+.cw-head-t {
+  min-width: 0;
+}
+.cw-head-t .cw-sub {
+  margin-top: 4px;
+}
+.cw-big {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: var(--r-md);
+  font-size: 16px;
+  font-weight: 800;
+}
+.cw-big .ic {
+  width: 22px;
+  height: 22px;
+}
+.cw-head + .cw-big {
+  margin-top: 18px;
+}
+.cw-runcard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--tint-gold);
+  border: 1px solid var(--line-2);
+}
+.cw-runcard-t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.cw-runcard-t span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.cw-carry {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-md);
+  font-weight: 800;
+}
+.cw-sec {
+  margin: 24px 0 10px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.cw-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 14px 14px 14px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--mn-raised);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cw-card:hover {
+  background: var(--mn-raised-hover);
+}
+.cw-card:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+}
+.cw-card-t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.cw-card-t b {
+  font-size: 17px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.cw-card-sub {
+  font-size: 14px;
+  color: var(--muted);
+}
+.cw-card-done,
+.cw-card-priv {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tone-green);
+}
+.cw-card-priv {
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.cw-card-done .ic,
+.cw-card-priv .ic {
+  width: 16px;
+  height: 16px;
+}
+.cw-card-go {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+.cw-chain {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.cw-chain-n {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--nav-bg);
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--nav-bg);
+  font-size: 12px;
+  font-weight: 800;
+}
+[data-theme='dark'] .cw-chain-n,
+[data-theme='dark'] .cw-num {
+  border-color: #ece5d8;
+  color: #241b12;
+}
+.cw-chain-dots {
+  width: 12px;
+  height: 4px;
+  background: radial-gradient(circle, var(--muted) 1.5px, transparent 2px) 0 50% / 4px 4px repeat-x;
+}
+.cw-card.sk-card {
+  min-height: 74px;
+  cursor: default;
+}
+.cw-card .sk-line {
+  width: 60%;
+  height: 16px;
+}
+/* Add to a crawl, New crawl, Your crawl (the pencil), Save this crawl. */
+.cw-sheet-t {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.cw-sheet-sub {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.cw-addlist {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cw-addrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--mn-raised);
+}
+.cw-addrow-t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cw-addrow-t b {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.cw-addrow-t span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.cw-addbtn {
+  flex-shrink: 0;
+  min-width: 72px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--tone-gold);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cw-addbtn.on {
+  color: var(--tone-green);
+}
+.cw-addbtn[disabled] {
+  color: var(--muted);
+  cursor: default;
+}
+.cw-addbtn[aria-busy='true'] {
+  opacity: 0.6;
+}
+.cw-addbtn .ic {
+  width: 18px;
+  height: 18px;
+}
+.cw-addbtn:focus-visible,
+.cw-newbtn:focus-visible,
+.cw-ctl-b:focus-visible,
+.cw-hask:focus-visible,
+.cw-pencil:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+}
+.cw-newbtn {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--mn-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cw-newbtn .ic {
+  width: 22px;
+  height: 22px;
+}
+.cw-added-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.cw-added-head > div {
+  min-width: 0;
+}
+.cw-added-ic {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-top: 2px;
+}
+.cw-added .cw-added-head + .cw-big {
+  margin-top: 18px;
+}
+.cw-label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.cw-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.cw-input:focus {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 1px;
+}
+.cw-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  cursor: pointer;
+}
+.cw-switch-t {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cw-switch-t span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.cw-switch input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  position: relative;
+  width: 50px;
+  height: 30px;
+  margin: 0;
+  border-radius: var(--r-pill);
+  background: var(--mn-switch-off);
+  cursor: pointer;
+  transition: background var(--t-state) var(--ease);
+}
+.cw-switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--sh-sm);
+  transition: transform var(--t-state) var(--ease);
+}
+.cw-switch input:checked {
+  background: var(--mn-switch-on);
+}
+.cw-switch input:checked::after {
+  transform: translateX(20px);
+}
+.cw-switch input:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+}
+.cw-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border: 0;
+  background: none;
+  color: var(--tone-red);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cw-delete .ic {
+  width: 18px;
+  height: 18px;
+}
+.cw-sheet .btn-delete-forever.cw-big {
+  margin-top: 18px;
+  border: 1.5px solid var(--tone-red);
+  text-decoration: none;
+  font-size: 16px;
+}
+/* A saved crawl. */
+.cw-title > span {
+  overflow-wrap: anywhere;
+}
+.cw-pencil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px 0 -10px 2px;
+  vertical-align: middle;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.cw-pencil .ic {
+  width: 22px;
+  height: 22px;
+}
+.cw-vis {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.cw-vis .ic {
+  width: 16px;
+  height: 16px;
+}
+.cw-edit .cw-stop {
+  min-height: 64px;
+}
+.cw-ctl {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+}
+.cw-ctl-b {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.cw-ctl-b[disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+.cw-ctl-b .ic {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 374px) {
+  .cw-ctl {
+    gap: 4px;
+  }
+  .cw-ctl-b {
+    width: 40px;
+  }
+  .cw-edit .cw-stop {
+    gap: 8px;
+  }
+  .cw-edit .cw-num {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+}
+.cw-removed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  margin: 4px 0;
+  padding: 0 6px 0 14px;
+  border-radius: var(--r-md);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 14px;
+}
+.cw-removed span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cw-removed .add-link {
+  min-height: 44px;
+  padding: 0 10px;
+}
+.cw-note {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.cw-order {
+  display: block;
+  min-height: 44px;
+  margin: 8px auto 0;
+  font-size: 15px;
+}
+.cw-pickbtn {
+  margin-top: 14px;
+}
+.cw-foot > .cw-save,
+.cw-foot > .cw-share {
+  flex-grow: 1;
+}
+.cw-foot > button[disabled] {
+  opacity: 0.5;
+  box-shadow: none;
+  cursor: default;
+}
+/* Add a spot: on a spot's page while picking. */
+.cw-pickrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.cw-pickrow > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cw-pickrow .cw-big {
+  margin-top: 0;
+}
+.cw-pickrow .btn-line {
+  min-height: 44px;
+  padding: 0 14px;
+}
+/* The crawl's footer: Start the crawl, Save and Share on one line; on narrow
+   phones Start goes on its own line above the other two. */
+.cw-foot {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.cw-foot > button {
+  flex: 1 1 auto;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.cw-foot > .cw-go {
+  flex-grow: 1.5;
+}
+@media (max-width: 359px) {
+  .cw-foot:has(> :nth-child(3)) > .cw-go {
+    flex-basis: 100%;
+  }
+}
