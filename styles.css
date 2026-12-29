@@ -415,6 +415,7 @@ button {
   display: flex;
 }
 .search-wrap input.search {
+  font-family: inherit;
   flex: 1;
   width: 100%;
   padding-right: 28px;
@@ -512,6 +513,7 @@ button {
 }
 .filters select,
 .filters input {
+  font-family: inherit;
   padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
@@ -10750,4 +10752,36 @@ html.lay-desk:not(.side-hidden) .nodata-card {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
+}
+/* The hours chip at the top of a spot: the last hour, and closed by its hours
+   (a quieter grey than Closed for good). */
+.chip.chip-closing {
+  background: var(--tint-orange);
+  color: var(--tone-orange);
+}
+.chip.chip-shut {
+  background: var(--paper);
+  color: var(--muted);
+}
+/* A spot nobody has rated: one line with Rate instead of five empty rows. */
+.sv-norate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0 2px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.sv-actions-one .sv-btn {
+  flex: 1 1 auto;
+}
+/* Narrow phones (320 px): the hours chip, the price and Verified on one line. */
+@media (max-width: 360px) {
+  .sv-chips {
+    gap: 4px;
+  }
+  .sv-chips .chip {
+    padding: 3px 7px;
+  }
 }

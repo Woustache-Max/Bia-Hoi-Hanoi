@@ -1394,18 +1394,37 @@ function hetBiaLabel(s) {
         : Math.floor(min / 60) + ' hr ago';
   return 'Hết bia · ' + ago;
 }
-function isOpen(s) {
-  if (s.status !== 'active' || s.openH == null || s.closeH == null)
-    return false;
-  if (hetBiaActive(s)) return false;
-  const n = new Date(),
-    now = n.getHours() + n.getMinutes() / 60;
-  let o = +s.openH,
-    c = +s.closeH;
+// Hours since midnight on Hanoi's clock (always UTC+7), whatever clock the
+// phone is set to. Everything that says whether a place is open uses this:
+// the spot page, lists, the Open now filter, the pins and the Bia crawl.
+function hanoiClock(ms) {
+  const d = new Date(ms + 7 * 3600000);
+  return d.getUTCHours() + d.getUTCMinutes() / 60;
+}
+function hoursKnown(s) {
+  return !!s && s.openH != null && s.closeH != null && s.openH !== '' && s.closeH !== '';
+}
+// By its hours, at hour h on Hanoi's clock (h may run past 24): 'allday',
+// 'open', 'closing' (the last hour), 'closed', or null (no hours).
+// Hours can pass midnight (4pm to 2am); 0 to 24 is open all day.
+function hoursStateAt(s, h) {
+  if (!hoursKnown(s)) return null;
+  const o = +s.openH;
+  let c = +s.closeH;
   if (c <= o) c += 24;
-  let t = now;
+  if (c - o >= 24) return 'allday';
+  let t = ((h % 24) + 24) % 24;
   if (t < o) t += 24;
-  return t >= o && t < c;
+  if (t < o || t >= c) return 'closed';
+  return c - t <= 1 ? 'closing' : 'open';
+}
+function hoursState(s) {
+  return hoursStateAt(s, hanoiClock(Date.now()));
+}
+function isOpen(s) {
+  if (s.status !== 'active' || hetBiaActive(s)) return false;
+  const st = hoursState(s);
+  return st === 'allday' || st === 'open' || st === 'closing';
 }
 // An active spot with no hours set. "Open now" lists these last, labelled, rather
 // than hiding them (Hết bia still hides a spot).
@@ -2131,6 +2150,16 @@ function svRefreshHero(s) {
   );
   if (hero) hero.outerHTML = svGalleryHTML(s);
 }
+// By its hours, on Hanoi's clock: "Open until 11pm", "Closes at 11pm" in the
+// last hour, "Closed · opens 4pm", "Open all day". No hours: no chip.
+function hoursChipHTML(s) {
+  const st = hoursState(s);
+  if (st === 'allday') return '<span class="chip open">' + ic('opennow') + ' Open all day</span>';
+  if (st === 'open') return '<span class="chip open">' + ic('opennow') + ' Open until ' + fmtHr(s.closeH) + '</span>';
+  if (st === 'closing') return '<span class="chip chip-closing">' + ic('closing') + ' Closes at ' + fmtHr(s.closeH) + '</span>';
+  if (st === 'closed') return '<span class="chip chip-shut">Closed · opens ' + fmtHr(s.openH) + '</span>';
+  return '';
+}
 function svChipsHTML(s) {
   const stateChip =
     s.status === 'perm_closed'
@@ -2141,9 +2170,7 @@ function svChipsHTML(s) {
           ? '<span class="chip closed">Closed</span>'
           : hetBiaActive(s)
             ? '<span class="chip closed">' + ic('hetbia') + ' ' + hetBiaLabel(s) + '</span>'
-            : isOpen(s)
-              ? '<span class="chip open">' + ic('opennow') + ' Open now</span>'
-              : '';
+            : hoursChipHTML(s);
   // The saved copy doesn't say whether a spot is verified: no chip either way.
   const verified = s.saved
     ? ''
@@ -2189,6 +2216,16 @@ function rateLabel(s, long) {
 }
 // All five categories, always. An empty one says so rather than disappearing.
 function svRatingsHTML(s) {
+  if (!ratingCount(s))
+    return (
+      '<div class="sv-norate"><span>No ratings yet.' +
+      (canRateSpot(s) ? ' Been here?' : '') +
+      '</span>' +
+      (canRateSpot(s)
+        ? `<button type="button" class="btn-gold btn-sm" onclick="openRate('${s.id}')">${ic('glass')} Rate</button>`
+        : '') +
+      '</div>'
+    );
   // The saved copy keeps the Beer and Food scores; the others need live data.
   if (s.saved)
     return (
@@ -2231,6 +2268,7 @@ function spotViewHTML(s) {
   const copy = !!s.saved; // from the saved copy: no reviews, photos or check-ins to show
   const canVerify = canVerifySpot(s) && !s.verified && !copy;
   const rateOk = canRateSpot(s);
+  const ciOk = s.status === 'active'; // no Check in at a closed spot
   const cover =
     coverUrl(s) || (s.photos && s.photos.length ? s.photos[0].url : '');
   const coverIdx = s.photos
@@ -2292,9 +2330,9 @@ function spotViewHTML(s) {
       </div>
       ${svScoreHTML(s)}
       <div class="sv-chips">${svChipsHTML(s)}</div>
-      <div class="sv-actions${rateOk ? '' : ' sv-actions-two'}">
+      <div class="sv-actions${rateOk && ciOk ? '' : rateOk || ciOk ? ' sv-actions-two' : ' sv-actions-one'}">
         ${rateOk ? `<button type="button" class="sv-btn primary sv-btn-rate" onclick="openRate('${id}')">${ic('glass')} ${rateLabel(s)}</button>` : ''}
-        <button type="button" class="sv-btn sv-btn-checkin" onclick="checkIn('${id}')">${checkInLabel(id)}</button>
+        ${ciOk ? `<button type="button" class="sv-btn sv-btn-checkin" onclick="checkIn('${id}')">${checkInLabel(id)}</button>` : ''}
         <a class="sv-btn" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Directions</a>
       </div>
       <div class="sv-full-only">
@@ -2307,7 +2345,7 @@ function spotViewHTML(s) {
         ${s.address ? `<div class="sv-addr">${ic('pin')} <span>${esc(s.address)}</span></div>` : ''}
         ${s.desc ? `<div class="desc">${esc(s.desc)}</div>` : ''}
         ${hetBiaBoxHTML(s)}
-        ${!s.verified && !copy ? `<div class="hint-verify">Added anonymously, not yet verified.${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
+        ${!s.verified && !copy ? `<div class="hint-verify">${isPerson(s.createdBy) || isFormer(s.createdBy) ? 'Not verified yet.' : 'Added anonymously. Not verified yet.'}${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
         <section class="sv-sec"><h3 class="sv-stitle">Ratings</h3>${svRatingsHTML(s)}</section>
         <section class="sv-sec"><h3 class="sv-stitle">Good to know</h3>
           <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}${f[2] || ''}</div></div>`).join('')}</div>
@@ -9250,23 +9288,12 @@ function crawlKmText(km) {
   const m = km * 1000 * CRAWL_WALK_X;
   return m < 950 ? Math.max(50, Math.round(m / 50) * 50) + ' m' : (m / 1000).toFixed(1) + ' km';
 }
-// Hours since midnight on Hanoi's clock (always UTC+7).
-function hanoiClock(ms) {
-  const d = new Date(ms + 7 * 3600000);
-  return d.getUTCHours() + d.getUTCMinutes() / 60;
-}
-function crawlHoursKnown(s) {
-  return s.openH != null && s.closeH != null && s.openH !== '' && s.closeH !== '';
-}
-// Open at hour h (since today's midnight, so it can be past 24)? null: hours unknown.
+const crawlHoursKnown = hoursKnown;
+// Open at hour h (since today's midnight, so it can be past 24)? null: hours
+// unknown. The same rule as everywhere else (hoursStateAt).
 function crawlOpenAt(s, h) {
-  if (!crawlHoursKnown(s)) return null;
-  const o = +s.openH;
-  let c = +s.closeH;
-  if (c <= o) c += 24;
-  let t = ((h % 24) + 24) % 24;
-  if (t < o) t += 24;
-  return t >= o && t < c;
+  const st = hoursStateAt(s, h);
+  return st === null ? null : st !== 'closed';
 }
 // Can be a stop at all: open for business, not Hết bia, on the map.
 function crawlUsable(s) {
@@ -9717,6 +9744,46 @@ function crawlRestore() {
 }
 
 /* ── The map: numbered pins and a dotted line ── */
+// Points ([x, y] on screen) closer than gap pushed apart, each pair half each
+// way, until every one has its room. Two at the same place go side by side.
+// Shared by the crawl map and the crawl's picture.
+function nudgeApart(pts, gap) {
+  for (let round = 0; round < 30; round++)
+    for (let i = 0; i < pts.length; i++)
+      for (let j = i + 1; j < pts.length; j++) {
+        let dx = pts[j][0] - pts[i][0],
+          dy = pts[j][1] - pts[i][1];
+        const d = Math.hypot(dx, dy);
+        if (d >= gap) continue;
+        if (d < 0.5) {
+          dx = 1;
+          dy = 0;
+        }
+        const n = Math.hypot(dx, dy),
+          push = (gap - d) / 2;
+        pts[i][0] -= (dx / n) * push;
+        pts[i][1] -= (dy / n) * push;
+        pts[j][0] += (dx / n) * push;
+        pts[j][1] += (dy / n) * push;
+      }
+  return pts;
+}
+// The crawl's pins and line, moved apart on screen at every zoom so two stops
+// close together never hide each other's number (as the shared picture does).
+let _cwMarks = null,
+  _cwLine = null;
+const CRAWL_PIN_GAP = 42; // a 34 px pin, or the 42 px one of the stop you're at
+function crawlSpread() {
+  if (!_cwLayer || !_cwMarks || !_cwMarks.length) return;
+  const pts = _cwMarks.map((x) => {
+    const q = map.latLngToLayerPoint([x.lat, x.lng]);
+    return [q.x, q.y];
+  });
+  nudgeApart(pts, CRAWL_PIN_GAP);
+  const ll = pts.map((q) => map.layerPointToLatLng(L.point(q[0], q[1])));
+  _cwMarks.forEach((x, i) => x.m.setLatLng(ll[i]));
+  if (_cwLine) _cwLine.setLatLngs(ll);
+}
 function crawlMapDraw(ids, o) {
   crawlMapOff();
   // The other pins step aside (hidden, not taken off: a spot opened from the
@@ -9729,13 +9796,14 @@ function crawlMapDraw(ids, o) {
     const s = byId(id);
     if (s) line.push([s.lat, s.lng]);
   });
-  L.polyline(line, { className: 'cw-line', weight: 4, dashArray: '1 9', lineCap: 'round', interactive: false }).addTo(_cwLayer);
+  _cwLine = L.polyline(line, { className: 'cw-line', weight: 4, dashArray: '1 9', lineCap: 'round', interactive: false }).addTo(_cwLayer);
+  _cwMarks = [];
   ids.forEach((id, i) => {
     const s = byId(id);
     if (!s) return;
     pts.push([s.lat, s.lng]);
     const cls = (o.state && o.state[i]) || '';
-    L.marker([s.lat, s.lng], {
+    const m = L.marker([s.lat, s.lng], {
       icon: L.divIcon({
         className: 'cw-pin-w',
         html: `<span class="cw-pin ${cls}">${i + 1}</span>`,
@@ -9748,8 +9816,14 @@ function crawlMapDraw(ids, o) {
     })
       .on('click', () => crawlOpenSpot(id))
       .addTo(_cwLayer);
+    _cwMarks.push({ m, lat: s.lat, lng: s.lng });
   });
   _cwLayer.addTo(map);
+  if (!crawlMapDraw.on) {
+    crawlMapDraw.on = true;
+    map.on('zoomend', crawlSpread);
+  }
+  crawlSpread();
   if (o.start) pts.push([o.start.lat, o.start.lng]);
   // After the panel has its size, so the pins sit in the part of the map that shows.
   requestAnimationFrame(() => crawlFrame(pts));
@@ -9759,6 +9833,8 @@ function crawlMapOff() {
     _cwLayer.remove();
     _cwLayer = null;
   }
+  _cwMarks = null;
+  _cwLine = null;
   const m = document.getElementById('map');
   if (m) m.classList.remove('cw-map');
 }
@@ -10230,25 +10306,7 @@ async function crawlCardBlob(ids) {
     oy = by + bh / 2 - ((minY + maxY) / 2) * scale;
   const pts = stops.map((s, i) => [ox + xs[i] * scale, oy + ys[i] * scale]);
   // Stops right next to each other: nudged apart so every number shows.
-  const gap = px(46);
-  for (let round = 0; round < 6; round++)
-    for (let i = 0; i < pts.length; i++)
-      for (let j = i + 1; j < pts.length; j++) {
-        let dx = pts[j][0] - pts[i][0],
-          dy = pts[j][1] - pts[i][1];
-        const d = Math.hypot(dx, dy);
-        if (d >= gap) continue;
-        if (d < 0.5) {
-          dx = 1;
-          dy = 0;
-        }
-        const n = Math.hypot(dx, dy),
-          push = (gap - d) / 2;
-        pts[i][0] -= (dx / n) * push;
-        pts[i][1] -= (dy / n) * push;
-        pts[j][0] += (dx / n) * push;
-        pts[j][1] += (dy / n) * push;
-      }
+  nudgeApart(pts, px(46));
   pts.forEach((p) => {
     p[0] = Math.min(bx + bw - px(30), Math.max(bx + px(30), p[0]));
     p[1] = Math.min(by + bh - px(30), Math.max(by + px(30), p[1]));
@@ -14384,7 +14442,7 @@ async function showWhatsNew() {
     '</div>';
   const head =
     '<div style="padding:12px 14px 2px;text-align:center">' +
-    '<span style="font-size:16px;font-weight:800;color:var(--ink)">' + ic('whatsnew-full') + ' What\'s New</span>' +
+    '<span style="font-size:16px;font-weight:800;color:var(--ink)">' + ic('whatsnew-full') + ' Latest</span>' +
     '</div>' +
     seg +
     '<div style="border-bottom:2px solid var(--line)"></div>' +
