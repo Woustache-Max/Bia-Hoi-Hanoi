@@ -11345,6 +11345,40 @@ html.lay-desk:not(.side-hidden) .nodata-card {
   min-height: 44px;
   padding: 0 14px;
 }
+/* A suggested stop with unknown hours: Do you know them? */
+.cw-hask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--mn-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cw-hask .ic {
+  width: 18px;
+  height: 18px;
+}
+.cw-hsent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tone-green);
+}
+.cw-hsent .ic {
+  width: 18px;
+  height: 18px;
+}
 /* The crawl's footer: Start the crawl, Save and Share on one line; on narrow
    phones Start goes on its own line above the other two. */
 .cw-foot {

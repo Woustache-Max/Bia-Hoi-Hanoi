@@ -4037,8 +4037,8 @@ async function saveHours(id) {
     if (error) return showAuthError("Couldn't save the hours. Please try again.");
     Object.assign(s, { openH: open, closeH: close, hoursNote: note });
     closeModal();
-    // From Help fill the map: it says "Done, thank you" there instead.
-    if (!fillDid(id, 'hours', 'done')) showDetail(id);
+    // From Help fill the map or the Bia crawl: it says "Done, thank you" there instead.
+    if (!fillDid(id, 'hours', 'done') && !crawlHoursDid(id, 'done')) showDetail(id);
     drawMarkers();
     showToast(ic('hours-full') + ' Hours saved');
     return;
@@ -4063,7 +4063,8 @@ async function saveHours(id) {
   if (msg[data]) return showAuthError(msg[data]);
   closeModal();
   fillDid(id, 'hours', 'sent'); // from Help fill the map: "Sent, thank you"
-  showToast(ic('hours-full') + ' Thanks! An admin will check your suggestion.');
+  // The Bia crawl says "Sent, thank you" itself, so no toast over its buttons.
+  if (!crawlHoursDid(id, 'sent')) showToast(ic('hours-full') + ' Thanks! An admin will check your suggestion.');
 }
 /* ── NICKNAMES: suggest, +1, withdraw ─────────────────────────────────
    The spot's creator and admins set the nickname in the edit form. Anyone else
@@ -9308,15 +9309,14 @@ function amPhotoPaint() {
    A saved crawl is a list with kind 'crawl' and 2 to 8 stops in order; it
    never shows among ordinary lists, and lists never show here.
    How a suggestion is chosen (crawlFind):
-     only spots open for business (not lost, closed or marked Hết bia);
+     only spots that are open for business and not marked Hết bia now;
      stop 1 at most 1.5 km from the start, every other stop at most 1 km from
      the one before, in a straight line;
-     a spot that would be closed when you get there is left out, counting the
-     walk plus 45 minutes at each stop before it (hours may pass midnight);
-     spots with no hours can come in, but a crawl with fewer of them wins, and
-     then the shortest walk. Ties go by id, and the start is rounded to about
-     10 m, so the same start at the same time gives the same crawl. A search
-     stops after CRAWL_BUDGET steps.
+     as many stops as asked for, then fewer that would be closed when you get
+     there (the walk plus 45 minutes at each stop before it, hours may pass
+     midnight), then fewer with unknown hours, then the shortest walk. Ties go
+     by id, and the start is rounded to about 10 m, so the same start at the
+     same time gives the same crawl. A search stops after CRAWL_BUDGET steps.
    Walking time: a straight line x 1.3, at 75 m a minute. Hours go by Hanoi's
    clock (hoursStateAt). A crawl that has started is kept on this device until
    the first 6am in Hanoi (bhCrawl). It's complete only when the database
@@ -9346,6 +9346,7 @@ let _cwFeatured = null; // crawls picked by Bác Hơi
 let _cwDoneOn = {}; // my crawl id -> the last night it was completed ('2026-12-28')
 let _cwMine = null; // the saved crawl on screen
 let _cwPick = null; // Add a spot: { id } of the crawl a spot is being picked for
+let _cwHoursSent = {}; // spot id -> 'sent' or 'done', from "Do you know them?"
 
 function crawlWalkMin(km) {
   return Math.max(1, Math.round((km * 1000 * CRAWL_WALK_X) / CRAWL_M_PER_MIN));
@@ -9410,6 +9411,14 @@ function crawlNear(g, lat, lng, km, r) {
   out.sort((x, y) => x.d - y.d || crawlIdCmp(x.s.id, y.s.id));
   return out;
 }
+// Is (c, u, k) no better than the best so far? c: stops closed on arrival, u:
+// stops with unknown hours, k: km walked.
+function crawlWorse(best, c, u, k) {
+  if (!best) return false;
+  if (c !== best.closed) return c > best.closed;
+  if (u !== best.unk) return u > best.unk;
+  return k >= best.km - 1e-9;
+}
 // The best crawl of o.n stops, or null. o: { start, n, first (a spot that must
 // be stop 1), now, anyHours (ignore hours: for counting only) }.
 function crawlFind(o) {
@@ -9425,21 +9434,21 @@ function crawlFind(o) {
   let best = null,
     steps = 0;
   const walk = (km) => (km > 0.02 ? crawlWalkMin(km) : 0);
-  const visit = (s, d, km, unk, t) => {
+  const visit = (s, d, km, shut, unk, t) => {
     if (++steps > CRAWL_BUDGET) return;
     const open = o.anyHours ? true : crawlOpenAt(s, h0 + t / 60);
-    if (open === false) return;
+    const c = shut + (open === false ? 1 : 0);
     const u = unk + (open === null ? 1 : 0);
     const k = km + d;
-    if (best && (u > best.unk || (u === best.unk && k >= best.km - 1e-9))) return;
+    if (crawlWorse(best, c, u, k)) return;
     path.push(s);
-    if (path.length === o.n) best = { ids: path.map((x) => x.id), unk: u, km: k };
+    if (path.length === o.n) best = { ids: path.map((x) => x.id), closed: c, unk: u, km: k };
     else
       for (const x of hop(s)) {
         // Nearest first: once one can't beat the best, none after it can.
-        if (best && u === best.unk && k + x.d >= best.km - 1e-9) break;
+        if (best && c === best.closed && u === best.unk && k + x.d >= best.km - 1e-9) break;
         if (path.includes(x.s)) continue;
-        visit(x.s, x.d, k, u, t + CRAWL_STAY_MIN + walk(x.d));
+        visit(x.s, x.d, k, c, u, t + CRAWL_STAY_MIN + walk(x.d));
       }
     path.pop();
   };
@@ -9449,8 +9458,8 @@ function crawlFind(o) {
       : []
     : crawlNear(g, o.start.lat, o.start.lng, CRAWL_FIRST_KM, 2);
   for (const f of firsts) {
-    if (best && best.unk === 0 && f.d >= best.km - 1e-9) break;
-    visit(f.s, f.d, 0, 0, walk(f.d));
+    if (best && best.closed === 0 && best.unk === 0 && f.d >= best.km - 1e-9) break;
+    visit(f.s, f.d, 0, 0, 0, walk(f.d));
   }
   return best;
 }
@@ -9507,21 +9516,23 @@ function crawlState(s, t, now) {
 }
 // Can't be a stop tonight at all (closed by its hours is fine: you choose when).
 function crawlBad(st) {
-  return st !== 'open' && st !== 'unknown';
+  return st === 'gone' || st === 'lost' || st === 'shut' || st === 'hetbia';
 }
 // Does the crawl still work with test[i] in place? A later stop that was fine
 // must stay fine. { closed, unk, km } or null.
 function crawlFits(test, i, x, before) {
   const t = crawlTimes(test, x);
-  let unk = 0;
+  let closed = 0,
+    unk = 0;
   for (let j = 0; j < test.length; j++) {
     const st = crawlState(crawlSpot(test[j]), t[j], x.now);
     if (j === i && crawlBad(st)) return null;
     if (j > i && crawlBad(st) && !crawlBad(before[j])) return null;
+    if (st === 'closed') closed++;
     if (st === 'unknown') unk++;
   }
   const legs = crawlLegs(test, x.start);
-  return { unk, km: legs.reduce((a, b) => a + b, 0) };
+  return { closed, unk, km: legs.reduce((a, b) => a + b, 0) };
 }
 // The other spots that fit at stop i, by the same rules, best first.
 // x: { start, firstKm, fixedFirst, now, also (stops left out too) }.
@@ -9546,9 +9557,9 @@ function crawlAlts(ids, i, x) {
     const test = ids.slice();
     test[i] = s.id;
     const v = crawlFits(test, i, x, before);
-    if (v) out.push({ id: s.id, unk: v.unk, km: v.km });
+    if (v) out.push({ id: s.id, closed: v.closed, unk: v.unk, km: v.km });
   });
-  out.sort((a, b) => a.unk - b.unk || a.km - b.km || crawlIdCmp(a.id, b.id));
+  out.sort((a, b) => a.closed - b.closed || a.unk - b.unk || a.km - b.km || crawlIdCmp(a.id, b.id));
   return out.map((a) => a.id);
 }
 // Swap: the next spot for stop i (the one there now first, if it's fine, then
@@ -9584,22 +9595,29 @@ function crawlNearbySwap(ids, i, now) {
   });
   return best ? best.id : null;
 }
+// What a stop's hours say now, never a time to go: "Open until 11pm", "Closed
+// now, opens 5pm", "Open all day"; null when the hours are unknown.
+function crawlHoursNow(s) {
+  const st = hoursState(s);
+  if (st === 'allday') return 'Open all day';
+  if (st === 'open' || st === 'closing') return 'Open until ' + fmtHr(s.closeH);
+  if (st === 'closed') return 'Closed now, opens ' + fmtHr(s.openH);
+  return null;
+}
 function crawlPrice(s) {
   return s && spotHasPrice(s) ? ' · ' + esc(priceK(s.pricePerGlass)) : '';
 }
 // A suggested or shared stop: its hours now, or what's wrong with it.
 function crawlMeta(s, st) {
-  const price = s && spotHasPrice(s) ? ' · ' + esc(priceK(s.pricePerGlass)) : '';
   const words = {
     gone: 'Not on the map any more',
     lost: 'Closed for good',
     shut: 'Temporarily closed',
     hetbia: 'Marked Hết bia today',
-    closed: 'Closed by the time you get there',
-    unknown: 'Hours not confirmed',
+    unknown: 'We don’t know the hours yet',
   };
-  if (st === 'open') return 'Open until ' + crawlClock(s.closeH) + price;
-  return words[st] + (crawlBad(st) ? '' : price);
+  if (words[st]) return words[st] + (st === 'shut' ? crawlPrice(s) : '');
+  return esc(crawlHoursNow(s) || '') + crawlPrice(s);
 }
 // A stop in a saved crawl: "Opens 5pm · 15k", "Open all day", "Hours not confirmed".
 function crawlMineMeta(s) {
@@ -10826,6 +10844,33 @@ function crawlTitle(c) {
   const a = crawlArea(c.plans[c.n] || []);
   return a ? 'Bia crawl in ' + esc(a) : 'Bia crawl';
 }
+// A stop's hours line in the plan, with "Do you know them?" when they're
+// unknown (or "Sent, thank you" once they've been sent).
+function crawlStopHoursHTML(s, st) {
+  let h = `<span class="cw-meta">${crawlBad(st) ? ic('warning-full') + ' ' : ''}${crawlMeta(s, st)}</span>`;
+  if (st === 'unknown' && s) {
+    const sent = _cwHoursSent[s.id];
+    h += sent
+      ? `<span class="cw-hsent" role="status">${ic('success-full')} ${sent === 'done' ? 'Done, thank you' : 'Sent, thank you'}</span>`
+      : `<button type="button" class="cw-hask" id="cwHours-${esc(s.id)}" onclick="crawlAskHours('${jsStr(s.id)}')">${ic('hours')} Do you know them?</button>`;
+  }
+  return h;
+}
+function crawlAskHours(id) {
+  if (offlineBlock()) return;
+  if (!cur) return joinPrompt('hours', id, 'crawl');
+  suggestHours(id);
+}
+// The hours form says here how it went (saveHours): "Sent, thank you" on the
+// stop, or the stop's hours once they're saved. True if the crawl showed it.
+function crawlHoursDid(id, how) {
+  _cwHoursSent[id] = how;
+  if (_cwView === 'plan' && crawlShown('cw-plan')) {
+    crawlShowPlan('#cwStart');
+    return true;
+  }
+  return false;
+}
 function crawlShowPlan(focusSel) {
   const c = _cw;
   if (!c || c.kind === 'wait') return;
@@ -10856,19 +10901,20 @@ function crawlShowPlan(focusSel) {
       [3, 4].map((n) => `<button type="button" class="ci-chip" aria-pressed="${c.n === n}" onclick="crawlSetN(${n})">${n} spots</button>`).join('') +
       '</div>'
     : '';
-  const t = crawlTimes(ids, x);
+  const now = Date.now();
   const rows = ids
     .map((id, i) => {
       const s = crawlSpot(id);
-      const st = crawlState(s, t[i], c.now);
-      const canSwap = crawlAlts(ids, i, x).length > 0;
+      // What it is now (never when it opens on arrival: the app doesn't say when to go).
+      const st = crawlState(s, 0, now);
+      const canSwap = c.kind !== 'link' ? crawlAlts(ids, i, x).length > 0 : crawlBad(st) && crawlAlts(ids, i, x).length > 0;
       const name = esc(s ? spotTitle(s) : 'A spot');
       const walk = i > 0 ? `<li class="cw-walk"><span class="cw-dots" aria-hidden="true"></span>${crawlWalkText(legs[i])}</li>` : '';
       return (
         walk +
         `<li class="cw-stop${crawlBad(st) ? ' cw-bad' : ''}"><span class="cw-num" aria-hidden="true">${i + 1}</span>` +
         `<div class="cw-txt">${s ? `<button type="button" class="cw-name" onclick="crawlOpenSpot('${jsStr(id)}')">${name}</button>` : `<span class="cw-name">${name}</span>`}` +
-        `<span class="cw-meta">${crawlBad(st) ? ic('warning-full') + ' ' : ''}${crawlMeta(s, st)}</span>` +
+        crawlStopHoursHTML(s, st) +
         '</div>' +
         (canSwap ? `<button type="button" class="cw-swap" id="cwSwap${i}" onclick="crawlSwap(${i})" aria-label="Swap ${name}">Swap</button>` : '') +
         '</li>'
@@ -10886,6 +10932,7 @@ function crawlShowPlan(focusSel) {
       `<ol class="cw-stops">${rows}</ol>` +
       '</div><div class="cw-foot">' +
       `<button type="button" class="btn-gold cw-go" id="cwStart" onclick="crawlStart()"${ok.length >= CRAWL_MIN ? '' : ' disabled'}>Start the crawl</button>` +
+      `<button type="button" class="btn-line cw-save" onclick="crawlSaveAsk()">${ic('save')} Save</button>` +
       crawlShareBtnHTML() +
       '</div>',
     focusSel,
