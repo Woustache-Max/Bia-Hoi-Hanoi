@@ -2207,6 +2207,25 @@ function svRatingsHTML(s) {
     return `<div class="sv-score"><span class="sv-score-lbl">${esc(c[1])}</span><span class="sv-track" aria-hidden="true"><span class="sv-fill" style="width:${pct}%"></span></span>${vals.length ? `<span class="sv-num">${avg.toFixed(1)}</span>` : '<span class="sv-num na">No rating yet</span>'}</div>`;
   }).join('');
 }
+// "Added by" and "Named by" on a spot page. A member's name once the names
+// are in (a loading shape until then), "A former member", "A member" for
+// someone you've blocked, and Anonymous only with nobody behind the spot.
+function svWhoHTML(s) {
+  const who = (id) => {
+    if (isFormer(id)) return FORMER_MEMBER;
+    if (isBlocked(id)) return 'A member';
+    const u = userById(id);
+    if (u) return `<a onclick="showProfile('${u.id}')">${crownFor(u.id)}${esc(u.name)}</a>`;
+    return _namesIn ? 'A member' : '<span class="sk sk-name" role="img" aria-label="Loading the name"></span>';
+  };
+  const added = isPerson(s.createdBy) || isFormer(s.createdBy) ? who(s.createdBy) : 'Anonymous';
+  const named = s.nickname && s.nicknameBy && (isPerson(s.nicknameBy) || isFormer(s.nicknameBy)) ? who(s.nicknameBy) : '';
+  return (
+    `<div class="sv-who" data-who="${s.id}"><div class="sv-added">Added by ${added}</div>` +
+    (named ? `<div class="sv-added">Named by ${named}</div>` : '') +
+    '</div>'
+  );
+}
 function spotViewHTML(s) {
   const id = s.id;
   const copy = !!s.saved; // from the saved copy: no reviews, photos or check-ins to show
@@ -2246,16 +2265,6 @@ function spotViewHTML(s) {
     spotWhereLong(s) ? ['Place', spotWhereLong(s)] : null,
     distStr ? ['Distance', distStr] : null,
   ].filter(Boolean);
-  const addedBy =
-    isPerson(s.createdBy) && !isBlocked(s.createdBy) ? userById(s.createdBy) : null;
-  const addedPlain = isFormer(s.createdBy)
-    ? FORMER_MEMBER
-    : isBlocked(s.createdBy)
-      ? 'A member'
-      : 'Anonymous';
-  const namedBy =
-    s.nickname && s.nicknameBy && !isBlocked(s.nicknameBy) ? userById(s.nicknameBy) : null;
-  const namedPlain = s.nickname && s.nicknameBy && isBlocked(s.nicknameBy) ? 'A member' : '';
   const fa = s.lastCheckinAt ? checkinAgo(s.lastCheckinAt) : '';
   const bookmarked = cur && (cur.bookmarks || []).includes(id);
   // The list leaves out blocked people's reviews, so its heading counts only the
@@ -2302,8 +2311,7 @@ function spotViewHTML(s) {
         <section class="sv-sec"><h3 class="sv-stitle">Ratings</h3>${svRatingsHTML(s)}</section>
         <section class="sv-sec"><h3 class="sv-stitle">Good to know</h3>
           <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}${f[2] || ''}</div></div>`).join('')}</div>
-          ${copy ? '' : `<div class="sv-added">Added by ${addedBy ? `<a onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a>` : addedPlain}</div>`}
-          ${namedBy ? `<div class="sv-added">Named by <a onclick="showProfile('${namedBy.id}')">${crownFor(namedBy.id)}${esc(namedBy.name)}</a></div>` : namedPlain ? `<div class="sv-added">Named by ${namedPlain}</div>` : ''}
+          ${copy ? '' : svWhoHTML(s)}
           ${nicknameRowHTML(s)}
         </section>
         ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${vibeHTML(v)}</span>`).join('')}</div></section>` : ''}
@@ -5462,12 +5470,14 @@ async function submitReport(id) {
    LISTS — curated, shareable collections of spots
    ============================================================ */
 async function fetchListsFor(uid, includePrivate) {
+  fetchListsFor.down = false; // set when the database couldn't be reached
   try {
-    const { data } = await db
+    const { data, error } = await db
       .from('lists')
       .select('*')
       .eq('owner_id', uid)
       .order('created_at', { ascending: false });
+    if (error && dbDown(error)) fetchListsFor.down = true;
     let lists = data || [];
     if (!includePrivate) lists = lists.filter((l) => l.is_public);
     return lists;
@@ -10734,15 +10744,22 @@ async function ensureFollowing() {
     return window._following;
   }
   if (window._following) return window._following;
-  window._following = new Set();
-  try {
-    const { data } = await db
-      .from('follows')
-      .select('following_id')
-      .eq('follower_id', cur.id);
-    (data || []).forEach((r) => window._following.add(r.following_id));
-  } catch (e) {}
-  return window._following;
+  // Read once; if it can't be read, it's read again next time.
+  if (!ensureFollowing.p)
+    ensureFollowing.p = (async () => {
+      const next = new Set();
+      try {
+        const { data, error } = await db
+          .from('follows')
+          .select('following_id')
+          .eq('follower_id', cur.id);
+        if (error) return next;
+        (data || []).forEach((r) => next.add(r.following_id));
+        window._following = next;
+      } catch (e) {}
+      return next;
+    })().finally(() => (ensureFollowing.p = null));
+  return ensureFollowing.p;
 }
 async function toggleFollow(uid, ctx) {
   if (offlineBlock()) return;
@@ -10931,6 +10948,29 @@ async function saveTopSpots() {
   showProfile(cur.id);
   showToast(ic('success-full') + ' Top spots updated.');
 }
+// Profiles: the latest one opened. A late answer for an earlier one is dropped.
+let _profSeq = 0;
+// A profile while it loads: the name and picture if they're known, loading
+// shapes for the rest.
+function profileShellHTML(u, seq) {
+  const sk = (w, h, more) => `<div class="sk" style="width:${w};height:${h}px;${more || ''}"></div>`;
+  return `<div class="panel" data-prof-seq="${seq}" aria-busy="true" aria-label="Loading the profile">
+    <span class="back" onclick="bhBack()">${ic('back')} All spots</span>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      ${u ? avatarHTML(u, 'av-prof') : sk('64px', 64, 'border-radius:50%;flex-shrink:0')}
+      <div style="min-width:0;flex:1">
+        ${u ? `<h2 style="margin:0 0 6px">${u.title ? '<span style="color:var(--gold-dark)">' + titleIconFor(u) + '</span> ' : ''}${esc(u.name)}</h2>` : sk('60%', 20, 'margin-bottom:8px')}
+        ${sk('45%', 12, 'margin-bottom:6px')}${sk('58%', 12)}
+      </div>
+    </div>
+    ${sk('100%', 90, 'border-radius:var(--r-md);margin:12px 0')}
+    ${sk('38%', 14, 'margin:18px 0 10px')}
+    <div class="prof-sk-grid">${sk('100%', 70, 'border-radius:var(--r-md)').repeat(8)}</div>
+  </div>`;
+}
+function profileFailHTML(uid) {
+  return `<div class="panel"><span class="back" onclick="bhBack()">${ic('back')} All spots</span><div class="load-fail" role="alert">${ic('warning')}<p>Couldn't load this profile.</p><button type="button" class="btn-gold btn-sm" onclick="showProfile('${jsStr(uid)}')">Try again</button></div></div>`;
+}
 async function showProfile(uid) {
   navPush('profile:' + uid);
   if (!cur) {
@@ -10944,49 +10984,67 @@ async function showProfile(uid) {
     document.getElementById('sidebar').scrollTop = 0;
     return;
   }
-  let u = userById(uid);
-  try {
-    const { data } = await db
-      .from('profiles')
-      .select('*')
-      .eq('id', uid)
-      .single();
-    if (data) {
-      u = data;
-      profilesCache[uid] = u;
-    }
-  } catch (e) {}
-  if (!u) return;
-  if (isBlocked(uid)) {
-    openSidebar();
-    const _tbb = document.querySelector('.toolbar');
-    if (_tbb) _tbb.style.display = 'none';
-    document.getElementById('sidebarBody').innerHTML = blockedProfileHTML(u);
-    document.getElementById('sidebar').scrollTop = 0;
-    return;
-  }
-  await ensureFollowing();
-  await loadBadgeData(uid);
-  let _followers = 0,
-    _flwing = 0;
-  try {
-    const _fa = await db
-      .from('follows')
-      .select('*', { count: 'exact', head: true })
-      .eq('following_id', uid);
-    _followers = _fa.count || 0;
-    const _fb = await db
-      .from('follows')
-      .select('*', { count: 'exact', head: true })
-      .eq('follower_id', uid);
-    _flwing = _fb.count || 0;
-  } catch (e) {}
-  const _isF = !!(window._following && window._following.has(uid));
+  // It opens at once with what's already known (name and picture) and a
+  // loading shape for the rest; everything else is asked for at the same time.
+  const seq = ++_profSeq;
+  const known = userById(uid);
   openSidebar();
   {
     var _tb = document.querySelector('.toolbar');
     if (_tb) _tb.style.display = 'none';
   }
+  if (known && isBlocked(uid)) {
+    document.getElementById('sidebarBody').innerHTML = blockedProfileHTML(known);
+    document.getElementById('sidebar').scrollTop = 0;
+    return;
+  }
+  document.getElementById('sidebarBody').innerHTML = profileShellHTML(known, seq);
+  document.getElementById('sidebar').scrollTop = 0;
+  const isOwn = cur && cur.id === uid;
+  const count = (col) =>
+    db
+      .from('follows')
+      .select('*', { count: 'exact', head: true })
+      .eq(col, uid)
+      .then(
+        (r) => r,
+        (e) => ({ error: e }),
+      );
+  const [pr, , , fa, fb, profileLists, profileInvites] = await Promise.all([
+    db
+      .from('profiles')
+      .select('*')
+      .eq('id', uid)
+      .single()
+      .then(
+        (r) => r,
+        (e) => ({ error: e }),
+      ),
+    ensureFollowing(),
+    loadBadgeData(uid),
+    count('following_id'),
+    count('follower_id'),
+    fetchListsFor(uid, isOwn),
+    isOwn ? referralCount(uid) : 0,
+  ]);
+  // Another profile opened, or Back, meanwhile: this answer is too late, and
+  // what's on screen stays.
+  if (seq !== _profSeq || !document.querySelector('#sidebarBody [data-prof-seq="' + seq + '"]')) return;
+  let u = pr.data || null;
+  if (u) profilesCache[uid] = u;
+  else u = known;
+  // Couldn't be read (or isn't there): say so, with Try again.
+  if (!u || dbDown(pr.error) || dbDown(fa.error) || dbDown(fb.error) || fetchListsFor.down) {
+    document.getElementById('sidebarBody').innerHTML = profileFailHTML(uid);
+    return;
+  }
+  if (isBlocked(uid)) {
+    document.getElementById('sidebarBody').innerHTML = blockedProfileHTML(u);
+    return;
+  }
+  const _followers = fa.count || 0,
+    _flwing = fb.count || 0;
+  const _isF = !!(window._following && window._following.has(uid));
   const added = spots.filter((s) => s.createdBy === uid);
   // Collect this user's reviews with their spot context
   const userReviews = [];
@@ -10998,13 +11056,10 @@ async function showProfile(uid) {
   );
   userReviews.sort((a, b) => (b.when || '').localeCompare(a.when || ''));
   const verified = spots.filter((s) => s.verifiedBy === uid).length;
-  const isOwn = cur && cur.id === uid;
   const isNewcomer = u.role === 'newcomer';
   const hasTitle = !!u.title;
   // Their photo, else their picture from the set (the same one shown everywhere).
   const profileThumb = avatarHTML(u, 'av-prof' + (hasTitle ? ' gold-anim' : ''));
-  const profileLists = await fetchListsFor(uid, isOwn);
-  const profileInvites = isOwn ? await referralCount(uid) : 0;
   document.getElementById('sidebarBody').innerHTML = `<div class="panel">
     <span class="back" onclick="bhBack()">${ic('back')} All spots</span>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
@@ -18675,6 +18730,7 @@ async function loadBlocksFor(uid) {
 // Start-up's sign-in, alongside the spots. Blocks are read before any member's
 // review or photo can show.
 let _session = null; // start-up's session, if any
+let _authLate = false; // start-up went on without the sign-in
 async function startAuth() {
   const {
     data: { session },
@@ -18685,33 +18741,59 @@ async function startAuth() {
     return;
   }
   await readMe(session);
-  setUserLabel();
+  if (_authLate) setUserLabel(); // start-up stopped waiting for it
   if (cur && !cur._offline) checkBadges();
   if (ARRIVED_FROM_EMAIL_CONFIRM) {
     window._pendingVerifiedFor = session.user.id;
     maybeShowEmailVerified();
   }
 }
-// Everything the map needs from the database. null if the spots, reviews or
-// photos couldn't be read (they'd show as "none").
+// Everything the map needs from the database, all asked for at once (none of
+// these depends on another). null if the spots, reviews or photos couldn't be
+// read (they'd show as "none"). Members' names come after the map shows
+// (loadMemberNames).
 async function readLiveData() {
-  const { data: spotsData, error } = await db.from('spots').select('*');
-  if (error) return null;
-  const [rv, ph, lk] = await Promise.all([
+  const [sp, rv, ph, lk, , aw] = await Promise.all([
+    db.from('spots').select('*'),
     db.from('reviews').select('*'),
     db.from('photos').select('*').eq('flagged', false),
     db.from('photo_likes').select('*'),
     loadPlaces(),
+    db.from('monthly_awards').select('*'),
   ]);
-  if (rv.error || ph.error) return null;
-  const aw = await db.from('monthly_awards').select('*');
-  const pids = [...new Set(safeIdRows(spotsData).map((s) => s.created_by).filter(isPerson))];
-  let profiles = [];
-  if (pids.length) {
-    const { data } = await db.from('profiles').select('*').in('id', pids);
-    profiles = data || [];
+  if (sp.error || rv.error || ph.error) return null;
+  return { spotsData: sp.data, reviewsData: rv.data, photosData: ph.data, likesData: lk.data || [], awards: aw.data || [] };
+}
+// The names of the members who added or named the spots, after the map shows.
+// Until they're in, "Added by" shows a loading shape (never "Anonymous").
+let _namesIn = false;
+async function loadMemberNames() {
+  const ids = [
+    ...new Set(spots.flatMap((s) => [s.createdBy, s.nicknameBy]).filter((id) => isPerson(id) && !profilesCache[id])),
+  ];
+  for (let i = 0; i < ids.length; i += 100) {
+    try {
+      const { data } = await db.from('profiles').select('*').in('id', ids.slice(i, i + 100));
+      (data || []).forEach((p) => {
+        if (!cur || p.id !== cur.id) profilesCache[p.id] = p;
+      });
+    } catch (e) {}
   }
-  return { spotsData, reviewsData: rv.data, photosData: ph.data, likesData: lk.data || [], awards: aw.data || [], profiles };
+  _namesIn = true;
+  document.querySelectorAll('#sidebarBody .sv-who[data-who]').forEach((el) => {
+    const s = byId(el.dataset.who);
+    if (s) el.outerHTML = svWhoHTML(s);
+  });
+}
+// The date of the last full backup, for the admin's weekly reminder. Admins
+// only, after start-up.
+async function loadBackupDate() {
+  if (!cur || cur.role !== 'admin') return;
+  try {
+    const { data } = await db.from('app_settings').select('v').eq('k', 'last_backup_at').maybeSingle();
+    if (data && data.v) localStorage.setItem('bhLastBackup', data.v);
+  } catch (e) {}
+  checkBackupReminder();
 }
 // One try at the live data. It only counts once the sign-in is known, with the
 // person's blocks read (so a blocked person never shows, not even for a moment)
@@ -18756,9 +18838,6 @@ function applyLiveData(d) {
   }));
   applyBlockedPhotos();
   monthlyAwards = d.awards;
-  d.profiles.forEach((p) => {
-    if (!cur || p.id !== cur.id) profilesCache[p.id] = p;
-  });
   dataMode = 'live';
   spotsLoaded = true;
   spotsIn(true);
@@ -18839,6 +18918,8 @@ function liveGot(d) {
   liveRefreshOpen();
   setUserLabel();
   loadNotifs();
+  loadMemberNames();
+  loadBackupDate();
   if (cur) checkBadges();
 }
 function liveRefreshOpen() {
@@ -18969,21 +19050,10 @@ async function init() {
   // The sign-in and the spots at the same time.
   _authP = startAuth();
   const data = firstData();
-  _authP
-    .catch(() => {})
-    .then(async () => {
-      try {
-        const { data: _bk } = await db
-          .from('app_settings')
-          .select('v')
-          .eq('k', 'last_backup_at')
-          .maybeSingle();
-        if (_bk && _bk.v) localStorage.setItem('bhLastBackup', _bk.v);
-      } catch (e) {}
-    });
   // The sign-in first (it's quick), but never longer than the spots may take:
   // with no answer, you stay signed in with what this phone knows.
-  await Promise.race([_authP.catch(() => {}), sleep(LIVE_WAIT_MS)]);
+  const inTime = await Promise.race([_authP.then(() => true, () => true), sleep(LIVE_WAIT_MS).then(() => false)]);
+  if (!inTime) _authLate = true;
   if (!cur && _session) cur = meFromDevice(_session);
   db.auth.onAuthStateChange(async (event, session) => {
     if (event === 'PASSWORD_RECOVERY') setNewPasswordModal();
@@ -19070,7 +19140,11 @@ function startupFinish() {
   // The saved copy: the line under the header says so. Live data: keep a fresh
   // copy for next time.
   if (copy) liveBarShow();
-  else keepSavedCopy();
+  else {
+    keepSavedCopy();
+    loadMemberNames();
+    loadBackupDate();
+  }
   crawlLoad(); // a Bia crawl under way: the button on the map
   if (untouched && !copy) checkAnnouncement(); // otherwise next time
   // Deep-link: ?spot=ID opens that spot on load

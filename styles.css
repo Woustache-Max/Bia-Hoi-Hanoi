@@ -10737,3 +10737,17 @@ html.lay-desk:not(.side-hidden) .nodata-card {
 .load-fail p {
   margin: 0;
 }
+/* A member's name still on its way ("Added by"). */
+.sk-name {
+  display: inline-block;
+  width: 84px;
+  height: 0.9em;
+  vertical-align: -0.1em;
+  border-radius: var(--r-pill);
+}
+/* A profile while it loads: the badge grid's place. */
+.prof-sk-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
