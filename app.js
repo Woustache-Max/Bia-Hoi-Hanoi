@@ -316,7 +316,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.56.0';
+const APP_VERSION = '0.57.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -11710,26 +11710,30 @@ function crawlDone() {
 /* ── Sharing a crawl ──
    A link, https://bachoi.app/?crawl=ID,ID,ID,ID, that opens the plan with
    exactly those stops in that order (after the 18+ card, signed in or not).
-   It holds the spots and nothing else: no name, no position. 2 to 4 spots the
-   map knows, unknown or repeated ones left out; anything else opens the map
-   as usual. With it, a picture made here on the phone (nothing is uploaded):
-   the names, the walking times and the numbered route on a plain background,
-   no map tiles or photos. A phone that can't share pictures shares the link;
-   a computer gets Copy link and Save picture. */
+   It holds the spots and nothing else: no name, no position, nothing of who
+   shared it. 2 to 8 spots the map knows, unknown or repeated ones left out;
+   anything else opens the map as usual. Sharing a private crawl doesn't make
+   it public. With it, a picture made here on the phone (nothing is
+   uploaded): the crawl's name, the stops, the walking times and the numbered
+   route on a plain background. A phone that can't share pictures shares the
+   link; a computer gets Copy link and Save picture. */
 function crawlLinkUrl(ids) {
   return 'https://bachoi.app/?crawl=' + ids.map((id) => encodeURIComponent(id)).join(',');
 }
-// The stops in a ?crawl= value, or null for anything that isn't 2 to 4 of them.
+// The stops in a ?crawl= value, or null for anything that isn't 2 to 8 of them.
 function crawlLinkIds(q) {
-  if (typeof q !== 'string' || !q || q.length > 400) return null;
-  const parts = q.split(',').map((x) => x.trim()).filter(Boolean);
-  if (!parts.length || parts.length > 12) return null;
+  if (typeof q !== 'string' || !q || q.length > 800) return null;
+  const parts = q
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (!parts.length || parts.length > 24) return null;
   const out = [];
   parts.forEach((p) => {
     const s = byId(p);
     if (s && !out.includes(s.id)) out.push(s.id);
   });
-  return out.length >= 2 && out.length <= 4 ? out : null;
+  return out.length >= CRAWL_MIN && out.length <= CRAWL_MAX ? out : null;
 }
 function crawlFromLink(ids) {
   const ok = (ids || []).filter((id) => byId(id));
@@ -11744,39 +11748,45 @@ function crawlShareIds(which) {
   if (_cwView === 'mine' && _cwMine) return crawlWalkable(_cwMine.ids);
   return _cw && _cw.plans ? _cw.plans[_cw.n] : null;
 }
-function crawlShareTitle(ids) {
+function crawlShareName(which) {
+  if (which === 'end') return (_cwEnd && _cwEnd.name) || '';
+  if (_cwView === 'mine' && _cwMine) return _cwMine.name;
+  return '';
+}
+function crawlShareTitle(ids, name) {
+  if (name) return name;
   const a = crawlArea(ids);
   return a ? 'Bia crawl in ' + a : 'A bia crawl';
 }
 async function crawlShare(which) {
   const ids = crawlShareIds(which);
-  if (!ids || !ids.length) return;
+  if (!ids || ids.length < CRAWL_MIN) return;
+  const name = crawlShareName(which);
   const url = crawlLinkUrl(ids);
-  const title = crawlShareTitle(ids);
-  const text = title + ': ' + ids.length + ' spots, about ' + crawlKmText(crawlKm(ids)) + ', all on foot.';
+  const title = crawlShareTitle(ids, name);
+  const text = title + ': ' + crawlLine(ids) + '.';
   const desk = document.documentElement.classList.contains('lay-desk');
   if (!desk && navigator.share) {
     let file = null;
     try {
-      const blob = await crawlCardBlob(ids);
+      const blob = await crawlCardBlob(ids, name);
       if (blob) file = new File([blob], 'bia-crawl.png', { type: 'image/png' });
     } catch (e) {}
     try {
-      if (file && navigator.canShare && navigator.canShare({ files: [file] }))
-        await navigator.share({ files: [file], title, text: text + ' ' + url });
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title, text: text + ' ' + url });
       else await navigator.share({ title, text, url });
       return;
     } catch (e) {
       if (e && e.name === 'AbortError') return;
     }
   }
-  crawlShareSheet(ids, url, title);
+  crawlShareSheet(ids, url, title, name);
 }
 // A computer (or a phone that can't share): the picture, Copy link, Save picture.
-async function crawlShareSheet(ids, url, title) {
+async function crawlShareSheet(ids, url, title, name) {
   let src = '';
   try {
-    const blob = await crawlCardBlob(ids);
+    const blob = await crawlCardBlob(ids, name);
     if (blob) src = URL.createObjectURL(blob);
   } catch (e) {}
   window._cwShare = { url, src };
@@ -11804,8 +11814,8 @@ function crawlSaved() {
 }
 // The picture: 1080 px wide, drawn here. null if this browser can't draw it.
 // The name takes up to two lines; each stop's name gets smaller, then is cut.
-async function crawlCardBlob(ids) {
-  const stops = ids.map((id) => byId(id)).filter(Boolean);
+async function crawlCardBlob(ids, name) {
+  const stops = ids.map((id) => crawlSpot(id)).filter(Boolean);
   if (!stops.length) return null;
   const FONT = "'Be Vietnam Pro', system-ui, sans-serif";
   try {
@@ -11816,26 +11826,13 @@ async function crawlCardBlob(ids) {
       ]);
   } catch (e) {}
   const k = 1080 / 624;
-  const rowsTop = 560,
-    rowH = 67;
-  const footY = rowsTop + stops.length * rowH + 110;
-  const W = 1080,
-    H = Math.round((footY + 56) * k);
+  const px = (v) => Math.round(v * k);
   const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
   const g = c.getContext('2d');
   if (!g) return null;
-  const px = (v) => Math.round(v * k);
-  const BG = '#241b12',
-    CREAM = '#f6f1e7',
-    SOFT = '#cfc5b2',
-    GOLD = '#f5b301',
-    PAPER = '#efe7d7',
-    INK = '#241b12';
-  g.fillStyle = BG;
-  g.fillRect(0, 0, W, H);
-  g.textBaseline = 'alphabetic';
+  const W = 1080;
+  const L0 = px(38),
+    R0 = W - px(38);
   // Fits text into a width: smaller first (down to min), then cut with an ellipsis.
   const fit = (t, weight, size, min, maxW) => {
     let s = size;
@@ -11849,20 +11846,57 @@ async function crawlCardBlob(ids) {
     while (u.length > 1 && g.measureText(u + '…').width > maxW) u = u.slice(0, -1);
     return u.trimEnd() + '…';
   };
-  const L = px(38),
-    R = W - px(38);
+  // The title on one or two lines, at the largest size (44 down to 30) at
+  // which it fits; still longer, the second line is cut with an ellipsis.
+  const title = crawlShareTitle(ids, name);
+  const split = (size) => {
+    g.font = `800 ${px(size)}px ${FONT}`;
+    const lines = [''];
+    title.split(' ').forEach((w) => {
+      const last = lines[lines.length - 1];
+      const t = last ? last + ' ' + w : w;
+      if (last && g.measureText(t).width > R0 - L0) lines.push(w);
+      else lines[lines.length - 1] = t;
+    });
+    return lines;
+  };
+  const tooWide = (lines, size) => {
+    g.font = `800 ${px(size)}px ${FONT}`;
+    return lines.some((t) => g.measureText(t).width > R0 - L0);
+  };
+  let ts = 44,
+    tl = split(ts);
+  while (ts > 30 && (tl.length > 2 || tooWide(tl, ts))) tl = split((ts -= 2));
+  if (tl.length > 2) tl = [tl[0], tl.slice(1).join(' ')];
+  const lineH = Math.round(ts * 1.2);
+  const extra = (tl.length - 1) * lineH;
+  const rowsTop = 560 + extra,
+    rowH = stops.length > 5 ? 58 : 67;
+  const footY = rowsTop + stops.length * rowH + 100;
+  const H = Math.round((footY + 56) * k);
+  c.width = W;
+  c.height = H;
+  const BG = '#241b12',
+    CREAM = '#f6f1e7',
+    SOFT = '#cfc5b2',
+    GOLD = '#f5b301',
+    PAPER = '#efe7d7',
+    INK = '#241b12';
+  g.fillStyle = BG;
+  g.fillRect(0, 0, W, H);
+  g.textBaseline = 'alphabetic';
   g.fillStyle = GOLD;
   g.font = `800 ${px(24)}px ${FONT}`;
-  g.fillText('Bác Hơi', L, px(64));
+  g.fillText('Bác Hơi', L0, px(64));
   g.fillStyle = CREAM;
-  g.fillText(fit(crawlShareTitle(ids), 800, 48, 30, R - L), L, px(128));
+  tl.forEach((t, i) => g.fillText(fit(t, 800, ts, ts, R0 - L0), L0, px(124 + i * lineH)));
   g.fillStyle = SOFT;
   g.font = `500 ${px(23)}px ${FONT}`;
-  g.fillText(stops.length + ' spots, about ' + crawlKmText(crawlKm(ids)) + ', all on foot', L, px(170));
+  g.fillText(crawlLine(stops.map((s) => s.id)), L0, px(166 + extra));
   // The route, on a plain background.
-  const bx = L,
-    by = px(205),
-    bw = R - L,
+  const bx = L0,
+    by = px(200 + extra),
+    bw = R0 - L0,
     bh = px(305),
     rad = px(24);
   g.fillStyle = PAPER;
@@ -11884,11 +11918,13 @@ async function crawlCardBlob(ids) {
   const ox = bx + bw / 2 - ((minX + maxX) / 2) * scale,
     oy = by + bh / 2 - ((minY + maxY) / 2) * scale;
   const pts = stops.map((s, i) => [ox + xs[i] * scale, oy + ys[i] * scale]);
-  // Stops right next to each other: nudged apart so every number shows.
-  nudgeApart(pts, px(46));
+  // Stops right next to each other: nudged apart so every number shows
+  // (smaller pins when there are many).
+  const pinR = px(stops.length > 5 ? 19 : 26);
+  nudgeApart(pts, pinR * 2 + px(4));
   pts.forEach((p) => {
-    p[0] = Math.min(bx + bw - px(30), Math.max(bx + px(30), p[0]));
-    p[1] = Math.min(by + bh - px(30), Math.max(by + px(30), p[1]));
+    p[0] = Math.min(bx + bw - pinR - px(4), Math.max(bx + pinR + px(4), p[0]));
+    p[1] = Math.min(by + bh - pinR - px(4), Math.max(by + pinR + px(4), p[1]));
   });
   g.strokeStyle = INK;
   g.lineWidth = px(5);
@@ -11917,30 +11953,36 @@ async function crawlCardBlob(ids) {
     g.textBaseline = 'alphabetic';
   };
   // The last stop first, so stop 1 sits on top.
-  for (let i = pts.length - 1; i >= 0; i--) disc(pts[i][0], pts[i][1], px(26), i + 1, true);
+  for (let i = pts.length - 1; i >= 0; i--) disc(pts[i][0], pts[i][1], pinR, i + 1, true);
   // The stops: number, name, walk from the one before.
-  const legs = crawlLegs(ids, null);
+  const legs = crawlLegs(
+    stops.map((s) => s.id),
+    null,
+  );
+  const rowR = px(rowH > 60 ? 24 : 21);
   stops.forEach((s, i) => {
     const y = px(rowsTop + i * rowH);
-    disc(L + px(24), y, px(24), i + 1, false);
-    const right = i ? crawlWalkMin(legs[i]) + ' min' : 'start';
+    disc(L0 + rowR, y, rowR, i + 1, false);
+    const m = i ? crawlWalkMin(legs[i]) : 0;
+    const right = i ? (m < 60 ? m + ' min' : crawlWalkText(legs[i]).replace(/^about | walk$/g, '')) : 'start';
     g.font = `500 ${px(21)}px ${FONT}`;
     const rw = g.measureText(right).width;
     g.fillStyle = SOFT;
     g.textBaseline = 'middle';
-    g.fillText(right, R - rw, y);
+    g.fillText(right, R0 - rw, y);
     g.fillStyle = CREAM;
-    const nm = fit(spotTitle(s), 800, 28, 20, R - rw - px(24) - (L + px(68)));
-    g.fillText(nm, L + px(68), y + px(1));
+    // Every name at much the same size; a long one is cut with an ellipsis.
+    const nm = fit(spotTitle(s), 800, rowH > 60 ? 28 : 25, 22, R0 - rw - px(24) - (L0 + px(68)));
+    g.fillText(nm, L0 + px(68), y + px(1));
     g.textBaseline = 'alphabetic';
   });
   g.fillStyle = CREAM;
   g.font = `500 ${px(23)}px ${FONT}`;
   const lead = 'Open it on the map: ';
-  g.fillText(lead, L, px(footY));
+  g.fillText(lead, L0, px(footY));
   g.fillStyle = GOLD;
   g.font = `800 ${px(23)}px ${FONT}`;
-  g.fillText('bachoi.app', L + g.measureText(lead).width + px(2), px(footY));
+  g.fillText('bachoi.app', L0 + g.measureText(lead).width + px(2), px(footY));
   return new Promise((res) => c.toBlob((b) => res(b), 'image/png'));
 }
 
@@ -20856,7 +20898,7 @@ function startupFinish() {
   const deepList = params.get('list');
   if (deepList) setTimeout(() => showListDetail(deepList), 600);
   // A shared Bia crawl: ?crawl=ID,ID,ID opens its plan (after the 18+ card).
-  // The link leaves the address bar once read; anything that isn't 2 to 4
+  // The link leaves the address bar once read; anything that isn't 2 to 8
   // spots on the map just opens the map.
   const crawlQ = params.get('crawl');
   if (crawlQ !== null) {
