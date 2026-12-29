@@ -13,10 +13,45 @@ const ARRIVED_FROM_EMAIL_CONFIRM = /(?:^#|&)type=signup(?:&|$)/.test(
 // supabase-js also sends the key as a Bearer token while nobody is signed in.
 // Drop that copy, so the key only travels in apikey. A signed-in person's own
 // session token still goes in Authorization, as before.
-function keyOnlyFetch(input, init = {}) {
+// When the database can't be reached (no connection, the project over its
+// quota, a server error), every read and write gets one plain answer instead
+// of the technical one ("Failed to fetch", "exceed_egress_quota"), so whatever
+// shows error.message shows words people understand. Sign-in has its own
+// wording (authErrorMessage) and is left as it is.
+const OFFLINE_MSG = "Can't reach Bác Hơi right now. Please try again in a moment.";
+const DB_DOWN_CODE = 'bh_offline';
+// 502: the Supabase library retries 503 and 520 by itself, three times over
+// several seconds, which would keep the saved copy waiting. A read that fails
+// is tried once more here instead, after a second; the project being over its
+// quota (402) isn't going to change in a second.
+function dbDownResponse() {
+  return new Response(
+    JSON.stringify({ code: DB_DOWN_CODE, message: OFFLINE_MSG, error: OFFLINE_MSG, statusCode: '502' }),
+    { status: 502, headers: { 'Content-Type': 'application/json' } },
+  );
+}
+async function keyOnlyFetch(input, init = {}) {
   const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
   if (headers.get('Authorization') === 'Bearer ' + SUPABASE_KEY) headers.delete('Authorization');
-  return fetch(input, { ...init, headers });
+  const url = String(input instanceof Request ? input.url : input);
+  if (!/\/(rest|storage|functions)\/v1\//.test(url)) return fetch(input, { ...init, headers });
+  const method = String(init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+  const read = method === 'GET' || method === 'HEAD';
+  for (let attempt = 0; ; attempt++) {
+    let res = null;
+    try {
+      res = await fetch(input, { ...init, headers });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+    }
+    if (res && res.status !== 402 && res.status < 500) return res;
+    if (!read || attempt || (res && res.status === 402)) return dbDownResponse();
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+// A database answer that means it couldn't be reached (see keyOnlyFetch).
+function dbDown(error) {
+  return !!error && (error.code === DB_DOWN_CODE || /failed to fetch|networkerror|load failed/i.test(error.message || ''));
 }
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   global: { fetch: keyOnlyFetch },
@@ -588,6 +623,7 @@ function hetBiaBoxHTML(s) {
   );
 }
 function setHetBia(spotId, on) {
+  if (offlineBlock()) return;
   if (!cur) {
     authModal(false);
     return;
@@ -709,6 +745,7 @@ function checkInLabel(spotId) {
 // via 'crawl': from the Bia crawl card. The same check-in; the stop then counts
 // as done, and once its moments have closed the crawl shows the next stop.
 async function checkIn(spotId, via) {
+  if (offlineBlock()) return;
   const crawl = via === 'crawl';
   if (!cur) {
     joinPrompt('checkin', spotId, crawl ? 'crawl' : null);
@@ -1278,11 +1315,13 @@ function scoredReviews(s) {
   );
 }
 function reviewCount(s) {
+  if (s.saved) return s.saved.n; // the saved copy: its own numbers
   return countedReviews(s).length;
 }
 // The number shown next to a score: everyone's latest rating, the person who
 // added the spot included.
 function ratingCount(s) {
+  if (s.saved) return s.saved.n;
   return countedReviews(s).filter((r) => revAvg(r) > 0).length;
 }
 // "1 rating so far", then "2 ratings".
@@ -1291,6 +1330,7 @@ function ratingsLabel(n) {
 }
 // One category's average over everyone's latest rating (0 if nobody rated it).
 function catAvg(s, key) {
+  if (s.saved) return s.saved[key] || 0; // the copy keeps Beer and Food only
   const v = countedReviews(s)
     .map((r) => r.ratings[key])
     .filter((x) => x > 0);
@@ -1301,6 +1341,7 @@ function myLatestReview(s) {
 }
 // The score shown everywhere: the average of everyone's latest rating.
 function spotAvg(s) {
+  if (s.saved) return s.saved.avg;
   const a = countedReviews(s)
     .map(revAvg)
     .filter((x) => x > 0);
@@ -2059,7 +2100,7 @@ function svGalGo(btn, i) {
 function svGalleryHTML(s) {
   const photos = s.photos || [];
   if (!photos.length)
-    return '<div class="sv-hero sv-hero-empty"><div class="sv-hero-ph"><span class="sv-hero-ph-icon" aria-hidden="true">' + ic('glass') + '</span><span>No photos yet</span></div></div>';
+    return '<div class="sv-hero sv-hero-empty"><div class="sv-hero-ph"><span class="sv-hero-ph-icon" aria-hidden="true">' + ic('glass') + '</span>' + (s.saved ? '' : '<span>No photos yet</span>') + '</div></div>';
   // Cover first; each slide keeps its index in s.photos for the photo viewer.
   const order = photos.map((p, i) => i);
   const ci = coverUrl(s)
@@ -2103,9 +2144,12 @@ function svChipsHTML(s) {
             : isOpen(s)
               ? '<span class="chip open">' + ic('opennow') + ' Open now</span>'
               : '';
-  const verified = s.verified
-    ? '<span class="chip verified">' + ic('verified-cut') + ' Verified</span>'
-    : '<span class="chip unverified sv-full-only">' + ic('verified') + ' Unverified</span>';
+  // The saved copy doesn't say whether a spot is verified: no chip either way.
+  const verified = s.saved
+    ? ''
+    : s.verified
+      ? '<span class="chip verified">' + ic('verified-cut') + ' Verified</span>'
+      : '<span class="chip unverified sv-full-only">' + ic('verified') + ' Unverified</span>';
   const risk =
     s.atRisk && s.status !== 'perm_closed'
       ? '<span class="chip chip-risk">' + ic('atrisk') + ' At risk</span>'
@@ -2145,6 +2189,16 @@ function rateLabel(s, long) {
 }
 // All five categories, always. An empty one says so rather than disappearing.
 function svRatingsHTML(s) {
+  // The saved copy keeps the Beer and Food scores; the others need live data.
+  if (s.saved)
+    return (
+      RCATS.slice(0, 2)
+        .map((c) => {
+          const avg = catAvg(s, c[0]);
+          return `<div class="sv-score"><span class="sv-score-lbl">${esc(c[1])}</span><span class="sv-track" aria-hidden="true"><span class="sv-fill" style="width:${Math.round((avg / 5) * 100)}%"></span></span>${avg ? `<span class="sv-num">${avg.toFixed(1)}</span>` : '<span class="sv-num na">No rating yet</span>'}</div>`;
+        })
+        .join('') + liveNoteHTML('The other scores')
+    );
   const counted = countedReviews(s);
   return RCATS.map((c) => {
     const vals = counted.map((r) => r.ratings[c[0]]).filter((v) => v > 0);
@@ -2155,7 +2209,8 @@ function svRatingsHTML(s) {
 }
 function spotViewHTML(s) {
   const id = s.id;
-  const canVerify = canVerifySpot(s) && !s.verified;
+  const copy = !!s.saved; // from the saved copy: no reviews, photos or check-ins to show
+  const canVerify = canVerifySpot(s) && !s.verified && !copy;
   const rateOk = canRateSpot(s);
   const cover =
     coverUrl(s) || (s.photos && s.photos.length ? s.photos[0].url : '');
@@ -2243,23 +2298,25 @@ function spotViewHTML(s) {
         ${s.address ? `<div class="sv-addr">${ic('pin')} <span>${esc(s.address)}</span></div>` : ''}
         ${s.desc ? `<div class="desc">${esc(s.desc)}</div>` : ''}
         ${hetBiaBoxHTML(s)}
-        ${!s.verified ? `<div class="hint-verify">Added anonymously, not yet verified.${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
+        ${!s.verified && !copy ? `<div class="hint-verify">Added anonymously, not yet verified.${canVerify ? " If you've been here and it's real, hit <b>Verify</b>." : cur ? ' Active members can verify it.' : ' Sign in to verify it.'}</div>` : ''}
         <section class="sv-sec"><h3 class="sv-stitle">Ratings</h3>${svRatingsHTML(s)}</section>
         <section class="sv-sec"><h3 class="sv-stitle">Good to know</h3>
           <div class="sv-facts">${facts.map((f) => `<div class="sv-fact"><div class="k">${f[0]}</div><div class="v">${esc(f[1])}${f[2] || ''}</div></div>`).join('')}</div>
-          <div class="sv-added">Added by ${addedBy ? `<a onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a>` : addedPlain}</div>
+          ${copy ? '' : `<div class="sv-added">Added by ${addedBy ? `<a onclick="showProfile('${addedBy.id}')">${crownFor(addedBy.id)}${esc(addedBy.name)}</a>` : addedPlain}</div>`}
           ${namedBy ? `<div class="sv-added">Named by <a onclick="showProfile('${namedBy.id}')">${crownFor(namedBy.id)}${esc(namedBy.name)}</a></div>` : namedPlain ? `<div class="sv-added">Named by ${namedPlain}</div>` : ''}
           ${nicknameRowHTML(s)}
         </section>
         ${(s.vibes || []).length ? `<section class="sv-sec"><h3 class="sv-stitle">Vibe</h3><div class="sv-vibes">${s.vibes.map((v) => `<span class="sv-vchip">${vibeHTML(v)}</span>`).join('')}</div></section>` : ''}
         <section class="sv-sec"><h3 class="sv-stitle">Last checked in</h3>
-          <div class="sv-checkin">${ic('lastcheckin')} ${fa ? 'Last checked in ' + fa : 'No check-ins yet'}</div>
+          ${copy ? liveNoteHTML('Check-ins') : `<div class="sv-checkin">${ic('lastcheckin')} ${fa ? 'Last checked in ' + fa : 'No check-ins yet'}</div>`}
         </section>
-        <section class="sv-sec" id="spotPhotoSec">${photoSecHTML(s)}</section>
+        <section class="sv-sec" id="spotPhotoSec">${copy ? '<h3 class="sv-stitle">Photos</h3>' + liveNoteHTML('Photos') : photoSecHTML(s)}</section>
         <section class="sv-sec">
           <div class="sv-sec-row"><h3 class="sv-stitle">Reviews${nShown ? ' · ' + nShown : ''}</h3>${sortBtns}</div>
           <div id="reviewList">${
-            s.reviews.some((r) => !isBlocked(r.userId))
+            copy
+              ? liveNoteHTML('Reviews')
+              : s.reviews.some((r) => !isBlocked(r.userId))
               ? sortedReviews(s, 'newest')
                   .map((r) => reviewHTML(s, r))
                   .join('')
@@ -2552,7 +2609,7 @@ function drawMarkers() {
     // Zoomed out (or in the Districts view), the circles and pins stand in for the spots.
     if (plHidesSpot(s)) return;
     const closed = s.status !== 'active',
-      unverified = !s.verified;
+      unverified = s.verified === false || (!s.verified && !s.saved); // the saved copy doesn't say
     const m = L.marker([s.lat, s.lng], {
       icon: pinIcon(closed, unverified, hetBiaActive(s)),
       title: spotTitle(s),
@@ -3055,6 +3112,8 @@ function setSort(mode) {
   renderList();
 }
 function rankingAvg(s) {
+  // The saved copy has no reviews, only the score and how many rated it.
+  if (s.saved) return { n: s.saved.n, avg: s.saved.avg };
   const a = scoredReviews(s)
     .map(revAvg)
     .filter((x) => x > 0);
@@ -3066,6 +3125,7 @@ function rankingAvg(s) {
 // Ranked spots need two different people besides the creator. Anonymous reviews still
 // count toward the score, but they can't show that a second person was there.
 function isRanked(s) {
+  if (s.saved) return s.saved.n >= 2;
   const people = new Set(
     scoredReviews(s)
       .filter((r) => r.userId && r.userId !== 'anon' && revAvg(r) > 0)
@@ -3141,7 +3201,7 @@ function listShowing() {
 function startupMayRedraw() {
   if (adding || tmpMarker || document.getElementById('addSpotForm')) return false;
   const body = document.getElementById('sidebarBody');
-  return !!body && (listShowing() || !!body.querySelector('.sk-row, .sv-skel'));
+  return !!body && (listShowing() || !!body.querySelector('.sk-row, .sv-skel, .nodata-note'));
 }
 // ...and nothing else is going on either: no search, menu or card open.
 function startupUntouched() {
@@ -3361,7 +3421,7 @@ function drawListBody() {
           (_wc[s.id] || 0) >= 2
             ? '<span style="background:#fff1e0;color:#c2410c;border:1px solid #fed7aa;border-radius:20px;padding:1px 7px;font-size:10px;font-weight:800;white-space:nowrap">' + ic('popular') + ' Popular this week</span>'
             : '';
-        const verBadge = s.verified
+        const verBadge = s.verified || s.saved // the saved copy doesn't say
           ? ''
           : `<span class="chip unverified">Unverified</span> `;
         const reviewed = cur && s.reviews.some((r) => r.userId === cur.id);
@@ -3815,6 +3875,7 @@ function canSetHours(s) {
   return !!cur && !!s && (s.createdBy === cur.id || cur.role === 'admin');
 }
 function suggestHours(id) {
+  if (offlineBlock()) return;
   const s = byId(id);
   if (!s) return;
   if (!cur) return authModal(false);
@@ -3926,6 +3987,7 @@ function nicknameRowHTML(s) {
   );
 }
 function suggestNickname(id) {
+  if (offlineBlock()) return;
   const s = byId(id);
   if (!s) return;
   if (!cur) return authModal(false);
@@ -4091,6 +4153,7 @@ async function withdrawNickname(sid, spotId) {
   loadNickSuggestions(spotId);
 }
 async function verifySpot(id) {
+  if (offlineBlock()) return;
   const s = byId(id);
   if (!canVerifySpot(s)) return;
   const verifiedAt = new Date().toISOString().slice(0, 10);
@@ -4203,6 +4266,7 @@ const RATE_ICON = { beer: 'glass-full', food: 'bowl' };
 // back: called once the rating is posted, instead of opening the spot (a rating
 // started from the Bia crawl or Help fill the map goes back there).
 function openRate(sid, rid, back) {
+  if (offlineBlock()) return;
   const s = byId(sid);
   if (!s) return;
   if (!cur) return joinPrompt('rate', sid);
@@ -4557,6 +4621,7 @@ function momentsStepAside() {
 }
 
 async function voteHelpful(sid, rid) {
+  if (offlineBlock()) return;
   if (!cur) return alert('Sign in to vote helpful.');
   const r = byId(sid).reviews.find((x) => x.id === rid);
   r.helpful = r.helpful || [];
@@ -4599,6 +4664,7 @@ async function delReview(sid, rid) {
 
 /* ── PHOTOS: upload, lightbox, likes ── */
 async function uploadPhoto(spotId) {
+  if (offlineBlock()) return;
   if (!cur) return joinPrompt('photo', spotId);
   if (cur.role !== 'active' && cur.role !== 'admin') {
     if (myPhotoCount(cur.id) >= NEWCOMER_PHOTO_LIMIT)
@@ -4619,6 +4685,7 @@ async function uploadPhoto(spotId) {
 // "Add a menu photo" in the Menu tab: the same upload, saved as a menu photo,
 // after a short tip on taking one that can be read.
 function uploadMenuPhoto(spotId) {
+  if (offlineBlock()) return;
   if (!cur) {
     joinPrompt('photo', spotId);
     window._joinNext.kind = 'menuphoto'; // same card; back to the Menu upload after
@@ -4881,6 +4948,7 @@ async function deletePhoto(photoId, path, spotId) {
 let _lbPhotos = [],
   _lbIdx = 0;
 async function likePhoto(photoId, spotId) {
+  if (offlineBlock()) return;
   if (!cur) {
     authModal(false);
     return;
@@ -5236,6 +5304,7 @@ function bkBtnClass(on) {
   return 'sv-btn sv-btn-2 btn-bk' + (on ? ' on' : '');
 }
 async function toggleBookmark(id) {
+  if (offlineBlock()) return;
   if (!cur) {
     joinPrompt('save', id);
     return;
@@ -5307,6 +5376,7 @@ function spotMoreMenu(id) {
   );
 }
 function reportSpot(id) {
+  if (offlineBlock()) return;
   if (!cur) {
     authModal(false);
     return;
@@ -5406,14 +5476,17 @@ async function fetchListsFor(uid, includePrivate) {
   }
 }
 async function fetchList(listId) {
+  fetchList.down = false; // set when the database couldn't be reached
   try {
-    const { data } = await db
+    const { data, error } = await db
       .from('lists')
       .select('*')
       .eq('id', listId)
       .single();
+    if (error && dbDown(error)) fetchList.down = true;
     return data || null;
   } catch (e) {
+    fetchList.down = true;
     return null;
   }
 }
@@ -5483,6 +5556,12 @@ async function showListDetail(listId) {
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
   const l = await fetchList(listId);
+  // Can't reach the database: say so (not "not found"), with Try again.
+  if (!l && (liveDown() || fetchList.down)) {
+    document.getElementById('sidebarBody').innerHTML =
+      '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div class="load-fail" role="alert">' + ic('warning') + "<p>Couldn't load this list.</p><button type=\"button\" class=\"btn-gold btn-sm\" onclick=\"showListDetail('" + jsStr(listId) + "')\">Try again</button></div></div>";
+    return;
+  }
   if (!l) {
     document.getElementById('sidebarBody').innerHTML =
       '<div class="panel"><span class="back" onclick="bhBack()">' + ic('back') + ' All spots</span><div style="text-align:center;padding:40px 20px"><div style="font-size:36px;margin-bottom:8px">' + ic('lists') + '</div><h2 style="margin:0 0 8px">List not found</h2><p style="color:var(--muted);font-size:14px">It may be private or have been deleted.</p></div></div>';
@@ -5797,6 +5876,7 @@ async function adminToggleFeatured(listId, newVal) {
   showListDetail(listId);
 }
 async function addToList(spotId) {
+  if (offlineBlock()) return;
   if (!cur) return authModal(false);
   const lists = await fetchListsFor(cur.id, true);
   const s = byId(spotId);
@@ -5890,6 +5970,7 @@ const REPORT_REASONS = [
   ['Other', 'other-full'],
 ];
 function reportContent(type, id, label) {
+  if (offlineBlock()) return;
   if (!cur) {
     authModal(false);
     return;
@@ -6322,6 +6403,7 @@ function restoreAddDraft(d) {
 }
 
 function startAdd(editId) {
+  if (offlineBlock()) return;
   clearEditPin();
   const _pc = document.getElementById('placesCard');
   if (_pc) _pc.hidden = true; // the places card steps aside while adding
@@ -10314,6 +10396,10 @@ function fillNeeds(s, pending) {
   return out.slice(0, 3);
 }
 function showFillMap(then) {
+  if (liveDown()) {
+    hubPanel('fill', 'Help fill the map', liveNoteHTML('What spots are missing', 'showFillMap') + '<button type="button" class="btn-line btn-sm live-retry" onclick="dataRetry()">Try again</button>');
+    return;
+  }
   _fill = { kind: 'wait', shown: FILL_PAGE, did: {}, pending: new Set(), all: [] };
   fillPanel(
     '<p class="fill-sub" role="status">' + ic('wait', 'ic-spin') + ' Finding spots near you…</p>',
@@ -10659,6 +10745,7 @@ async function ensureFollowing() {
   return window._following;
 }
 async function toggleFollow(uid, ctx) {
+  if (offlineBlock()) return;
   if (!cur) {
     authModal(false);
     return;
@@ -14183,6 +14270,10 @@ async function showWhatsNew() {
   navPush('new');
   openSidebar();
   const body = document.getElementById('sidebarBody');
+  if (liveDown()) {
+    body.innerHTML = livePageHTML('Latest', 'The latest ratings and photos', 'showWhatsNew');
+    return;
+  }
   if (cur) await ensureFollowing();
   const tab = window._feedTab || 'everyone';
   const foll = window._following || new Set();
@@ -18401,16 +18492,12 @@ function showDetailSkeleton() {
   }
 }
 // If loading stops with a skeleton still up, show a note in its place.
+// Start-up stopped with no spots (something went wrong on the way): the same
+// note as when the database can't be reached, with Try again.
 function showLoadError() {
-  spotsLoaded = true; // the list shows what there is, not the skeleton again
-  spotsIn(false); // a map link waiting in Search says it couldn't open
-  const body = document.getElementById('sidebarBody');
-  if (body && body.querySelector('.sk-row, .sv-skel')) {
-    body.removeAttribute('aria-busy');
-    body.innerHTML =
-      '<div class="empty-note">' + ic('warning-full') + ' Couldn\'t load the spots. Check your connection and reload.</div>';
-  }
-  if (typeof hideSplash === 'function') hideSplash();
+  if (_startupDone) return;
+  dataMode = 'none';
+  showNoData();
 }
 // Photos: marks each one loaded (or failed) so its placeholder goes.
 const PH_IMG = 'img.list-thumb, img.popup-thumb, .sv-slide img, .sv-thumb img, #spotPhotos img';
@@ -18425,55 +18512,492 @@ function phDone(e) {
 }
 document.addEventListener('load', phDone, true);
 document.addEventListener('error', phDone, true);
-async function init() {
-  // A deep link to a spot shows the detail skeleton rather than the list one.
-  if (new URLSearchParams(location.search).get('spot')) showDetailSkeleton();
-  if (/type=recovery/.test(location.hash)) setTimeout(setNewPasswordModal, 900);
+/* ── When the database can't be reached: the saved copy ──
+   The nightly page build saves data/spots-copy.json: every spot the public
+   pages show, with only what those pages show (no members, reviews, photos or
+   dates). After a normal start the app fetches it once, quietly, so the
+   service worker keeps it. If the spots can't be loaded (an error, no
+   connection, or no answer within LIVE_WAIT_MS), the app shows that copy, with
+   a line saying so (#liveBar) and Try again; with no copy either, a note on
+   the map and in the panel. Live data that arrives later (late, or after Try
+   again) takes the copy's place without moving the map, closing what's open
+   or touching a form. */
+const SAVED_COPY_URL = 'data/spots-copy.json';
+const LIVE_WAIT_MS = 6000;
+let dataMode = 'loading'; // 'live', 'copy' (the saved copy) or 'none' (nothing at all)
+let _startupDone = false; // startupFinish has run (with live data or the copy)
+let _authP = Promise.resolve(); // start-up's sign-in: session, profile and blocks
+let _blocksFor = null; // whose blocks blockedIds holds (null: nobody's yet)
+function liveDown() {
+  return dataMode === 'copy' || dataMode === 'none';
+}
+// Rate, Check in, Add, Save, photos and reports, while there's no live data:
+// say so and do nothing else (whatever was typed stays where it is).
+function offlineBlock() {
+  if (!liveDown()) return false;
+  showToast(esc(OFFLINE_MSG), 5000);
+  return true;
+}
+// A section or page that needs live data, while there's none: it says it
+// can't be loaded (never "none yet"). redo: the function to run again once the
+// live data is in.
+function liveNoteHTML(what, redo) {
+  return (
+    '<div class="live-note"' +
+    (redo ? ' data-redo="' + esc(redo) + '"' : '') +
+    '>' +
+    ic('warning') +
+    ' <span>' +
+    esc(what) +
+    " can't be loaded right now.</span></div>"
+  );
+}
+// A whole page that needs live data: its title and the note, with Try again.
+function livePageHTML(title, what, redo) {
+  return (
+    '<div class="panel"><span class="back" onclick="bhBack()">' +
+    ic('back') +
+    ' All spots</span><h2 style="margin:0 0 6px">' +
+    esc(title) +
+    '</h2>' +
+    liveNoteHTML(what, redo) +
+    '<button type="button" class="btn-line btn-sm live-retry" onclick="dataRetry()">Try again</button></div>'
+  );
+}
+// A spot from the saved copy. What the copy doesn't hold is left unknown, not
+// "none": no member behind it, not verified or not, no reviews or photos yet.
+function copyToSpot(c) {
+  const s = dbToSpot({ ...c, created_by: null, verified: null, reviews: [] });
+  s.createdBy = ''; // unknown (not 'anon': the copy just doesn't say)
+  s.verified = null;
+  s.photos = [];
+  s.menuPhotos = [];
+  s.hiddenPhotos = [];
+  s.saved = { avg: +c.avg || 0, beer: +c.beer || 0, food: +c.food || 0, n: +c.ratings || 0 };
+  return s;
+}
+// The copy: from the network (the service worker answers from its cache when
+// offline), else straight from that cache if the network doesn't answer.
+async function readSavedCopy() {
+  const ok = async (res) => {
+    if (!res || !res.ok) return null;
+    try {
+      const j = await res.json();
+      return j && Array.isArray(j.spots) && j.spots.length ? j : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  try {
+    const ctl = window.AbortController ? new AbortController() : null;
+    const t = setTimeout(() => ctl && ctl.abort(), 4000);
+    const r = await fetch(SAVED_COPY_URL, ctl ? { signal: ctl.signal } : {});
+    clearTimeout(t);
+    const j = await ok(r);
+    if (j) return j;
+  } catch (e) {}
+  try {
+    if (window.caches) {
+      const j = await ok(await caches.match(SAVED_COPY_URL));
+      if (j) return j;
+    }
+  } catch (e) {}
+  return null;
+}
+// After a normal start, once things are quiet: fetch the copy so the service
+// worker keeps it. Low priority, and never part of the start.
+function keepSavedCopy() {
+  const go = () => {
+    try {
+      fetch(SAVED_COPY_URL, { priority: 'low' }).catch(() => {});
+    } catch (e) {}
+  };
+  setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 10000 }) : go()), 5000);
+}
+// Your own name and picture, kept on this phone, so you still show as signed
+// in when your profile can't be read.
+function saveMe(u) {
+  try {
+    localStorage.setItem(
+      'bhMe',
+      JSON.stringify({ id: u.id, name: u.name, role: u.role, avatar_url: u.avatar_url || null, title: u.title || null, crown_style: u.crown_style || null }),
+    );
+  } catch (e) {}
+}
+function meFromDevice(session) {
+  let m = null;
+  try {
+    m = JSON.parse(localStorage.getItem('bhMe') || 'null');
+  } catch (e) {}
+  const kept = m && m.id === session.user.id ? m : {};
+  return { name: '', role: 'newcomer', bookmarks: [], badges: [], ...kept, id: session.user.id, email: session.user.email, _offline: true };
+}
+// The signed-in person's profile and blocks, read together: 'ok', 'none' (no
+// profile) or 'down' (the database can't be reached).
+async function readMe(session) {
+  const uid = session.user.id;
+  const [prof] = await Promise.all([
+    db
+      .from('profiles')
+      .select('*')
+      .eq('id', uid)
+      .single()
+      .then(
+        (r) => r,
+        (e) => ({ error: e }),
+      ),
+    _blocksFor === uid ? null : loadBlocksFor(uid),
+  ]);
+  if (prof.data) {
+    cur = { ...prof.data, email: session.user.email };
+    profilesCache[prof.data.id] = cur;
+    saveMe(cur);
+    return 'ok';
+  }
+  // Can't reach the database: still signed in, with what this phone knows.
+  if (!prof.error || prof.error.code === 'PGRST116') return 'none';
+  if (!cur || cur.id !== uid || cur._offline) cur = meFromDevice(session);
+  return 'down';
+}
+// The signed-in person's blocks. false (and blockedIds kept) if they can't be read.
+async function loadBlocksFor(uid) {
+  try {
+    const { data, error } = await db.from('blocks').select('blocked').eq('blocker', uid);
+    if (error) return false;
+    blockedIds = new Set((data || []).map((r) => r.blocked));
+    _blocksFor = uid;
+    applyBlockedPhotos();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+// Start-up's sign-in, alongside the spots. Blocks are read before any member's
+// review or photo can show.
+let _session = null; // start-up's session, if any
+async function startAuth() {
+  const {
+    data: { session },
+  } = await db.auth.getSession();
+  _session = session || null;
+  if (!session) {
+    _blocksFor = null;
+    return;
+  }
+  await readMe(session);
+  setUserLabel();
+  if (cur && !cur._offline) checkBadges();
+  if (ARRIVED_FROM_EMAIL_CONFIRM) {
+    window._pendingVerifiedFor = session.user.id;
+    maybeShowEmailVerified();
+  }
+}
+// Everything the map needs from the database. null if the spots, reviews or
+// photos couldn't be read (they'd show as "none").
+async function readLiveData() {
+  const { data: spotsData, error } = await db.from('spots').select('*');
+  if (error) return null;
+  const [rv, ph, lk] = await Promise.all([
+    db.from('reviews').select('*'),
+    db.from('photos').select('*').eq('flagged', false),
+    db.from('photo_likes').select('*'),
+    loadPlaces(),
+  ]);
+  if (rv.error || ph.error) return null;
+  const aw = await db.from('monthly_awards').select('*');
+  const pids = [...new Set(safeIdRows(spotsData).map((s) => s.created_by).filter(isPerson))];
+  let profiles = [];
+  if (pids.length) {
+    const { data } = await db.from('profiles').select('*').in('id', pids);
+    profiles = data || [];
+  }
+  return { spotsData, reviewsData: rv.data, photosData: ph.data, likesData: lk.data || [], awards: aw.data || [], profiles };
+}
+// One try at the live data. It only counts once the sign-in is known, with the
+// person's blocks read (so a blocked person never shows, not even for a moment)
+// and their real profile in place of the one kept on this phone.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function liveAttempt() {
+  const [d] = await Promise.all([readLiveData(), Promise.race([_authP.catch(() => {}), sleep(LIVE_WAIT_MS)])]);
+  if (!d) return null;
   const {
     data: { session },
   } = await db.auth.getSession();
   if (session) {
-    const { data: profile } = await db
-      .from('profiles')
-      .select('*')
-      .eq('id', session.user.id)
-      .single();
-    if (profile) {
-      cur = { ...profile, email: session.user.email };
-      profilesCache[profile.id] = cur;
-      await loadBlocks();
-      checkBadges();
-    }
-    if (ARRIVED_FROM_EMAIL_CONFIRM) {
-      window._pendingVerifiedFor = session.user.id;
-      maybeShowEmailVerified();
+    const uid = session.user.id;
+    if (!cur || cur._offline || cur.id !== uid || _blocksFor !== uid) {
+      const r = await readMe(session);
+      if (r === 'down') return null;
+      if (r === 'ok' && _blocksFor !== uid) return null;
     }
   }
-  try {
-    const { data: _bk } = await db
-      .from('app_settings')
-      .select('v')
-      .eq('k', 'last_backup_at')
-      .maybeSingle();
-    if (_bk && _bk.v) localStorage.setItem('bhLastBackup', _bk.v);
-  } catch (e) {}
+  return d;
+}
+function applyLiveData(d) {
+  const likesByPhoto = {};
+  d.likesData.forEach((l) => {
+    (likesByPhoto[l.photo_id] = likesByPhoto[l.photo_id] || []).push(l.user_id);
+  });
+  const reviewsBySpot = {};
+  safeIdRows(d.reviewsData).forEach((r) => {
+    if (!reviewsBySpot[r.spot_id]) reviewsBySpot[r.spot_id] = [];
+    reviewsBySpot[r.spot_id].push(dbToReview(r));
+  });
+  const photosBySpot = {};
+  (d.photosData || []).forEach((p) => {
+    p.likes = likesByPhoto[p.id] || [];
+    if (!photosBySpot[p.spot_id]) photosBySpot[p.spot_id] = [];
+    photosBySpot[p.spot_id].push(p);
+  });
+  spots = safeIdRows(d.spotsData).map((s) => ({
+    ...dbToSpot(s),
+    reviews: reviewsBySpot[s.id] || [],
+    photos: photosBySpot[s.id] || [],
+  }));
+  applyBlockedPhotos();
+  monthlyAwards = d.awards;
+  d.profiles.forEach((p) => {
+    if (!cur || p.id !== cur.id) profilesCache[p.id] = p;
+  });
+  dataMode = 'live';
+  spotsLoaded = true;
+  spotsIn(true);
+}
+function applyCopy(c) {
+  spots = safeIdRows(c.spots)
+    .filter((x) => typeof x.lat === 'number' && typeof x.lng === 'number')
+    .map(copyToSpot);
+  dataMode = 'copy';
+  spotsLoaded = true;
+  spotsIn(true);
+}
+// Start-up's first answer: the live data, or (on an error, or no answer within
+// LIVE_WAIT_MS) the saved copy, or nothing. Live data that comes later still
+// takes over (liveGot).
+function firstData() {
+  return new Promise((resolve) => {
+    let settled = false,
+      falling = false;
+    const finish = (mode) => {
+      if (settled) return;
+      settled = true;
+      resolve(mode);
+    };
+    const fallBack = async () => {
+      if (settled || falling) return;
+      falling = true;
+      const c = await readSavedCopy();
+      if (settled) return; // the live data won meanwhile
+      if (c) {
+        applyCopy(c);
+        finish('copy');
+      } else {
+        dataMode = 'none';
+        finish('none');
+      }
+    };
+    const timer = setTimeout(fallBack, LIVE_WAIT_MS);
+    liveAttempt().then(
+      (d) => {
+        if (!d) {
+          clearTimeout(timer);
+          return fallBack();
+        }
+        clearTimeout(timer);
+        if (!settled && !falling) {
+          applyLiveData(d);
+          finish('live');
+        } else liveGot(d);
+      },
+      () => {
+        clearTimeout(timer);
+        fallBack();
+      },
+    );
+  });
+}
+// Live data after the copy (or after nothing): it replaces what's there.
+function liveGot(d) {
+  if (dataMode === 'live') return;
+  applyLiveData(d);
+  window._weekLoaded = false; // This week's counts couldn't be read either
+  liveBarHide();
+  noDataHide();
+  if (!_startupDone) {
+    startupFinish();
+    return;
+  }
+  // The map stays where it is, and what's open stays open: the list redraws
+  // only while it shows, an open spot gets its live sections, a page that said
+  // it couldn't load runs again. A form being filled in isn't touched.
+  if (startupMayRedraw() && listShowing()) renderList();
+  else {
+    drawMarkers();
+    markFiltersBtn();
+    updateLatestDot();
+  }
+  liveRefreshOpen();
+  setUserLabel();
+  loadNotifs();
+  if (cur) checkBadges();
+}
+function liveRefreshOpen() {
+  const body = document.getElementById('sidebarBody');
+  if (!body) return;
+  const sv = body.querySelector(':scope > .sv[data-spot]');
+  if (sv) {
+    const s = byId(sv.dataset.spot);
+    if (!s) return;
+    const sc = sv.querySelector('.sv-scroll');
+    const top = sc ? sc.scrollTop : 0;
+    body.innerHTML = spotViewHTML(s);
+    const nsc = body.querySelector('.sv-scroll');
+    if (nsc) nsc.scrollTop = top;
+    return;
+  }
+  const note = body.querySelector('.live-note[data-redo]');
+  const fn = note && window[note.dataset.redo];
+  if (typeof fn === 'function') fn();
+}
+// The line under the header while the copy shows.
+function liveBarShow() {
+  let b = document.getElementById('liveBar');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'liveBar';
+    b.className = 'live-bar';
+    b.setAttribute('role', 'status');
+    const hdr = document.querySelector('#app > header');
+    if (hdr) hdr.after(b);
+    else document.body.prepend(b);
+  }
+  b.innerHTML =
+    '<span class="live-bar-txt">' +
+    ic('warning') +
+    " <span>Can't reach Bác Hơi right now. Showing a saved copy: prices and hours may have changed.</span></span>" +
+    '<button type="button" class="live-bar-btn" onclick="dataRetry()">Try again</button>';
+  document.documentElement.classList.add('live-down');
+  liveBarPlace();
+  if (!liveBarShow.on) {
+    liveBarShow.on = true;
+    window.addEventListener('resize', liveBarPlace);
+  }
+}
+// Where the line ends, so the phone sheet stops under it.
+function liveBarPlace() {
+  const b = document.getElementById('liveBar');
+  if (b) document.documentElement.style.setProperty('--live-top', Math.round(b.getBoundingClientRect().bottom) + 'px');
+}
+function liveBarHide() {
+  const b = document.getElementById('liveBar');
+  if (b) b.remove();
+  document.documentElement.classList.remove('live-down');
+}
+// No live data and no copy: a note on the map and in the panel.
+const NO_DATA_MSG = "Can't load the spots. Check your connection.";
+function noDataHTML(cls) {
+  return (
+    '<div class="' +
+    cls +
+    '" role="alert">' +
+    ic('warning-full') +
+    ' <span>' +
+    NO_DATA_MSG +
+    '</span><button type="button" class="btn-gold btn-sm" onclick="dataRetry()">Try again</button></div>'
+  );
+}
+function showNoData() {
+  spotsLoaded = true;
+  spotsIn(false); // a map link waiting in Search says it couldn't open
+  const body = document.getElementById('sidebarBody');
+  if (body) {
+    body.removeAttribute('aria-busy');
+    // A map link waiting in Search keeps its own message there.
+    if (!(searchLinkQ() && listShowing()) && (startupMayRedraw() || body.querySelector('.sk-row, .sv-skel')))
+      body.innerHTML = noDataHTML('empty-note nodata-note');
+  }
+  if (!document.getElementById('noDataCard')) {
+    const m = document.querySelector('#app > .main');
+    if (m) m.insertAdjacentHTML('beforeend', noDataHTML('nodata-card" id="noDataCard'));
+  }
+  hideSplash();
+}
+function noDataHide() {
+  const c = document.getElementById('noDataCard');
+  if (c) c.remove();
+}
+// Try again (the line, the map card, a page's note), and whenever the phone
+// comes back online.
+let _retrying = false;
+async function dataRetry() {
+  if (_retrying || dataMode === 'live') return;
+  _retrying = true;
+  const btns = [...document.querySelectorAll('#liveBar .live-bar-btn, .nodata-note button, #noDataCard button, .live-retry')];
+  btns.forEach((b) => {
+    b.disabled = true;
+    b.dataset.was = b.innerHTML;
+    b.textContent = 'Trying…';
+  });
+  const att = liveAttempt().catch(() => null);
+  att.then((d) => d && liveGot(d));
+  const d = await Promise.race([att, new Promise((r) => setTimeout(() => r(undefined), LIVE_WAIT_MS))]);
+  _retrying = false;
+  btns.forEach((b) => {
+    b.disabled = false;
+    if (b.dataset.was) b.innerHTML = b.dataset.was;
+  });
+  if (d) return;
+  // Still nothing live. With nothing at all, the copy may be there now.
+  if (dataMode === 'none') {
+    const c = await readSavedCopy();
+    if (c && dataMode === 'none') {
+      applyCopy(c);
+      noDataHide();
+      startupFinish();
+      return;
+    }
+  }
+  showToast(esc(OFFLINE_MSG), 4000);
+}
+window.addEventListener('online', () => {
+  if (liveDown()) dataRetry();
+});
+async function init() {
+  // A deep link to a spot shows the detail skeleton rather than the list one.
+  if (new URLSearchParams(location.search).get('spot')) showDetailSkeleton();
+  if (/type=recovery/.test(location.hash)) setTimeout(setNewPasswordModal, 900);
+  // The sign-in and the spots at the same time.
+  _authP = startAuth();
+  const data = firstData();
+  _authP
+    .catch(() => {})
+    .then(async () => {
+      try {
+        const { data: _bk } = await db
+          .from('app_settings')
+          .select('v')
+          .eq('k', 'last_backup_at')
+          .maybeSingle();
+        if (_bk && _bk.v) localStorage.setItem('bhLastBackup', _bk.v);
+      } catch (e) {}
+    });
+  // The sign-in first (it's quick), but never longer than the spots may take:
+  // with no answer, you stay signed in with what this phone knows.
+  await Promise.race([_authP.catch(() => {}), sleep(LIVE_WAIT_MS)]);
+  if (!cur && _session) cur = meFromDevice(_session);
   db.auth.onAuthStateChange(async (event, session) => {
     if (event === 'PASSWORD_RECOVERY') setNewPasswordModal();
     const prevUserId = cur ? cur.id : null;
     if (session) {
       if (event === 'SIGNED_IN') await new Promise((r) => setTimeout(r, 400));
-      const { data: profile } = await db
-        .from('profiles')
-        .select('*')
-        .eq('id', session.user.id)
-        .single();
-      if (profile) {
-        cur = { ...profile, email: session.user.email };
-        profilesCache[profile.id] = cur;
-      }
+      // Start-up has just read this profile: no need to read it again.
+      if (!(event === 'INITIAL_SESSION' && cur && cur.id === session.user.id && !cur._offline)) await readMe(session);
     } else {
       cur = null;
       notifs = [];
+      try {
+        localStorage.removeItem('bhMe');
+      } catch (e) {}
     }
     if ((cur ? cur.id : null) !== prevUserId) await loadBlocks();
     setUserLabel();
@@ -18496,73 +19020,15 @@ async function init() {
   setInterval(() => {
     if (cur && document.visibilityState === 'visible') loadNotifs();
   }, 90000);
-  // Load spots and reviews as separate queries to avoid PostgREST embedding 401s
-  const { data: spotsData, error } = await db.from('spots').select('*');
-  if (error) {
-    console.error('Load error:', error);
-    spotsLoaded = true;
-    spotsIn(false); // a map link waiting in Search says it couldn't open
-    document.getElementById('sidebarBody').removeAttribute('aria-busy');
-    // ...and keeps its message there; otherwise the error takes the list's place.
-    if (!(searchLinkQ() && listShowing()))
-      document.getElementById('sidebarBody').innerHTML =
-        '<div class="empty-note">' + ic('warning-full') + ' ' +
-        error.message +
-        ' (' +
-        error.code +
-        ')</div>';
-    return;
-  }
-  const [{ data: reviewsData }, { data: photosData }, { data: likesData }] =
-    await Promise.all([
-      db.from('reviews').select('*'),
-      db.from('photos').select('*').eq('flagged', false),
-      db.from('photo_likes').select('*'),
-      loadPlaces(),
-    ]);
-  const likesByPhoto = {};
-  (likesData || []).forEach((l) => {
-    (likesByPhoto[l.photo_id] = likesByPhoto[l.photo_id] || []).push(l.user_id);
-  });
-  const reviewsBySpot = {};
-  safeIdRows(reviewsData).forEach((r) => {
-    if (!reviewsBySpot[r.spot_id]) reviewsBySpot[r.spot_id] = [];
-    reviewsBySpot[r.spot_id].push(dbToReview(r));
-  });
-  const photosBySpot = {};
-  (photosData || []).forEach((p) => {
-    p.likes = likesByPhoto[p.id] || [];
-    if (!photosBySpot[p.spot_id]) photosBySpot[p.spot_id] = [];
-    photosBySpot[p.spot_id].push(p);
-  });
-  spots = safeIdRows(spotsData).map((s) => ({
-    ...dbToSpot(s),
-    reviews: reviewsBySpot[s.id] || [],
-    photos: photosBySpot[s.id] || [],
-  }));
-  applyBlockedPhotos();
-  spotsLoaded = true;
-  spotsIn(true);
-  {
-    const { data: awardsData } = await db.from('monthly_awards').select('*');
-    monthlyAwards = awardsData || [];
-  }
-  const pids = [
-    ...new Set(
-      spots
-        .map((s) => s.createdBy)
-        .filter(isPerson),
-    ),
-  ];
-  if (pids.length) {
-    const { data: profiles } = await db
-      .from('profiles')
-      .select('*')
-      .in('id', pids);
-    (profiles || []).forEach((p) => {
-      profilesCache[p.id] = p;
-    });
-  }
+  const mode = await data;
+  if (mode === 'none') return showNoData();
+  startupFinish();
+}
+// The rest of start-up, once there are spots to show (live, or the copy).
+function startupFinish() {
+  if (_startupDone) return;
+  _startupDone = true;
+  const copy = dataMode === 'copy';
   loadFilters();
   // From a place page (bachoi.app/place/hai-phong/cat-ba/): ?place=hai-phong/cat-ba
   // or ?place=hai-phong shows that place or province; older links use ?area=tay-ho.
@@ -18601,8 +19067,12 @@ async function init() {
     frameAreaSpots(); // a saved Where filter, e.g. Cát Bà
   }
   hideSplash();
+  // The saved copy: the line under the header says so. Live data: keep a fresh
+  // copy for next time.
+  if (copy) liveBarShow();
+  else keepSavedCopy();
   crawlLoad(); // a Bia crawl under way: the button on the map
-  if (untouched) checkAnnouncement(); // otherwise next time
+  if (untouched && !copy) checkAnnouncement(); // otherwise next time
   // Deep-link: ?spot=ID opens that spot on load
   const params = new URLSearchParams(window.location.search);
   const deepSpot = params.get('spot');
@@ -18668,7 +19138,7 @@ async function init() {
       ageOk = !!localStorage.getItem('bhAge18');
     } catch (e) {}
     if (ageOk) setTimeout(shareRun, 700); // otherwise acceptWelcome() starts it
-  } else if (!deepSpot && !deepList && crawlQ === null && untouched) resumeWork();
+  } else if (!deepSpot && !deepList && crawlQ === null && untouched && !copy) resumeWork();
 }
 
 /* ============================================================
@@ -19045,7 +19515,9 @@ function badgesFor(uid) {
 }
 
 async function checkBadges() {
-  if (!cur) return;
+  // Never from the saved copy or a profile kept on this phone: their counts
+  // aren't the real ones.
+  if (!cur || cur._offline || liveDown()) return;
   await loadBadgeData(cur.id);
   const earned = [
     ...badgesFor(cur.id),
@@ -19287,6 +19759,10 @@ async function showWrapped() {
   if (!cur) return authModal(false);
   navPush('wrapped');
   openSidebar();
+  if (liveDown()) {
+    document.getElementById('sidebarBody').innerHTML = livePageHTML('Bia Hơi Wrapped', 'Your Wrapped', 'showWrapped');
+    return;
+  }
   {
     var _tb = document.querySelector('.toolbar');
     if (_tb) _tb.style.display = 'none';
@@ -19367,6 +19843,10 @@ async function shareWrapped() {
 async function showQuests() {
   navPush('quests');
   openSidebar();
+  if (liveDown()) {
+    document.getElementById('sidebarBody').innerHTML = livePageHTML('Badges & quests', 'Your badges and quests', 'showQuests');
+    return;
+  }
   document.getElementById('sidebarBody').innerHTML =
     '<div class="panel"><div style="text-align:center;padding:30px;color:var(--muted)">Loading…</div></div>';
 
@@ -19905,6 +20385,10 @@ document.addEventListener('scroll', badgeTipHide, true);
 async function showLeaderboard(tab = 'spots') {
   navPush('leaderboard');
   openSidebar();
+  if (liveDown()) {
+    document.getElementById('sidebarBody').innerHTML = livePageHTML('Leaderboard', 'The leaderboard', 'showLeaderboard');
+    return;
+  }
   window._lbTab = tab;
   const scope = window._lbScope || 'all';
   if (cur && scope === 'following') await ensureFollowing();
@@ -20012,16 +20496,13 @@ const isFormer = (id) => /^former:/.test(String(id || ''));
 // An id that belongs to a real member's profile.
 const isPerson = (id) => !!id && id !== 'anon' && id !== 'seed' && !isFormer(id);
 const isBlocked = (id) => !!id && blockedIds.has(String(id));
+// If they can't be read, the ones already known stay (never an empty list).
 async function loadBlocks() {
-  const next = new Set();
-  if (cur) {
-    try {
-      const { data } = await db.from('blocks').select('blocked').eq('blocker', cur.id);
-      (data || []).forEach((r) => next.add(r.blocked));
-    } catch (e) {}
-  }
-  blockedIds = next;
+  if (cur) return loadBlocksFor(cur.id);
+  blockedIds = new Set();
+  _blocksFor = null;
   applyBlockedPhotos();
+  return true;
 }
 // Photos by blocked people move aside (s.hiddenPhotos), so every gallery,
 // thumbnail and the photo viewer skip them. Unblocking brings them back.

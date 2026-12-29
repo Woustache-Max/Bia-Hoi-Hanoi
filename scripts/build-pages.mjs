@@ -2,7 +2,9 @@
 // Builds the public pages: /spot/<slug>/ for every spot, /place/<province>/ and
 // /place/<province>/<place>/ for every province and place with spots, /spots/
 // (all spots by province and place), the two guides, and sitemap.xml. The old
-// /area/<slug>/ pages become small redirects to their /place/ address.
+// /area/<slug>/ pages become small redirects to their /place/ address. It also
+// saves data/spots-copy.json, the copy of the spots the app shows when the
+// database can't be reached.
 //
 //   node scripts/build-pages.mjs                 writes into the repo (what the nightly job runs)
 //   node scripts/build-pages.mjs --out <folder>  writes a preview copy there instead
@@ -204,7 +206,7 @@ function loadSlugs() {
 // ── Build ──
 async function main() {
   const [spotsRaw, reviewsRaw, photosRaw, week, placesRaw] = await Promise.all([
-    rest('spots?select=id,name,nickname,nickname_by,lat,lng,district,province,place_id,address,price_per_glass,open_h,close_h,hours_note,description,vibes,status,created_by,created_at,verified,cover_photo_url,last_checkin_at,closed_at&order=created_at.asc'),
+    rest('spots?select=id,name,nickname,nickname_by,lat,lng,district,province,place_id,address,price_per_glass,open_h,close_h,hours_note,payment,description,vibes,status,created_by,created_at,verified,cover_photo_url,last_checkin_at,closed_at&order=created_at.asc'),
     rest('reviews?select=id,spot_id,user_id,who,ratings,txt,review_date,created_at,former_key'),
     rest('photos?select=id,spot_id,url,caption,created_at,kind&flagged=eq.false&order=created_at.asc'),
     rpc('week_checkin_counts'),
@@ -449,6 +451,43 @@ async function main() {
     .forEach((k) => (sorted.spots[k] = slugMap.spots[k]));
   fs.mkdirSync(path.dirname(SLUGS_FILE), { recursive: true });
   fs.writeFileSync(SLUGS_FILE, JSON.stringify(sorted, null, 1) + '\n');
+
+  // The saved copy the app falls back on when the database can't be reached
+  // (data/spots-copy.json): every spot these pages show, with only what a
+  // signed-out visitor sees on its page. No member names or ids, no reviews or
+  // photos, and no dates, so it only changes when a spot or its scores do.
+  const round2 = (x) => Math.round((x || 0) * 100) / 100;
+  const copy = {
+    note: 'Spots shown when the database cannot be reached. Rebuilt with the pages; see scripts/build-pages.mjs.',
+    spots: view.map((v) => {
+      const s = v.s;
+      const cat = (k) => round2((v.cats.find((c) => c.key === k) || {}).avg);
+      return {
+        id: s.id,
+        name: s.name,
+        nickname: s.nickname || '',
+        lat: s.lat,
+        lng: s.lng,
+        district: s.district || '',
+        province: s.province || '',
+        place_id: s.place_id == null ? null : s.place_id,
+        address: s.address || '',
+        price_per_glass: s.price_per_glass || '',
+        open_h: s.open_h == null ? null : s.open_h,
+        close_h: s.close_h == null ? null : s.close_h,
+        hours_note: s.hours_note || '',
+        payment: s.payment || '',
+        vibes: s.vibes,
+        description: s.description || '',
+        status: s.status || 'active',
+        avg: round2(v.avg),
+        beer: cat('beer'),
+        food: cat('food'),
+        ratings: v.ratingCount,
+      };
+    }),
+  };
+  write('data/spots-copy.json', JSON.stringify(copy) + '\n');
 
   // A preview folder also needs the files the pages use.
   if (PREVIEW)

@@ -1,6 +1,10 @@
 /* Bác Hơi — Service Worker */
 const SHELL_CACHE = 'biahoi-shell-v168';
 const CDN_CACHE   = 'biahoi-cdn-v1';
+// The saved copy of the spots (data/spots-copy.json), shown when the database
+// can't be reached. Its own cache, so it outlives app updates.
+const DATA_CACHE  = 'biahoi-data-v1';
+const SAVED_COPY  = '/data/spots-copy.json';
 
 const SHELL_URLS = [
   '/',
@@ -40,7 +44,7 @@ self.addEventListener('message', e => {
 
 /* ── Activate: purge old caches ── */
 self.addEventListener('activate', e => {
-  const keep = [SHELL_CACHE, CDN_CACHE];
+  const keep = [SHELL_CACHE, CDN_CACHE, DATA_CACHE];
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => !keep.includes(k)).map(k => caches.delete(k))))
@@ -64,6 +68,26 @@ self.addEventListener('fetch', e => {
   if (url.hostname === self.location.hostname && /^\/s(\/|$)/i.test(url.pathname)) {
     if (e.request.mode === 'navigate')
       e.respondWith(fetch(e.request).catch(() => Response.redirect('/', 302)));
+    return;
+  }
+
+  // The saved copy: from the network when it answers (and kept), else the kept one.
+  if (url.hostname === self.location.hostname && url.pathname === SAVED_COPY && e.request.method === 'GET') {
+    e.respondWith(
+      fetch(e.request, { cache: 'no-cache' })
+        .then(res => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(DATA_CACHE).then(c => c.put(SAVED_COPY, copy));
+          }
+          return res;
+        })
+        .catch(() =>
+          caches.open(DATA_CACHE)
+            .then(c => c.match(SAVED_COPY))
+            .then(hit => hit || new Response('', { status: 504 }))
+        )
+    );
     return;
   }
 

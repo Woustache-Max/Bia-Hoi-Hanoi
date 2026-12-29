@@ -10608,3 +10608,132 @@ body:has(#ciSheet) .badge-toast {
   width: 28px;
   height: 28px;
 }
+
+/* ── When the database can't be reached ──────────────────────────────
+   The saved copy's line under the header (#liveBar, above the phone sheet so
+   it always shows), the "can't be loaded" notes in sections and pages, and,
+   with no copy either, the note on the map and in the panel. */
+.live-bar {
+  position: relative;
+  z-index: 1600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 12px;
+  background: var(--tint-gold);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line-2);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.live-bar-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.live-bar-txt > .ic {
+  color: var(--tone-gold);
+  margin-top: 1px;
+}
+.live-bar-btn {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--t-tap) var(--ease);
+}
+.live-bar-btn:active {
+  background: var(--paper);
+}
+.live-bar-btn:disabled,
+.live-retry:disabled,
+.nodata-note button:disabled,
+.nodata-card button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* Phones: the sheet stops under the line instead of covering it. */
+html.live-down:where(.lay-phone) #sidebar {
+  max-height: calc(100vh - var(--live-top, 96px));
+  max-height: calc(100dvh - var(--live-top, 96px));
+}
+.live-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.live-note > .ic {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--tone-gold);
+}
+.live-retry {
+  margin-top: 6px;
+}
+.nodata-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.nodata-note > .ic,
+.nodata-card > .ic,
+.load-fail > .ic {
+  width: 30px;
+  height: 30px;
+  color: var(--tone-gold);
+}
+.nodata-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 1100;
+  transform: translate(-50%, -50%);
+  width: min(300px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--sh-lg);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+}
+html.lay-desk:not(.side-hidden) .nodata-card {
+  /* in the middle of the map, left of the side panel */
+  left: calc(50% - min(195px, 22vw));
+}
+.load-fail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 18px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+.load-fail p {
+  margin: 0;
+}
