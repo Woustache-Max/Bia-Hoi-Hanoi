@@ -822,12 +822,14 @@ async function checkIn(spotId, via) {
         const since = new Date(Date.now() - 8 * 3600 * 1000).toISOString();
         const { data: recent } = await db
           .from('check_ins')
-          .select('id')
+          .select('id,created_at')
           .eq('spot_id', spotId)
           .eq('user_id', cur.id)
           .gte('created_at', since)
           .limit(1);
         if (recent && recent.length) {
+          // Its time, for the Bia crawl's end ("18:05").
+          if (recent[0].created_at) (_myCheckins = _myCheckins || {})[spotId] = recent[0].created_at;
           showToast('You already checked in here recently. ' + ic('checkin-full'));
           if (crawl) {
             crawlCheckedIn(spotId);
@@ -5467,7 +5469,8 @@ function spotMoreMenu(id) {
       '<button class="btn-gold" style="width:100%;margin-top:2px" onclick="closeModal()">Close</button>',
   );
 }
-function reportSpot(id) {
+// pick: a reason already chosen ('Closed down' from the Bia crawl's It's closed).
+function reportSpot(id, pick) {
   if (offlineBlock()) return;
   if (!cur) {
     authModal(false);
@@ -5494,6 +5497,8 @@ function reportSpot(id) {
     <textarea id="reportDetails" placeholder="Add any details (optional)…" style="width:100%;box-sizing:border-box;min-height:66px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;background:var(--card);color:var(--ink);resize:vertical"></textarea>
     <button id="reportSubmitBtn" class="btn-gold" style="width:100%;margin-top:14px;padding:11px;font-weight:800;border-radius:10px" onclick="submitReport('${id}')">Submit report</button>
     <button class="btn-line" style="width:100%;margin-top:7px;padding:10px;border-radius:10px" onclick="closeModal()">Cancel</button>`);
+  const chosen = pick && document.querySelector('#reportReasons .report-reason[data-r="' + pick + '"]');
+  if (chosen) pickReportReason(chosen);
 }
 function pickReportReason(btn) {
   window._reportReason = btn.getAttribute('data-r');
@@ -5548,7 +5553,8 @@ async function submitReport(id) {
       },
     ];
   closeModal();
-  showToast(ic('success-full') + ' Report sent. Thanks, an admin will review it.');
+  // From the Bia crawl's It's closed: "Sent, thank you" there instead.
+  if (!crawlReportDid(id)) showToast(ic('success-full') + ' Report sent. Thanks, an admin will review it.');
 }
 /* ============================================================
    LISTS — curated, shareable collections of spots
@@ -9332,10 +9338,12 @@ const CRAWL_FIRST_KM = 1.5,
   CRAWL_MIN = 2,
   CRAWL_MAX = 8,
   CRAWL_NAME_MAX = 60,
-  CRAWL_KEY = 'bhCrawl';
+  CRAWL_KEY = 'bhCrawl',
+  CRAWL_FIN_KEY = 'bhCrawlFin';
 let _cw = null; // the plan on screen: { kind, start, from, now, n, plans: {3, 4} }
 let _run = null; // the crawl under way (saved as bhCrawl)
 let _cwView = ''; // 'home', 'mine', 'plan', 'on' or 'end': what the crawl panel shows
+let _cwSub = ''; // on the crawl: '' (the stop), 'closed' (It's closed) or 'choice' (swap or take off)
 let _cwEnd = null; // the end card, once the crawl is over
 let _cwCyc = {}; // Swap: the spots each stop goes through, in order
 let _cwLayer = null; // the pins and the dotted line
@@ -9347,6 +9355,7 @@ let _cwDoneOn = {}; // my crawl id -> the last night it was completed ('2026-12-
 let _cwMine = null; // the saved crawl on screen
 let _cwPick = null; // Add a spot: { id } of the crawl a spot is being picked for
 let _cwHoursSent = {}; // spot id -> 'sent' or 'done', from "Do you know them?"
+let _cwClosedSent = ''; // It's closed: what was sent ('hours', 'report' or '')
 
 function crawlWalkMin(km) {
   return Math.max(1, Math.round((km * 1000 * CRAWL_WALK_X) / CRAWL_M_PER_MIN));
@@ -9654,6 +9663,7 @@ function crawlOpenSpot(id) {
 function crawlClose() {
   _cw = null;
   _cwView = '';
+  _cwSub = '';
   _cwMine = null;
   closePage();
 }
@@ -9682,8 +9692,9 @@ function crawlShown(cls) {
 }
 // Back to the crawl from a spot opened from it (the popstate handler).
 function crawlRestore() {
+  _cwSub = '';
   if (_cwPick) crawlPickOff();
-  if (_cwView === 'on' && crawlRunNow()) return crawlShowOn();
+  if (_cwView === 'on' && crawlRunNow() && !_run.ended) return crawlShowOn();
   if (_cwView === 'end' && _cwEnd) return crawlShowEnd();
   if (_cwView === 'mine' && _cwMine) return crawlShowMine();
   if (_cwView === 'plan' && _cw && _cw.kind !== 'wait') return crawlShowPlan();
@@ -9875,6 +9886,7 @@ function crawlFromDiscover() {
 let _cwHomeSeq = 0;
 function crawlHome(focusSel) {
   _cwView = 'home';
+  _cwSub = '';
   _cw = null;
   _cwMine = null;
   if (_cwPick) crawlPickOff();
@@ -9892,7 +9904,7 @@ function crawlHomeHTML(loaded) {
   const r = crawlRunNow();
   let run = '';
   if (r) {
-    const n = crawlCheckedN(r);
+    const n = r.ids.filter((id) => r.done[id]).length;
     run =
       '<div class="cw-runcard"><span class="cw-runcard-t"><b>' +
       esc(r.name || 'Tonight’s crawl') +
@@ -9933,7 +9945,10 @@ function crawlCardHTML(c, mine) {
   );
 }
 function crawlCarryOn() {
-  if (!crawlRunNow()) return crawlHome();
+  const r = crawlRunNow();
+  if (!r) return crawlHome();
+  r.ended = false;
+  crawlSave();
   crawlShowOn(true);
 }
 // Suggest one near me: from where you are if you've already allowed it, else
@@ -10244,6 +10259,7 @@ async function crawlOpenSaved(id, focusSel) {
   if (_cwPick) crawlPickOff();
   const own = crawlMineById(id);
   _cwView = 'mine';
+  _cwSub = '';
   _cw = null;
   if (own) {
     _cwMine = own;
@@ -10865,6 +10881,11 @@ function crawlAskHours(id) {
 // stop, or the stop's hours once they're saved. True if the crawl showed it.
 function crawlHoursDid(id, how) {
   _cwHoursSent[id] = how;
+  if (_cwView === 'on' && _cwSub && _run && _run.ids.includes(id)) {
+    _cwClosedSent = 'hours';
+    crawlShowOn();
+    return true;
+  }
   if (_cwView === 'plan' && crawlShown('cw-plan')) {
     crawlShowPlan('#cwStart');
     return true;
@@ -11076,7 +11097,12 @@ function crawlFrame(pts) {
   });
 }
 
-/* ── On the crawl ── */
+/* ── On the crawl ──
+   "1 of 4 checked in", the bars, the stop, Check in, Directions, It's closed,
+   Do this one later (the stop goes to the end; not when it's the last one
+   left) and End the crawl. It's closed: Not open right now (the hours form)
+   or Closed for good (the report), then Swap it for another spot or Take it
+   off. Both change tonight's crawl only, never a saved one. */
 function crawlStart() {
   const c = _cw;
   const ids = c && c.plans[c.n];
@@ -11093,7 +11119,7 @@ function crawlStartSaved() {
 function crawlBegin(ids, o) {
   if (ids.length < CRAWL_MIN) return;
   const old = crawlRunNow();
-  if (old && old.ids.some((id) => old.done[id]) && old.ids.join() !== ids.join() && !confirm('Start this crawl instead? The one you’re on now stops here.')) return;
+  if (old && !old.ended && old.ids.some((id) => old.done[id]) && old.ids.join() !== ids.join() && !confirm('Start this crawl instead? The one you’re on now stops here.')) return;
   const now = Date.now();
   _run = {
     ids: ids.slice(0, CRAWL_MAX),
@@ -11104,18 +11130,20 @@ function crawlBegin(ids, o) {
     at: now,
     until: last6amHanoi(now) + 86400000,
     done: {},
-    skip: {},
     lastIn: null,
+    ended: false,
     badge0: !!(cur && (cur.badges || []).includes('bia_crawl')),
   };
   _cwCyc = {};
   _cwEnd = null;
+  _cwSub = '';
   crawlSave();
   crawlShowOn(true);
 }
 function crawlSave() {
   lsSet(CRAWL_KEY, _run ? JSON.stringify(_run) : null);
 }
+// The crawl under way, if there is one and it's before the next 6am in Hanoi.
 function crawlRunNow() {
   if (_run && Date.now() >= _run.until) {
     _run = null;
@@ -11123,6 +11151,8 @@ function crawlRunNow() {
   }
   return _run;
 }
+// On start-up: a crawl kept on this device (also one from an older version of
+// the app: its skipped stops come back at the end), and a finish still owed.
 function crawlLoad() {
   let r = null;
   try {
@@ -11131,7 +11161,7 @@ function crawlLoad() {
   const ok =
     r &&
     Array.isArray(r.ids) &&
-    r.ids.length >= 2 &&
+    r.ids.length >= CRAWL_MIN &&
     r.ids.length <= CRAWL_MAX &&
     typeof r.until === 'number' &&
     Date.now() < r.until &&
@@ -11140,34 +11170,41 @@ function crawlLoad() {
     lsSet(CRAWL_KEY, null);
     _run = null;
   } else {
+    const ids = [...new Set(r.ids.map(String))];
+    const skip = r.skip || {};
     _run = {
-      ids: r.ids.map(String),
+      ids: ids.filter((id) => !skip[id]).concat(ids.filter((id) => skip[id])),
       kind: r.kind,
       start: r.start && isFinite(r.start.lat) ? r.start : null,
+      listId: typeof r.listId === 'string' ? r.listId : null,
+      name: typeof r.name === 'string' ? r.name.slice(0, CRAWL_NAME_MAX) : '',
       at: +r.at || Date.now(),
       until: r.until,
       done: r.done || {},
-      skip: r.skip || {},
       lastIn: r.lastIn || null,
-      listId: typeof r.listId === 'string' ? r.listId : null,
-      name: typeof r.name === 'string' ? r.name.slice(0, CRAWL_NAME_MAX) : '',
+      ended: !!r.ended,
       badge0: !!r.badge0,
     };
-    // A stop that's gone from the map is skipped.
-    _run.ids.forEach((id) => {
-      if (!byId(id)) _run.skip[id] = 1;
-    });
+    crawlSave();
   }
   crawlPill();
+  crawlFinRetry();
 }
+// Since when a check-in counts tonight: the last 6am in Hanoi, or the last 8
+// hours if that's longer (as the database counts it).
+function crawlNightFrom(now) {
+  return Math.min(last6amHanoi(now), now - CHECKIN_WINDOW_MS);
+}
+// Stops checked into tonight count as done.
 function crawlTonight() {
   const r = _run;
   if (!r || !_myCheckins) return;
-  const since = last6amHanoi(Date.now());
+  const since = crawlNightFrom(Date.now());
   let changed = false;
   r.ids.forEach((id) => {
     const t = _myCheckins[id];
-    if (t && Date.parse(t) >= since && !r.done[id] && !r.skip[id]) {
+    // Not one the database said it has no check-in for.
+    if (t && Date.parse(t) >= since && !r.done[id] && !(r.missing && r.missing.includes(id))) {
       r.done[id] = 1;
       changed = true;
     }
@@ -11176,121 +11213,227 @@ function crawlTonight() {
 }
 function crawlCurIdx() {
   const r = _run;
-  return r ? r.ids.findIndex((id) => !r.done[id] && !r.skip[id]) : -1;
+  return r ? r.ids.findIndex((id) => !r.done[id]) : -1;
 }
+// Where the rules start from for the stop you're heading to now.
 function crawlRunCtx(i) {
   const r = _run;
-  const prev = i > 0 ? byId(r.ids[i - 1]) : null;
+  const prev = i > 0 ? crawlSpot(r.ids[i - 1]) : null;
   return {
     start: prev ? { lat: prev.lat, lng: prev.lng } : r.start,
     firstKm: prev ? CRAWL_HOP_KM : r.start ? CRAWL_FIRST_KM : null,
     fixedFirst: false,
     now: Date.now(),
-    also: r.ids.slice(0, i), // the stops already behind you (done or skipped)
+    also: r.ids.slice(0, i),
   };
 }
 function crawlCheckedN(r) {
   return r.ids.filter((id) => r.done[id]).length;
 }
-// 25 -> "01:00", 23 -> "23:00".
-function crawlClock(h) {
-  const x = ((Math.floor(+h) % 24) + 24) % 24;
-  return (x < 10 ? '0' : '') + x + ':00';
+function crawlBarsHTML(r, i) {
+  return `<div class="cw-bars" aria-hidden="true">${r.ids.map((sid, k) => `<span class="cw-bar ${r.done[sid] ? 'done' : k === i ? 'now' : ''}"></span>`).join('')}</div>`;
+}
+function crawlOnHeadHTML(r, i) {
+  return (
+    `<div class="cw-onhead"><span class="cw-step">${crawlCheckedN(r)} of ${r.ids.length} checked in</span>` +
+    '<button type="button" class="add-link cw-end" onclick="crawlFinish()">End the crawl</button>' +
+    `<button type="button" class="hub-x cw-x" onclick="crawlHide()" aria-label="Close">${ic('close')}</button></div>` +
+    crawlBarsHTML(r, i)
+  );
 }
 function crawlShowOn(first) {
   const r = crawlRunNow();
   if (!r) return crawlClose();
   crawlTonight();
   const i = crawlCurIdx();
-  if (i < 0) return crawlFinish();
+  if (i < 0) return crawlComplete();
+  r.ended = false;
   _cwView = 'on';
+  if (_cwSub === 'closed' || _cwSub === 'choice') return crawlShowClosed(first);
   const id = r.ids[i];
-  const s = byId(id);
-  const rest = r.ids.slice(i);
+  const s = crawlSpot(id);
   const x = crawlRunCtx(i);
-  const t = crawlTimes(rest, x);
-  const st = crawlState(s, t[0], x.now);
+  const st = crawlState(s, 0, x.now);
   const name = esc(s ? spotTitle(s) : 'This spot');
   const legKm = x.start && s ? dist(x.start.lat, x.start.lng, s.lat, s.lng) : 0;
   const walk = legKm > 0.02 ? crawlWalkMin(legKm) : 0;
-  const bits = [];
-  if (walk) bits.push(walk + (walk === 1 ? ' minute' : ' minutes') + ' on foot.');
-  if (st === 'open') bits.push('Open until ' + crawlClock(s.closeH) + '.');
-  else if (st === 'unknown') bits.push('Hours not confirmed.');
+  let sub = 'Check in when you get there.';
+  if (walk) sub = (walk < 60 ? walk + (walk === 1 ? ' minute' : ' minutes') : crawlWalkText(legKm).replace(/^about /, 'About ').replace(/ walk$/, '')) + ' on foot. ' + sub;
+  const hrs = st === 'open' || st === 'closed' ? crawlHoursNow(s) : st === 'unknown' ? 'We don’t know the hours yet' : '';
   const warn = {
     gone: 'This spot isn’t on the map any more.',
     lost: name + ' has closed for good.',
     shut: name + ' is closed for now.',
     hetbia: name + ' is marked Hết bia today.',
-    closed: name + ' will be closed by the time you get there.',
   }[st];
-  const canSwap = warn && crawlAlts(rest, 0, x).length > 0;
-  const bars = r.ids
-    .map((sid, k) => `<span class="cw-bar ${r.done[sid] ? 'done' : r.skip[sid] ? 'skip' : k === i ? 'now' : ''}"></span>`)
-    .join('');
-  const last = r.lastIn && byId(r.lastIn);
+  const left = r.ids.filter((x2) => !r.done[x2]).length;
+  const missing = r.missing && r.missing.includes(id) ? '<p class="cw-onsub cw-miss">Bác Hơi has no check-in from you here tonight. Check in when you’re there.</p>' : '';
+  const ciOk = !!s && s.status === 'active';
+  const last = r.lastIn && crawlSpot(r.lastIn);
   const gmaps = s ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking` : '#';
   crawlPanel(
     'cw-on',
-    `<div class="cw-onhead"><span class="cw-step">Stop ${i + 1} of ${r.ids.length}</span>` +
-      '<button type="button" class="add-link cw-end" onclick="crawlFinish()">End the crawl</button>' +
-      `<button type="button" class="hub-x cw-x" onclick="crawlHide()" aria-label="Close">${ic('close')}</button></div>` +
-      `<div class="cw-bars" aria-hidden="true">${bars}</div>` +
-      `<h2 class="cw-title cw-onname" tabindex="-1"><button type="button" class="cw-name" onclick="crawlOpenSpot('${id}')">${name}</button></h2>` +
-      (bits.length ? `<p class="cw-onsub">${bits.join(' ')}</p>` : '') +
+    crawlOnHeadHTML(r, i) +
+      `<h2 class="cw-title cw-onname" tabindex="-1">${s ? `<button type="button" class="cw-name" onclick="crawlOpenSpot('${jsStr(id)}')">${name}</button>` : name}</h2>` +
+      `<p class="cw-onsub">${esc(sub)}${hrs ? ' ' + esc(hrs) + '.' : ''}</p>` +
+      missing +
+      (warn ? `<div class="cw-warn" role="alert">${ic('warning-full')}<span>${warn}</span></div>` + crawlChoiceHTML(r, i) : '') +
       (warn
-        ? `<div class="cw-warn" role="alert">${ic('warning-full')}<span>${warn} ${canSwap ? 'Swap it for another spot nearby, or skip it.' : 'You can skip it.'}</span>${
-            canSwap ? '<button type="button" class="cw-swap" id="cwSwapOn" onclick="crawlSwapOn()">Swap</button>' : ''
-          }</div>`
-        : '') +
-      '<div class="cw-acts">' +
-      `<button type="button" class="btn-gold cw-in" onclick="crawlCheckIn()">${ic('checkin')} Check in</button>` +
-      `<a class="btn-line cw-dir" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Directions</a></div>` +
-      '<div class="cw-acts2">' +
-      (last && canRateSpot(last) ? `<button type="button" class="rt-extra cw-rate" onclick="crawlRateLast()">${ic('glass')} Rate the last one</button>` : '') +
-      '<button type="button" class="rt-extra cw-skip" onclick="crawlSkip()">Skip this one</button></div>',
+        ? ''
+        : '<div class="cw-acts">' +
+          (ciOk ? `<button type="button" class="btn-gold cw-in" onclick="crawlCheckIn()">${ic('checkin')} Check in</button>` : '') +
+          `<a class="btn-line cw-dir" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Directions</a></div>` +
+          '<div class="cw-acts2">' +
+          `<button type="button" class="rt-extra cw-closed" onclick="crawlClosedTap()">It’s closed</button>` +
+          (left > 1 ? '<button type="button" class="rt-extra cw-later" onclick="crawlLater()">Do this one later</button>' : '') +
+          '</div>') +
+      (last && canRateSpot(last) ? `<button type="button" class="add-link cw-rate" onclick="crawlRateLast()">${ic('glass')} Rate the last one</button>` : ''),
     first ? '.cw-onname' : null,
   );
-  const state = r.ids.map((sid, k) => (r.done[sid] ? 'done' : r.skip[sid] ? 'skip' : k === i ? 'now' : ''));
-  crawlMapDraw(r.ids, { state });
+  crawlMapDraw(r.ids, { state: r.ids.map((sid, k) => (r.done[sid] ? 'done' : k === i ? 'now' : '')) });
   crawlRefresh(id);
 }
-function crawlRefresh(id) {
-  if (!navigator.onLine || Date.now() - (_cwFresh[id] || 0) < 60000) return;
-  _cwFresh[id] = Date.now();
-  Promise.resolve(db.from('spots').select('status,het_bia_at,open_h,close_h').eq('id', id).maybeSingle()).then(
-    ({ data }) => {
-      const s = byId(id);
-      if (!data || !s) return;
-      const was = [s.status, s.hetBiaAt || null, s.openH, s.closeH].join('|');
-      Object.assign(s, { status: data.status, hetBiaAt: data.het_bia_at || null, openH: data.open_h, closeH: data.close_h });
-      const now = [s.status, s.hetBiaAt || null, s.openH, s.closeH].join('|');
-      if (was !== now && _cwView === 'on' && _run && _run.ids[crawlCurIdx()] === id && document.querySelector('#sidebarBody > .cw-on'))
-        crawlShowOn();
-    },
-    () => {},
+// Swap it for another spot, Take it off (3 spots left), or with only 2 left,
+// End the crawl.
+function crawlChoiceHTML(r, i) {
+  const alt = crawlNearbySwap(r.ids, i, Date.now());
+  const n = r.ids.length - 1;
+  return (
+    '<div class="cw-choice">' +
+    (alt ? '<button type="button" class="btn-gold cw-big" id="cwSwapOn" onclick="crawlSwapOn()">Swap it for another spot</button>' : '') +
+    (r.ids.length > CRAWL_MIN
+      ? `<button type="button" class="btn-line cw-big" id="cwTakeOff" onclick="crawlTakeOff()">Take it off, ${n} ${n === 1 ? 'spot' : 'spots'} left</button>`
+      : '<button type="button" class="btn-line cw-big" onclick="crawlFinish()">End the crawl</button>') +
+    '</div>'
   );
+}
+// It's closed: Not open right now (the hours) or Closed for good (the report).
+function crawlClosedTap() {
+  _cwSub = 'closed';
+  _cwClosedSent = '';
+  crawlShowClosed(true);
+}
+function crawlShowClosed(first) {
+  const r = crawlRunNow();
+  const i = crawlCurIdx();
+  if (!r || i < 0) return crawlShowOn();
+  const id = r.ids[i];
+  const s = crawlSpot(id);
+  const name = esc(s ? spotTitle(s) : 'This spot');
+  let html;
+  if (_cwSub === 'closed') {
+    html =
+      `<div class="cw-scroll cw-closedp"><h2 class="cw-title" tabindex="-1">${name} is closed?</h2>` +
+      '<p class="cw-sub">Thanks for telling us. It helps the next person.</p>' +
+      '<div class="cw-opts">' +
+      `<button type="button" class="cw-card" id="cwNotNow" onclick="crawlClosedHow('hours')"><span class="cw-card-t"><b>Not open right now</b><span class="cw-card-sub">Help us with its opening hours</span></span>${ic('next', 'cw-card-go')}</button>` +
+      `<button type="button" class="cw-card" id="cwForGood" onclick="crawlClosedHow('report')"><span class="cw-card-t"><b>Closed for good</b><span class="cw-card-sub">We’ll check it and take it off the map</span></span>${ic('next', 'cw-card-go')}</button>` +
+      '</div><button type="button" class="btn-line cw-big" onclick="crawlClosedBack()">Back</button></div>';
+  } else {
+    const sent = _cwClosedSent;
+    html =
+      '<div class="cw-scroll cw-closedp"><div class="cw-added-head">' +
+      (sent ? ic('success-full', 'cw-added-ic') : '') +
+      `<div><h2 class="cw-title" tabindex="-1">${sent ? 'Sent, thank you' : 'What about your crawl?'}</h2>` +
+      (sent ? '<p class="cw-sub">What about your crawl?</p>' : `<p class="cw-sub">${name} stays on your saved crawl. This only changes tonight’s.</p>`) +
+      '</div></div>' +
+      crawlChoiceHTML(r, i) +
+      '</div>';
+  }
+  crawlPanel('cw-on', html, first ? '.cw-title' : null, 'crawl-closed');
+  crawlMapDraw(r.ids, { state: r.ids.map((sid, k) => (r.done[sid] ? 'done' : k === i ? 'now' : '')) });
+}
+// Leaving It's closed for the stop: its Back entry becomes the crawl's. No
+// history step here: one right after the hours or report sheet has closed
+// (which takes its own step back) could let a real Back through.
+function crawlSubLeft() {
+  if (_navSig === 'crawl-closed') _navStack[_navStack.length - 1] = _navSig = 'crawl';
+}
+function crawlClosedBack() {
+  _cwSub = '';
+  crawlSubLeft();
+  crawlShowOn(true);
+}
+// The choice shows under the form, so closing the form (sent or not) leaves it.
+function crawlClosedHow(how) {
+  const r = crawlRunNow();
+  const i = crawlCurIdx();
+  if (!r || i < 0) return;
+  const id = r.ids[i];
+  _cwSub = 'choice';
+  crawlShowClosed(true);
+  if (offlineBlock()) return;
+  if (!cur) return joinPrompt(how === 'hours' ? 'hours' : 'report', id, 'crawl');
+  if (how === 'hours') suggestHours(id);
+  else reportSpot(id, 'Closed down');
+}
+// The report form says here when it was sent.
+function crawlReportDid(id) {
+  if (_cwView === 'on' && _cwSub && _run && _run.ids[crawlCurIdx()] === id) {
+    _cwClosedSent = 'report';
+    crawlShowOn();
+    return true;
+  }
+  return false;
 }
 function crawlSwapOn() {
   const r = _run;
   const i = crawlCurIdx();
   if (!r || i < 0) return;
-  const rest = r.ids.slice(i);
-  const nx = crawlNextSwap(rest, 0, crawlRunCtx(i));
+  const nx = crawlNearbySwap(r.ids, i, Date.now());
   if (!nx) return;
   r.ids[i] = nx;
+  delete r.done[nx];
   crawlSave();
-  crawlShowOn();
-  const s = byId(nx);
+  crawlLeaveSub();
+  crawlShowOn(true);
+  const s = crawlSpot(nx);
   if (s) crawlSay('Stop ' + (i + 1) + ' is now ' + spotTitle(s) + '.');
 }
-function crawlSkip() {
+function crawlTakeOff() {
   const r = _run;
   const i = crawlCurIdx();
-  if (!r || i < 0) return;
-  r.skip[r.ids[i]] = 1;
+  if (!r || i < 0 || r.ids.length <= CRAWL_MIN) return;
+  r.ids.splice(i, 1);
+  crawlSave();
+  crawlLeaveSub();
+  crawlShowOn(true);
+}
+function crawlLeaveSub() {
+  _cwSub = '';
+  _cwClosedSent = '';
+  crawlSubLeft();
+}
+// Do this one later: the stop goes to the end of tonight's crawl.
+function crawlLater() {
+  const r = _run;
+  const i = crawlCurIdx();
+  if (!r || i < 0 || r.ids.filter((x) => !r.done[x]).length < 2) return;
+  const [id] = r.ids.splice(i, 1);
+  r.ids.push(id);
   crawlSave();
   crawlShowOn(true);
+  const s = crawlSpot(id);
+  if (s) crawlSay(spotTitle(s) + ' is now the last stop.');
+}
+// The stop you're heading to: read its state again (someone may have marked
+// Hết bia, or closed or deleted it), at most once a minute. Offline, what's
+// loaded stays.
+function crawlRefresh(id) {
+  if (!navigator.onLine || Date.now() - (_cwFresh[id] || 0) < 60000) return;
+  _cwFresh[id] = Date.now();
+  Promise.resolve(db.from('spots').select('status,het_bia_at,open_h,close_h').eq('id', id).maybeSingle()).then(
+    ({ data, error }) => {
+      const s = byId(id);
+      if (error || !s) return;
+      const was = [_cwGone.has(id), s.status, s.hetBiaAt || null, s.openH, s.closeH].join('|');
+      if (!data) _cwGone.add(id);
+      else Object.assign(s, { status: data.status, hetBiaAt: data.het_bia_at || null, openH: data.open_h, closeH: data.close_h });
+      const now = [_cwGone.has(id), s.status, s.hetBiaAt || null, s.openH, s.closeH].join('|');
+      if (was !== now && _cwView === 'on' && !_cwSub && _run && _run.ids[crawlCurIdx()] === id && crawlShown('cw-on')) crawlShowOn();
+    },
+    () => {},
+  );
 }
 function crawlCheckIn() {
   const r = _run;
@@ -11298,15 +11441,18 @@ function crawlCheckIn() {
   if (!r || i < 0) return;
   checkIn(r.ids[i], 'crawl');
 }
+// A check-in at a stop (or "already checked in here"): that stop is done.
 function crawlCheckedIn(id) {
   const r = crawlRunNow();
   if (!r || !r.ids.includes(id)) return;
   r.done[id] = 1;
-  delete r.skip[id];
+  if (r.missing) r.missing = r.missing.filter((x) => x !== id);
   r.lastIn = id;
   crawlSave();
   crawlPill();
 }
+// Once the check-in's own moments have closed (the sheet, any rating, the
+// stamp and badge cards): back to the crawl, unless something else was opened.
 function crawlAfterCheckIn(id) {
   if (!crawlRunNow()) return;
   if (!document.querySelector(`#sidebarBody > .sv[data-spot="${id}"]`)) return crawlPill();
@@ -11317,57 +11463,246 @@ function crawlRateLast() {
   const r = _run;
   if (!r || !r.lastIn) return;
   openRate(r.lastIn, null, () => {
-    if (document.querySelector('#sidebarBody > .cw-on')) crawlShowOn();
+    if (crawlShown('cw-on')) crawlShowOn();
   });
 }
+// Close the card: the crawl carries on, and the button on the map opens it.
 function crawlHide() {
+  _cwSub = '';
   closePage();
   crawlPill();
 }
 function crawlResume() {
   if (!crawlRunNow()) return crawlPill();
+  _run.ended = false;
   crawlShowOn(true);
 }
 
-/* ── The end ── */
+/* ── Complete, or not yet ──
+   With a check-in at every stop of tonight's crawl, the database is asked
+   (complete_crawl). Only "ok" and "already" show "Crawl complete!". "missing"
+   goes back to the first stop without one. If it can't be reached, the finish
+   is kept on this phone (bhCrawlFin) and tried again by itself (back online,
+   back in view, every minute, the next start) for as long as the database
+   would still count those check-ins. Ending early: "That was your crawl",
+   with Carry on until 6am. */
+const CRAWL_DAY = 86400000;
+let _cwFinBusy = false;
+async function crawlFinCall(ids, listId) {
+  if (!cur) return { result: 'not signed in' };
+  try {
+    const { data, error } = await db.rpc('complete_crawl', { p_spot_ids: ids, p_list_id: listId || null });
+    if (error) return { result: crawlMissing(error) ? 'not ready' : 'offline' };
+    const res = data && typeof data === 'object' ? data : {};
+    if (['ok', 'already', 'missing', 'bad crawl', 'not signed in'].includes(res.result))
+      return { result: res.result, missing: Array.isArray(res.missing) ? res.missing.map(String) : [] };
+    return { result: 'offline' };
+  } catch (e) {
+    return { result: 'offline' };
+  }
+}
+// Until when the database still counts these check-ins: each one counts until
+// the 6am after it, or for 8 hours if that's longer.
+function crawlFinDeadline(times, now) {
+  const ts = Object.values(times || {})
+    .map((t) => Date.parse(t))
+    .filter((t) => isFinite(t));
+  if (!ts.length) return last6amHanoi(now) + CRAWL_DAY;
+  return Math.min(...ts.map((t) => Math.max(last6amHanoi(t) + CRAWL_DAY, t + CHECKIN_WINDOW_MS)));
+}
+// The night a crawl counts for ('2026-12-28'): the Hanoi date, 6am to 6am.
+function crawlNight(now) {
+  return new Date(last6amHanoi(now) + 7 * 3600000).toISOString().slice(0, 10);
+}
+function crawlTimesOf(ids) {
+  const out = {};
+  ids.forEach((id) => (out[id] = (_myCheckins && _myCheckins[id]) || null));
+  return out;
+}
+async function crawlComplete() {
+  const r = crawlRunNow();
+  if (!r) return crawlClose();
+  const ids = r.ids.slice();
+  _cwEnd = { state: 'wait', ids, times: crawlTimesOf(ids), done: Object.assign({}, r.done), name: r.name, listId: r.listId, kind: r.kind, badge0: r.badge0, at: r.at };
+  _cwView = 'end';
+  _cwSub = '';
+  crawlShowEnd();
+  const end = _cwEnd;
+  const res = await crawlFinCall(ids, r.listId);
+  if (_cwEnd !== end) return;
+  crawlFinShow(res, end);
+}
+function crawlFinShow(res, end) {
+  const r = _run;
+  if (res.result === 'missing') {
+    // The database has no check-in there tonight: what this phone remembered
+    // doesn't count.
+    res.missing.forEach((id) => _myCheckins && delete _myCheckins[id]);
+    if (r) {
+      res.missing.forEach((id) => delete r.done[id]);
+      r.missing = res.missing.slice();
+      // A stop the database says is missing goes first, in tonight's order.
+      crawlSave();
+    }
+    _cwEnd = null;
+    if (r && crawlCurIdx() >= 0) return crawlShowOn(true);
+    end.state = 'missing';
+    end.missing = res.missing;
+    _cwEnd = end;
+    return crawlShowEnd();
+  }
+  if (res.result === 'ok' || res.result === 'already') {
+    end.state = 'complete';
+    if (end.listId) _cwDoneOn[end.listId] = crawlNight(Date.now());
+    crawlFinStore(null);
+  } else if (res.result === 'offline' || res.result === 'not signed in') {
+    end.state = res.result === 'offline' ? 'offline' : 'signin';
+    crawlFinStore({ ids: end.ids, listId: end.listId, times: end.times, name: end.name, deadline: crawlFinDeadline(end.times, Date.now()) });
+  } else end.state = res.result === 'not ready' ? 'old' : 'bad';
+  // Every stop checked in: nothing left to carry on with.
+  if (_run && _run.ids.every((id) => _run.done[id])) {
+    _run = null;
+    crawlSave();
+  }
+  _cwEnd = end;
+  if (_cwView === 'end') crawlShowEnd();
+}
+function crawlFinStore(f) {
+  lsSet(CRAWL_FIN_KEY, f ? JSON.stringify(f) : null);
+}
+function crawlFinGet() {
+  try {
+    const f = JSON.parse(lsGet(CRAWL_FIN_KEY) || 'null');
+    if (f && Array.isArray(f.ids) && f.ids.length >= CRAWL_MIN && f.ids.length <= CRAWL_MAX && typeof f.deadline === 'number') return f;
+  } catch (e) {}
+  return null;
+}
+// A finish still owed: try again, quietly, while the database would accept it.
+async function crawlFinRetry() {
+  const f = crawlFinGet();
+  if (!f || _cwFinBusy) return;
+  if (Date.now() >= f.deadline) {
+    crawlFinStore(null);
+    if (_cwEnd && _cwEnd.state === 'offline') {
+      _cwEnd.state = 'late';
+      if (_cwView === 'end' && crawlShown('cw-endp')) crawlShowEnd();
+    } else showToast(esc('Your bia crawl couldn’t be finished: Bác Hơi couldn’t be reached in time.'), 6000);
+    return;
+  }
+  if (navigator.onLine === false) return;
+  _cwFinBusy = true;
+  try {
+    await Promise.resolve(_authP).catch(() => {});
+    if (!cur) return;
+    const res = await crawlFinCall(f.ids, f.listId);
+    if (res.result === 'offline' || res.result === 'not signed in' || res.result === 'not ready') return;
+    crawlFinStore(null);
+    const shown = _cwEnd && ['offline', 'signin'].includes(_cwEnd.state) && _cwEnd.ids.join() === f.ids.join() && _cwView === 'end' && crawlShown('cw-endp');
+    if (res.result === 'ok' || res.result === 'already') {
+      if (f.listId) _cwDoneOn[f.listId] = crawlNight(Date.now());
+      if (shown) {
+        _cwEnd.state = 'complete';
+        crawlShowEnd();
+      } else showToast(ic('checkin-full') + ' ' + esc((f.name ? f.name + ': ' : '') + 'crawl complete!'), 5000);
+    } else if (res.result === 'missing') {
+      if (shown) {
+        _cwEnd.state = 'missing';
+        _cwEnd.missing = res.missing;
+        res.missing.forEach((id) => delete _cwEnd.done[id]);
+        crawlShowEnd();
+      } else showToast(esc('Your bia crawl couldn’t be completed: a check-in is missing.'), 6000);
+    }
+  } finally {
+    _cwFinBusy = false;
+  }
+}
+window.addEventListener('online', () => crawlFinRetry());
+setInterval(() => {
+  if (crawlFinGet()) crawlFinRetry();
+}, 60000);
+// End the crawl: with every stop checked in, it's finished; otherwise "That
+// was your crawl", and Carry on until 6am.
 function crawlFinish() {
   const r = crawlRunNow();
   if (!r) return crawlClose();
-  const n = r.ids.filter((id) => r.done[id]).length;
-  const badge = !r.badge0 && !!_badgeJustNow.bia_crawl && _badgeJustNow.bia_crawl >= r.at;
-  _cwEnd = { n, badge, ids: r.ids.slice(), kind: r.kind };
-  _run = null;
+  crawlTonight();
+  if (r.ids.every((id) => r.done[id])) return crawlComplete();
+  r.ended = true;
   crawlSave();
+  _cwSub = '';
+  crawlSubLeft();
+  _cwEnd = { state: 'partial', ids: r.ids.slice(), times: crawlTimesOf(r.ids), done: Object.assign({}, r.done), name: r.name, listId: r.listId, kind: r.kind, badge0: r.badge0, at: r.at };
   crawlShowEnd();
 }
 function crawlShowEnd() {
   const e = _cwEnd;
   if (!e) return crawlClose();
   _cwView = 'end';
-  const said =
-    e.n === 0 ? 'You didn’t check in anywhere this time.' : 'You checked in at ' + e.n + (e.n === 1 ? ' spot.' : ' spots.');
+  const n = e.ids.length;
+  const got = e.ids.filter((id) => e.done[id]).length;
+  const titles = { complete: 'Crawl complete!', wait: 'Finishing your crawl…' };
+  const lines = {
+    complete: 'You checked in at all ' + n + ' spots.',
+    wait: '',
+    offline: 'Saved on this phone. We’ll finish this when you’re back online.',
+    signin: 'Sign in again to finish your crawl.',
+    late: 'Bác Hơi couldn’t be reached in time, so this crawl couldn’t be finished.',
+    old: 'You checked in at all ' + n + ' spots.',
+    bad: 'This crawl couldn’t be completed.',
+    partial:
+      got === 0
+        ? 'You didn’t check in anywhere this time. Check in at all of them to complete it.'
+        : 'You checked in at ' + got + ' of ' + n + ' spots. Check in at all of them to complete it.',
+    missing: 'You checked in at ' + got + ' of ' + n + ' spots. Check in at all of them to complete it.',
+  };
+  const list =
+    e.state === 'wait'
+      ? ''
+      : '<ul class="cw-endlist">' +
+        e.ids
+          .map((id, i) => {
+            const s = crawlSpot(id);
+            const nm = esc(s ? spotTitle(s) : 'A spot');
+            if (e.done[id]) {
+              const t = e.times[id] ? crawlHanoiTime(e.times[id]) : '';
+              return `<li class="cw-endrow">${ic('checkin-full', 'cw-endic')}<span class="cw-endname">${nm}</span><span class="cw-endtime">${t || 'Checked in'}</span></li>`;
+            }
+            return `<li class="cw-endrow cw-endmiss"><span class="cw-num" aria-hidden="true">${i + 1}</span><span class="cw-endname">${nm}</span><span class="cw-endtime">Not checked in</span></li>`;
+          })
+          .join('') +
+        '</ul>';
+  const badge = !e.badge0 && !!_badgeJustNow.bia_crawl && _badgeJustNow.bia_crawl >= e.at;
+  const r = crawlRunNow();
+  const carry = e.state === 'partial' && r && r.ended ? '<button type="button" class="btn-line cw-big cw-carry2" id="cwCarryOn" onclick="crawlCarryOn()">Carry on</button>' : '';
+  const signin = e.state === 'signin' ? '<button type="button" class="btn-gold cw-big" onclick="openJoin(false)">Sign in</button>' : '';
   crawlPanel(
     'cw-endp',
-    '<div class="cw-scroll"><div class="cw-head"><h2 class="cw-title" tabindex="-1">That was the crawl!</h2>' +
-      `<button type="button" class="hub-x" onclick="crawlDone()" aria-label="Close">${ic('close')}</button></div>` +
-      `<p class="cw-endline">${said}</p>` +
-      (e.badge ? `<p class="cw-badge">${ic('awards')} You earned the Bia Crawl badge.</p>` : '') +
-      '<p class="cw-endline cw-safe">Get home safe.</p></div>' +
-      '<div class="cw-foot">' +
-      crawlEndShareHTML() +
+    '<div class="cw-scroll"><div class="cw-head"><h2 class="cw-title" tabindex="-1">' +
+      (titles[e.state] || 'That was your crawl') +
+      '</h2>' +
+      crawlXHTML('crawlDone()') +
+      '</div>' +
+      (e.state === 'wait'
+        ? `<p class="cw-sub" role="status">${ic('wait', 'ic-spin')} Checking your check-ins…</p>`
+        : `<p class="cw-endline" role="status">${esc(lines[e.state] || '')}</p>`) +
+      list +
+      (badge && e.state !== 'wait' ? `<p class="cw-badge">${ic('awards')} You earned the Bia Crawl badge.</p>` : '') +
+      (e.state === 'wait' ? '' : '<p class="cw-endline cw-safe">Get home safe.</p>') +
+      carry +
+      signin +
+      '</div><div class="cw-foot">' +
+      crawlShareBtnHTML('end') +
       '<button type="button" class="btn-gold cw-go" onclick="crawlDone()">Done</button></div>',
     '.cw-title',
   );
-  crawlMapDraw(e.ids, { state: e.ids.map(() => 'done') });
-}
-function crawlEndShareHTML() {
-  return `<button type="button" class="btn-line cw-share" onclick="crawlShare('end')">${ic('share')} Share</button>`;
+  crawlMapDraw(e.ids, { state: e.ids.map((id) => (e.done[id] ? 'done' : '')) });
 }
 function crawlDone() {
   _cwEnd = null;
   _cw = null;
   _cwMine = null;
   _cwView = '';
+  _cwSub = '';
   closePage();
   crawlPill();
 }
@@ -11622,7 +11957,7 @@ function crawlPanelShown() {
 function crawlPill() {
   let el = document.getElementById('crawlPill');
   const r = crawlRunNow();
-  if (!r || _cwPick || crawlPanelShown()) {
+  if (!r || r.ended || _cwPick || crawlPanelShown()) {
     if (el) el.hidden = true;
     return;
   }
@@ -11644,12 +11979,14 @@ function crawlPill() {
     el = document.getElementById('crawlPill');
   }
   if (!el) return;
-  const i = crawlCurIdx();
-  el.innerHTML = ic('directions') + '<span>Bia crawl · ' + (i < 0 ? 'the end' : 'stop ' + (i + 1) + ' of ' + r.ids.length) + '</span>';
+  el.innerHTML = ic('directions') + '<span>Bia crawl · ' + crawlCheckedN(r) + ' of ' + r.ids.length + ' checked in</span>';
   el.hidden = false;
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && typeof spots !== 'undefined') crawlPill();
+  if (!document.hidden && typeof spots !== 'undefined') {
+    crawlPill();
+    crawlFinRetry();
+  }
 });
 
 /* ============================================================
@@ -22780,6 +23117,13 @@ window.addEventListener('popstate', function () {
     gamesListRender();
     return;
   }
+  // Two Bia crawl entries in a row (It's closed was left with a button): one
+  // Back covers both.
+  if (_popped === 'crawl' && _top === 'crawl') {
+    _navSig = _top;
+    history.back();
+    return;
+  }
   // Back from a crawl opened from a spot's page (See the crawl): that spot again.
   if (_popped === 'crawl' && _top.indexOf('detail:') === 0 && byId(_top.slice(7))) {
     _navSig = _top;
@@ -22800,6 +23144,9 @@ window.addEventListener('popstate', function () {
     lost: showLostSpots,
     crawl: crawlRestore,
     crawls: crawlHome,
+    'crawl-closed': function () {
+      crawlShowOn();
+    },
     fill: fillRestore,
   }[_top];
   if (_restore) {
