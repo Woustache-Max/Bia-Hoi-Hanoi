@@ -11474,3 +11474,35 @@ html.lay-desk:not(.side-hidden) .nodata-card {
     flex-basis: 100%;
   }
 }
+/* The card on the crawl and the end leave room for the map above them, so
+   every pin shows; what doesn't fit scrolls inside. */
+:where(html.lay-phone) #sidebar.cwsb.cwon {
+  max-height: min(80vh, calc(100vh - 210px));
+  max-height: min(80dvh, calc(100dvh - 210px));
+}
+.cw-on.panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* A saved crawl: the pencil stays with the name's last word, and the stops
+   have room between them. */
+.cw-lastw {
+  white-space: nowrap;
+}
+.cw-edit .cw-stop + .cw-stop,
+.cw-edit .cw-walk + .cw-stop,
+.cw-edit .cw-removed + .cw-stop {
+  margin-top: 8px;
+}
+/* Hết bia on the way: Check in anyway and Directions under the choice. */
+.cw-choice + .cw-acts {
+  margin-top: 10px;
+}
+.cw-choice + .cw-acts > * {
+  padding: 0 10px;
+  font-size: 15px;
+  gap: 6px;
+}
+.cw-choice + .cw-acts > .cw-in {
+  flex-grow: 1.4;
+}

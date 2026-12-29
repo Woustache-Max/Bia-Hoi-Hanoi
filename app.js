@@ -74,6 +74,7 @@ const TABLE_ORDER = {
   hours_suggestions: ['id'],
   nickname_suggestions: ['id'],
   price_fills: ['id'],
+  crawl_completions: ['id'],
   photo_likes: ['photo_id', 'user_id'],
   follows: ['follower_id', 'following_id'],
   list_items: ['list_id', 'spot_id'],
@@ -9820,7 +9821,9 @@ async function crawlLoadFeatured() {
   try {
     const { data, error } = await db.from('lists').select('*').eq('is_featured', true).order('created_at', { ascending: false });
     if (error) throw error;
-    _cwFeatured = await crawlWithItems((data || []).filter((l) => l.kind === 'crawl'));
+    // Picked, and still one others can see (an owner can make a picked crawl
+    // private; then it leaves, and may come back if it's made public again).
+    _cwFeatured = await crawlWithItems((data || []).filter((l) => l.kind === 'crawl' && l.is_public));
   } catch (e) {
     _cwFeatured = _cwFeatured || [];
   }
@@ -10230,17 +10233,50 @@ function crawlNew() {
   else crawlNameSheet(null);
 }
 // After joining from the crawl: back where it was, and on with what was tapped.
-function crawlAfterJoin(kind) {
+async function crawlAfterJoin(kind, r) {
   if (kind === 'crawlnew') {
     crawlHome();
     return crawlLoadMine().then(() => crawlNameSheet(null));
   }
   if (kind === 'crawlsave') {
-    crawlRestore();
+    const c = r && r.crawl && typeof r.crawl === 'object' ? r.crawl : null;
+    if (!c) {
+      crawlRestore();
+      return crawlSaveAsk();
+    }
+    // The crawl that was being saved: someone else's saved one again, if it
+    // can still be opened; otherwise its stops as a plan.
+    if (typeof c.listId === 'string' && c.listId) {
+      await crawlOpenSaved(c.listId);
+      if (_cwView === 'mine' && _cwMine && _cwMine.id === c.listId && _cwMine.ids.length) return crawlSaveAsk();
+    }
+    const ids = [...new Set((Array.isArray(c.ids) ? c.ids : []).map(String))].filter((id) => byId(id)).slice(0, CRAWL_MAX);
+    if (ids.length < CRAWL_MIN) return;
+    crawlFromLink(ids);
+    if (_cw) _cw.name = typeof c.name === 'string' ? c.name.slice(0, CRAWL_NAME_MAX) : '';
     return crawlSaveAsk();
   }
   if (_run && (_cwView === 'on' || !_cwView)) return crawlResume();
   crawlRestore();
+}
+
+// Someone else signed in, or nobody is: the last person's crawls, their
+// completed dates, the crawl open (unless it's the new person's), Add a spot
+// and the hours they sent are all forgotten.
+function crawlUserChanged() {
+  const uid = cur ? cur.id : null;
+  const open = _cwMine;
+  _myCrawls = null;
+  _cwDoneOn = {};
+  _cwHoursSent = {};
+  _cwMine = null;
+  _cwEpoch++; // changes still being saved don't come back on screen
+  if (_cwPick) crawlPickOff();
+  if (document.querySelector('#modal .cw-sheet')) closeModal();
+  if (_cwView === 'mine' && open && open.owner_id !== uid) {
+    _cwView = '';
+    if (crawlShown('cw-mine')) closePage();
+  } else if (_cwView === 'home' && crawlShown('cw-home')) crawlHome();
 }
 
 /* ── A saved crawl (mine, or one I may see) ──
@@ -10272,6 +10308,11 @@ async function crawlOpenSaved(id, focusSel) {
   const seq = ++_cwOpenSeq;
   const r = await crawlFetch(id);
   if (seq !== _cwOpenSeq || _cwView !== 'mine') return;
+  // A crawl others can't see (also a picked one made private) opens only for its owner.
+  if (r.c && !r.c.is_public && !(cur && r.c.owner_id === cur.id)) {
+    delete r.c;
+    r.none = true;
+  }
   if (r.c) {
     // Mine: keep what's on screen if a change is still being saved.
     if (own && _cwMine === own) {
@@ -10327,8 +10368,8 @@ function crawlShowMine(focusSel) {
     ? `<button type="button" class="cw-pencil" id="cwPencil" onclick="crawlEditSheet()" aria-label="Change the name or who can see it">${ic('edit')}</button>`
     : '';
   const vis = own
-    ? `<p class="cw-vis">${c.is_public ? ic('public') + ' Others can see it' : ic('private') + ' Only you can see it'}${c.is_featured ? ' · Picked by Bác Hơi' : ''}</p>`
-    : c.is_featured
+    ? `<p class="cw-vis">${c.is_public ? ic('public') + ' Others can see it' : ic('private') + ' Only you can see it'}${c.is_featured && c.is_public ? ' · Picked by Bác Hơi' : ''}</p>`
+    : c.is_featured && c.is_public
       ? `<p class="cw-vis">${ic('featured')} Picked by Bác Hơi</p>`
       : '';
   const done = own && _cwDoneOn[c.id] ? `<p class="cw-card-done">${ic('checkin-full')} Completed ${crawlDayText(_cwDoneOn[c.id])}</p>` : '';
@@ -10370,7 +10411,7 @@ function crawlShowMine(focusSel) {
       extra += `<button type="button" class="add-link cw-order" id="cwFill" onclick="crawlFillFrom()">Suggest more spots near ${esc(spotTitle(crawlSpot(ok[0])))}</button>`;
     if (crawlWalkOrder(c.ids)) extra += '<button type="button" class="add-link cw-order" id="cwOrder" onclick="crawlOrderTap()">Put them in walking order</button>';
   }
-  if (cur && cur.role === 'admin' && (c.is_public || c.is_featured))
+  if (cur && cur.role === 'admin' && c.is_public)
     extra += `<button type="button" class="btn-line btn-sm cw-pickbtn" id="cwFeature" onclick="crawlFeature(${!c.is_featured})">${ic('featured-full')} ${c.is_featured ? 'Unpick' : 'Pick for Bác Hơi'}</button>`;
   const canStart = ok.length >= CRAWL_MIN;
   const foot =
@@ -10381,7 +10422,8 @@ function crawlShowMine(focusSel) {
   crawlPanel(
     'cw-mine',
     '<div class="cw-scroll"><div class="cw-head"><div class="cw-head-t"><h2 class="cw-title" tabindex="-1">' +
-      `<span>${esc(c.name)}</span>${pencil}</h2><p class="cw-sub">${sub}</p>${vis}${done}</div>` +
+      crawlNameHTML(c.name, pencil) +
+      `</h2><p class="cw-sub">${sub}</p>${vis}${done}</div>` +
       crawlXHTML() +
       '</div>' +
       (rows.length ? `<ol class="cw-stops cw-edit">${rows.join('')}</ol>` : '') +
@@ -10392,6 +10434,13 @@ function crawlShowMine(focusSel) {
   );
   if (ids.some((id) => crawlSpot(id))) crawlMapDraw(ids, { state: ids.map((id) => (crawlWalkable([id]).length ? '' : 'skip')) });
   else crawlMapOff();
+}
+// The name with the pencil kept beside its last word (or the end of a very
+// long word), never alone on a line of its own.
+function crawlNameHTML(name, pencil) {
+  if (!pencil) return `<span>${esc(name)}</span>`;
+  const m = /^([\s\S]*?)(\S{1,12})$/.exec(name) || ['', '', name];
+  return `<span>${esc(m[1])}<span class="cw-lastw">${esc(m[2])}${pencil}</span></span>`;
 }
 function crawlUndoRowHTML(c) {
   const s = crawlSpot(c.undo.id);
@@ -10807,11 +10856,18 @@ function crawlPickAdd(spotId) {
 // Save a suggested or shared crawl (or someone else's) as one of mine.
 function crawlSaveAsk() {
   if (offlineBlock()) return;
-  if (!cur) return joinPrompt('crawlsave', null, 'crawl');
   const ids = crawlShareIds();
+  const other = _cwView === 'mine' && _cwMine && !crawlIsMine(_cwMine) ? _cwMine : null;
+  // Signed out: the crawl itself is kept with the join card (its stops, and the
+  // name and id of someone else's), so it's there again after joining, also
+  // in the new page the confirmation email opens.
+  if (!cur)
+    return joinPrompt('crawlsave', null, 'crawl', {
+      crawl: { ids: (ids || []).slice(0, CRAWL_MAX), name: other ? other.name : (_cw && _cw.name) || '', listId: other ? other.id : null },
+    });
   if (!ids || ids.length < CRAWL_MIN) return;
   const go = () => {
-    const name = _cwMine && !crawlIsMine(_cwMine) ? _cwMine.name : crawlNewName();
+    const name = other ? other.name : (_cwView === 'plan' && _cw && _cw.name) || crawlNewName();
     crawlSheet(
       '<div class="cw-sheet"><form class="cw-nameform" novalidate onsubmit="crawlSaveGo();return false"><h2 class="cw-sheet-t">Save this crawl</h2>' +
         '<label for="cwName" class="cw-label">Name</label>' +
@@ -11024,8 +11080,9 @@ function crawlSpread() {
 function crawlMapDraw(ids, o) {
   crawlMapOff();
   // The other pins step aside (hidden, not taken off: a spot opened from the
-  // crawl still finds its own pin).
+  // crawl still finds its own pin), and the places or Districts view goes.
   document.getElementById('map').classList.add('cw-map');
+  if (_plLvl !== 'spots') drawMarkers();
   const pts = [];
   _cwLayer = L.layerGroup();
   const line = [];
@@ -11063,6 +11120,7 @@ function crawlMapDraw(ids, o) {
   crawlSpread();
   if (o.start) pts.push([o.start.lat, o.start.lng]);
   // After the panel has its size, so the pins sit in the part of the map that shows.
+  _cwFit = { pts, at: Date.now() };
   requestAnimationFrame(() => crawlFrame(pts));
 }
 function crawlMapOff() {
@@ -11072,8 +11130,27 @@ function crawlMapOff() {
   }
   _cwMarks = null;
   _cwLine = null;
+  _cwFit = null;
   const m = document.getElementById('map');
-  if (m) m.classList.remove('cw-map');
+  if (m && m.classList.contains('cw-map')) {
+    m.classList.remove('cw-map');
+    // The places or Districts view again, if that's what this zoom shows.
+    try {
+      if (plLevel() !== _plLvl) drawMarkers();
+    } catch (e) {}
+  }
+}
+// Fitting the map waits for the sheet: once it has stopped growing or
+// shrinking (the end, say, fills in after "Finishing your crawl…"), the pins
+// are fitted again into the part of the map that shows.
+let _cwFit = null; // { pts, at }
+let _cwFitT = 0;
+if (window.ResizeObserver) {
+  new ResizeObserver(() => {
+    if (!_cwFit || Date.now() - _cwFit.at > 2500) return;
+    clearTimeout(_cwFitT);
+    _cwFitT = setTimeout(() => _cwFit && crawlFrame(_cwFit.pts), 160);
+  }).observe(document.getElementById('sidebar'));
 }
 function crawlFrame(pts) {
   if (!pts.length || !_cwLayer) return;
@@ -11184,6 +11261,7 @@ function crawlLoad() {
       lastIn: r.lastIn || null,
       ended: !!r.ended,
       badge0: !!r.badge0,
+      uid: typeof r.uid === 'string' ? r.uid : null,
     };
     crawlSave();
   }
@@ -11278,6 +11356,12 @@ function crawlShowOn(first) {
       `<p class="cw-onsub">${esc(sub)}${hrs ? ' ' + esc(hrs) + '.' : ''}</p>` +
       missing +
       (warn ? `<div class="cw-warn" role="alert">${ic('warning-full')}<span>${warn}</span></div>` + crawlChoiceHTML(r, i) : '') +
+      // Hết bia: someone may already be sitting there, so they can still check in.
+      (st === 'hetbia'
+        ? '<div class="cw-acts">' +
+          `<button type="button" class="btn-line cw-in" onclick="crawlCheckIn()">${ic('checkin')} Check in anyway</button>` +
+          `<a class="btn-line cw-dir" href="${gmaps}" target="_blank" rel="noopener">${ic('directions')} Directions</a></div>`
+        : '') +
       (warn
         ? ''
         : '<div class="cw-acts">' +
@@ -11448,6 +11532,7 @@ function crawlCheckedIn(id) {
   r.done[id] = 1;
   if (r.missing) r.missing = r.missing.filter((x) => x !== id);
   r.lastIn = id;
+  if (cur) r.uid = cur.id; // whose check-ins they are
   crawlSave();
   crawlPill();
 }
@@ -11523,7 +11608,7 @@ async function crawlComplete() {
   const r = crawlRunNow();
   if (!r) return crawlClose();
   const ids = r.ids.slice();
-  _cwEnd = { state: 'wait', ids, times: crawlTimesOf(ids), done: Object.assign({}, r.done), name: r.name, listId: r.listId, kind: r.kind, badge0: r.badge0, at: r.at };
+  _cwEnd = { state: 'wait', ids, times: crawlTimesOf(ids), done: Object.assign({}, r.done), name: r.name, listId: r.listId, kind: r.kind, badge0: r.badge0, at: r.at, uid: r.uid || (cur && cur.id) || null };
   _cwView = 'end';
   _cwSub = '';
   crawlShowEnd();
@@ -11557,7 +11642,8 @@ function crawlFinShow(res, end) {
     crawlFinStore(null);
   } else if (res.result === 'offline' || res.result === 'not signed in') {
     end.state = res.result === 'offline' ? 'offline' : 'signin';
-    crawlFinStore({ ids: end.ids, listId: end.listId, times: end.times, name: end.name, deadline: crawlFinDeadline(end.times, Date.now()) });
+    // Kept with whose check-ins they are: it's sent only for that person.
+    crawlFinStore({ ids: end.ids, listId: end.listId, times: end.times, name: end.name, uid: end.uid, deadline: crawlFinDeadline(end.times, Date.now()) });
   } else end.state = res.result === 'not ready' ? 'old' : 'bad';
   // Every stop checked in: nothing left to carry on with.
   if (_run && _run.ids.every((id) => _run.done[id])) {
@@ -11573,7 +11659,7 @@ function crawlFinStore(f) {
 function crawlFinGet() {
   try {
     const f = JSON.parse(lsGet(CRAWL_FIN_KEY) || 'null');
-    if (f && Array.isArray(f.ids) && f.ids.length >= CRAWL_MIN && f.ids.length <= CRAWL_MAX && typeof f.deadline === 'number') return f;
+    if (f && Array.isArray(f.ids) && f.ids.length >= CRAWL_MIN && f.ids.length <= CRAWL_MAX && typeof f.deadline === 'number' && typeof f.uid === 'string' && f.uid) return f;
   } catch (e) {}
   return null;
 }
@@ -11583,6 +11669,7 @@ async function crawlFinRetry() {
   if (!f || _cwFinBusy) return;
   if (Date.now() >= f.deadline) {
     crawlFinStore(null);
+    if (!cur || cur.id !== f.uid) return; // not theirs to be told
     if (_cwEnd && _cwEnd.state === 'offline') {
       _cwEnd.state = 'late';
       if (_cwView === 'end' && crawlShown('cw-endp')) crawlShowEnd();
@@ -11593,7 +11680,9 @@ async function crawlFinRetry() {
   _cwFinBusy = true;
   try {
     await Promise.resolve(_authP).catch(() => {});
-    if (!cur) return;
+    // Only for the person whose check-ins they are (it waits while someone
+    // else, or nobody, is signed in).
+    if (!cur || cur.id !== f.uid) return;
     const res = await crawlFinCall(f.ids, f.listId);
     if (res.result === 'offline' || res.result === 'not signed in' || res.result === 'not ready') return;
     crawlFinStore(null);
@@ -13247,8 +13336,9 @@ function openJoin(signup) {
   authModal(!!signup);
 }
 // back: where to go after signing in, if not the spot ('crawl': the Bia crawl).
-function joinPrompt(kind, spotId, back) {
-  window._joinNext = { kind, spot: spotId || null, back: back || null };
+// extra: more to remember (the Bia crawl's Save keeps the crawl's stops).
+function joinPrompt(kind, spotId, back, extra) {
+  window._joinNext = Object.assign({ kind, spot: spotId || null, back: back || null }, extra || {});
   modal(
     '<div class="join-card"><div class="es-ico">' +
       ic('glass-full') +
@@ -13277,8 +13367,14 @@ function joinResumeRun(tries) {
     else joinResumeSet(null);
     return;
   }
+  // A Bia crawl being saved: wait for its stops too (then go on with those known).
+  const cwIds = r.crawl && Array.isArray(r.crawl.ids) ? r.crawl.ids : [];
+  if (cwIds.some((id) => !byId(id)) && (tries || 0) < 40) {
+    setTimeout(() => joinResumeRun((tries || 0) + 1), 300);
+    return;
+  }
   joinResumeSet(null);
-  if (r.back === 'crawl') return crawlAfterJoin(r.kind);
+  if (r.back === 'crawl') return crawlAfterJoin(r.kind, r);
   if (r.back === 'fill') return fillResume(r.spot, r.fill);
   if (r.kind === 'add') return startAdd();
   if (r.kind === 'saved') return showSaved();
@@ -17488,6 +17584,9 @@ _distPane.style.zIndex = 350; // over the tiles, under the pins
 const distPolys = L.layerGroup();
 // 'dist' (or 'distprov' below PL_PROV_Z) while the Districts view is on.
 function plLevel() {
+  // A Bia crawl on the map: only its pins, never the places or Districts view.
+  const mapEl = document.getElementById('map');
+  if (mapEl && mapEl.classList.contains('cw-map')) return 'spots';
   const z = map.getZoom();
   // Districts view zoomed right out ('distprov'): Hanoi is one circle, as in the places view.
   if (_distOn) return z < PL_PROV_Z ? 'distprov' : 'dist';
@@ -18943,11 +19042,13 @@ async function downloadFullBackup() {
   try {
     // Every table an admin can read. Check-ins are private to each person, so the
     // backup can't include them; the database's own copy is the only one.
+    // Completed Bia crawls are readable by admins, so they're in.
     const TABLES = [
       'spots', 'reviews', 'photos', 'profiles', 'announcements',
       'review_replies', 'photo_likes', 'follows', 'lists', 'list_items',
       'content_reports', 'monthly_awards', 'closure_credits', 'hours_suggestions',
       'nickname_suggestions', 'nickname_votes', 'places', 'price_fills',
+      'crawl_completions',
     ];
     // Each table in full (1,000 rows at a time), and how many rows it really
     // has, to compare.
@@ -20799,6 +20900,7 @@ async function init() {
     // Only rebuild for a real sign-in or sign-out, or the open panel gets wiped.
     // At start-up (INITIAL_SESSION) it leaves alone whatever the person opened.
     if ((cur ? cur.id : null) !== prevUserId) {
+      crawlUserChanged(); // nothing of the last person's Bia crawls stays
       if (event !== 'INITIAL_SESSION' || startupMayRedraw()) renderList();
       else drawMarkers();
     }
