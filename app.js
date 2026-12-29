@@ -53,6 +53,54 @@ async function keyOnlyFetch(input, init = {}) {
 function dbDown(error) {
   return !!error && (error.code === DB_DOWN_CODE || /failed to fetch|networkerror|load failed/i.test(error.message || ''));
 }
+// Every row of a table that can grow. Supabase gives at most 1,000 rows per
+// answer and doesn't say when it cuts, so this reads 1,000 at a time, in a
+// fixed order (so no row is missed or read twice), until a page comes back
+// short. A small table is one request, as before. query: () => a fresh query
+// (the select and any filters). order: the columns of a unique, fixed order,
+// 'col' or 'col.desc'. Answers { data, error } like a single read.
+const PAGE_ROWS = 1000;
+const TABLE_ORDER = {
+  spots: ['created_at', 'id'],
+  reviews: ['created_at', 'id'],
+  photos: ['created_at', 'id'],
+  profiles: ['id'],
+  places: ['id'],
+  monthly_awards: ['id'],
+  announcements: ['id'],
+  review_replies: ['id'],
+  lists: ['id'],
+  content_reports: ['id'],
+  hours_suggestions: ['id'],
+  nickname_suggestions: ['id'],
+  price_fills: ['id'],
+  photo_likes: ['photo_id', 'user_id'],
+  follows: ['follower_id', 'following_id'],
+  list_items: ['list_id', 'spot_id'],
+  closure_credits: ['spot_id', 'user_id'],
+  nickname_votes: ['suggestion_id', 'user_id'],
+};
+async function readAllRows(table, query, order) {
+  const cols = order || TABLE_ORDER[table] || ['id'];
+  const rows = [];
+  for (let from = 0; ; from += PAGE_ROWS) {
+    let q = query ? query() : db.from(table).select('*');
+    cols.forEach((c) => {
+      const [col, dir] = c.split('.');
+      q = q.order(col, { ascending: dir !== 'desc' });
+    });
+    let r;
+    try {
+      r = await q.range(from, from + PAGE_ROWS - 1);
+    } catch (e) {
+      return { data: null, error: { message: OFFLINE_MSG, code: DB_DOWN_CODE } };
+    }
+    if (r.error) return { data: null, error: r.error };
+    const page = r.data || [];
+    rows.push(...page);
+    if (page.length < PAGE_ROWS) return { data: rows, error: null };
+  }
+}
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   global: { fetch: keyOnlyFetch },
 });
@@ -268,7 +316,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.55.0';
+const APP_VERSION = '0.56.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -14815,7 +14863,7 @@ function plSet(rows) {
 }
 async function loadPlaces() {
   try {
-    const { data, error } = await db.from('places').select('*');
+    const { data, error } = await readAllRows('places');
     if (!error) plSet(data);
   } catch (e) {}
 }
@@ -15649,8 +15697,8 @@ function adminPlacesHTML() {
 // After a change: fresh places and spots' places, then the tab again.
 async function adminPlacesReload(msg) {
   const [pl, sp] = await Promise.all([
-    db.from('places').select('*'),
-    db.from('spots').select('id,place_id,province,district'),
+    readAllRows('places'),
+    readAllRows('spots', () => db.from('spots').select('id,place_id,province,district,created_at')),
   ]);
   if (pl && !pl.error) {
     adminData.places = pl.data || [];
@@ -17272,24 +17320,15 @@ async function openAdmin() {
     '<div class="modal modal-admin"><div style="text-align:center;padding:40px;color:var(--muted)">' + ic('glass-full') + ' Loading admin data…</div></div>';
   document.body.appendChild(bg);
   const [sr, ur, rr, pr, cr, hs, ns, nv, pl] = await Promise.all([
-    db.from('spots').select('*'),
-    db.from('profiles').select('*'),
-    db.from('reviews').select('*'),
-    db.from('photos').select('*'),
-    db.from('content_reports')
-      .select('*')
-      .eq('status', 'open')
-      .order('created_at', { ascending: false }),
-    db.from('hours_suggestions')
-      .select('*')
-      .eq('status', 'pending')
-      .order('created_at', { ascending: true }),
-    db.from('nickname_suggestions')
-      .select('*')
-      .eq('status', 'pending')
-      .order('created_at', { ascending: true }),
-    db.from('nickname_votes').select('suggestion_id'),
-    db.from('places').select('*'),
+    readAllRows('spots'),
+    readAllRows('profiles'),
+    readAllRows('reviews'),
+    readAllRows('photos'),
+    readAllRows('content_reports', () => db.from('content_reports').select('*').eq('status', 'open'), ['created_at.desc', 'id.desc']),
+    readAllRows('hours_suggestions', () => db.from('hours_suggestions').select('*').eq('status', 'pending'), ['created_at', 'id']),
+    readAllRows('nickname_suggestions', () => db.from('nickname_suggestions').select('*').eq('status', 'pending'), ['created_at', 'id']),
+    readAllRows('nickname_votes', () => db.from('nickname_votes').select('suggestion_id,user_id')),
+    readAllRows('places'),
   ]);
   // +1 counts per pending nickname suggestion.
   const nickVotes = {};
@@ -17323,34 +17362,69 @@ async function downloadFullBackup() {
       'spots', 'reviews', 'photos', 'profiles', 'announcements',
       'review_replies', 'photo_likes', 'follows', 'lists', 'list_items',
       'content_reports', 'monthly_awards', 'closure_credits', 'hours_suggestions',
-      'nickname_suggestions', 'nickname_votes', 'places',
+      'nickname_suggestions', 'nickname_votes', 'places', 'price_fills',
     ];
+    // Each table in full (1,000 rows at a time), and how many rows it really
+    // has, to compare.
     const res = await Promise.all(
-      TABLES.map((t) => db.from(t).select('*').then((r) => r, (e) => ({ error: e }))),
+      TABLES.map((t) =>
+        Promise.all([
+          readAllRows(t),
+          db
+            .from(t)
+            .select('*', { count: 'exact', head: true })
+            .then(
+              (r) => r,
+              (e) => ({ error: e }),
+            ),
+        ]),
+      ),
     );
     const data = {
       app: 'Bac Hoi',
       exported_at: new Date().toISOString(),
       counts: {},
+      expected: {},
       missing: {},
+      incomplete: {},
     };
     TABLES.forEach((t, i) => {
-      const r = res[i];
-      if (r.error) data.missing[t] = (r.error && r.error.message) || 'not readable';
+      const [r, c] = res[i];
       data[t] = (r && r.data) || [];
       data.counts[t] = data[t].length;
+      if (!r || r.error) data.missing[t] = (r && r.error && r.error.message) || 'not readable';
+      if (c && !c.error && typeof c.count === 'number') {
+        data.expected[t] = c.count;
+        if (!data.missing[t] && c.count !== data[t].length) data.incomplete[t] = data[t].length + ' of ' + c.count;
+      } else if (!data.missing[t]) data.missing[t] = 'its number of rows could not be read';
     });
     if (data.missing.spots || data.missing.profiles || data.missing.reviews)
       throw new Error('could not read ' + Object.keys(data.missing).join(', '));
+    const short = [
+      ...Object.entries(data.incomplete).map(([t, x]) => t + ' (' + x + ' rows)'),
+      ...Object.keys(data.missing).map((t) => t + ' (not read)'),
+    ];
+    data.complete = !short.length;
     const blob = new Blob([JSON.stringify(data, null, 2)], {
       type: 'application/json',
     });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download =
-      'bac-hoi-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      'bac-hoi-backup-' + new Date().toISOString().slice(0, 10) + (short.length ? '-incomplete' : '') + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    // Not complete: say which tables, and don't count it as this week's backup.
+    if (short.length) {
+      showToast(
+        ic('warning-full') +
+          ' <b>Backup not complete.</b> Missing rows in: ' +
+          esc(short.join(', ')) +
+          '. The file was saved, but please try again before relying on it.',
+        15000,
+      );
+      return;
+    }
     try {
       await db
         .from('app_settings')
@@ -18812,12 +18886,12 @@ async function startAuth() {
 // (loadMemberNames).
 async function readLiveData() {
   const [sp, rv, ph, lk, , aw] = await Promise.all([
-    db.from('spots').select('*'),
-    db.from('reviews').select('*'),
-    db.from('photos').select('*').eq('flagged', false),
-    db.from('photo_likes').select('*'),
+    readAllRows('spots'),
+    readAllRows('reviews'),
+    readAllRows('photos', () => db.from('photos').select('*').eq('flagged', false)),
+    readAllRows('photo_likes'),
     loadPlaces(),
-    db.from('monthly_awards').select('*'),
+    readAllRows('monthly_awards'),
   ]);
   if (sp.error || rv.error || ph.error) return null;
   return { spotsData: sp.data, reviewsData: rv.data, photosData: ph.data, likesData: lk.data || [], awards: aw.data || [] };
@@ -19984,10 +20058,9 @@ async function showQuests() {
 
   const familyHTML = await familyChecklistHTML();
 
-  const { data: legendData } = await db
-    .from('profiles')
-    .select('id,name,title,crown_style')
-    .not('title', 'is', null);
+  const { data: legendData } = await readAllRows('profiles', () =>
+    db.from('profiles').select('id,name,title,crown_style').not('title', 'is', null),
+  );
   const legends = legendData || [];
 
   const legendsHTML = legends.length

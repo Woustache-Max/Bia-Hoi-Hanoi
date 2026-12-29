@@ -103,7 +103,12 @@
     } catch (e) {
       return;
     }
+    // The same exact Leaflet as the app, with the same integrity checks.
     var LEAFLET = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
+    var SRI = {
+      'leaflet.css': 'sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H',
+      'leaflet.js': 'sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH',
+    };
     var failed = false;
     box.classList.add('loading');
     var fail = function () {
@@ -115,18 +120,24 @@
       var one = function () {
         if (--left === 0 && !failed) ok();
       };
-      var sheet = function (href) {
+      var sheet = function (href, sri) {
         var css = document.createElement('link');
         css.rel = 'stylesheet';
+        if (sri) {
+          css.integrity = sri;
+          css.crossOrigin = 'anonymous';
+        }
         css.href = href;
         css.onload = one;
         css.onerror = fail;
         document.head.appendChild(css);
       };
-      sheet(LEAFLET + 'leaflet.css');
+      sheet(LEAFLET + 'leaflet.css', SRI['leaflet.css']);
       sheet('/assets/map-pins.css'); // the app's own map pins (shared file)
       if (window.L && window.L.map) return one();
       var js = document.createElement('script');
+      js.integrity = SRI['leaflet.js'];
+      js.crossOrigin = 'anonymous';
       js.src = LEAFLET + 'leaflet.js';
       js.onload = one;
       js.onerror = fail;
