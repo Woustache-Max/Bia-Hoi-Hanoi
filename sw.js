@@ -1,5 +1,5 @@
 /* Bác Hơi — Service Worker */
-const SHELL_CACHE = 'biahoi-shell-v172';
+const SHELL_CACHE = 'biahoi-shell-v173';
 const CDN_CACHE   = 'biahoi-cdn-v2';
 // The saved copy of the spots (data/spots-copy.json), shown when the database
 // can't be reached. Its own cache, so it outlives app updates.
