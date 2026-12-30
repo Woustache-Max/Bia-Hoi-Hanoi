@@ -11506,3 +11506,187 @@ html.lay-desk:not(.side-hidden) .nodata-card {
 .cw-choice + .cw-acts > .cw-in {
   flex-grow: 1.4;
 }
+
+/* ============================================================
+   SUGGEST ONE NEAR ME: Near me / On the map, how many spots, the notes,
+   Show another crawl and Search here on the map.
+   ============================================================ */
+.cw-seg {
+  display: flex;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--paper);
+}
+.cw-seg-b {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: calc(var(--r-md) - 4px);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cw-seg-b span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw-seg-b .ic {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+.cw-seg-b[aria-pressed='true'] {
+  background: var(--card);
+  box-shadow: var(--sh-sm), inset 0 0 0 1px var(--line-2);
+  font-weight: 800;
+}
+.cw-seg-b:focus-visible,
+.cw-size:focus-visible,
+.cw-another:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+}
+.cw-sizes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+.cw-sizes-l {
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.cw-sizes .cw-n {
+  margin: 0;
+  gap: 8px;
+}
+.cw-size {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform var(--t-tap) var(--ease);
+}
+.cw-size:active {
+  transform: scale(0.95);
+}
+.cw-size[aria-pressed='true'] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--nav-bg);
+}
+.cw-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  line-height: 1.45;
+}
+.cw-tip > .ic {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+.cw-tip .add-link {
+  padding: 0 2px;
+}
+.cw-dir1 {
+  text-decoration: none;
+}
+.cw-foot2 {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+.cw-foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cw-foot-row > button {
+  flex: 1 1 auto;
+  min-height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.cw-foot-row > .cw-go {
+  flex-grow: 1.5;
+}
+.cw-foot-row > button[disabled] {
+  opacity: 0.5;
+  box-shadow: none;
+  cursor: default;
+}
+.cw-foot > .cw-another {
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+/* Search here: on the map, at the top of the part you can see. */
+.cw-here {
+  position: absolute;
+  z-index: 800;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+}
+.cw-here .ic {
+  color: #fff;
+}
+@media (max-width: 359px) {
+  .cw-seg-b {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .cw-size {
+    width: 44px;
+    height: 44px;
+  }
+  .cw-sizes {
+    gap: 8px;
+  }
+  .cw-sizes .cw-n {
+    gap: 6px;
+  }
+  .cw-foot-row > .cw-go {
+    flex-basis: 100%;
+  }
+}
+/* Phones: a suggestion's sheet is taller for its controls (at least 560 px),
+   always leaving 210 px of map above it (crawlSugSheetH in app.js). */
+:where(html.lay-phone) #sidebar.cwsb.cwsug:not(.cwon) {
+  height: min(calc(100vh - 210px), max(62vh, 560px));
+  height: min(calc(100dvh - 210px), max(62dvh, 560px));
+}

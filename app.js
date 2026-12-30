@@ -2456,6 +2456,8 @@ function setupSwipe() {
       sb.classList.toggle('cwsb', !!cwp);
       sb.classList.toggle('cwon', !!(cwp && (cwp.classList.contains('cw-on') || cwp.classList.contains('cw-endp'))));
       sb.classList.toggle('cwhome', !!(cwp && cwp.classList.contains('cw-home')));
+      // A suggestion, with Near me / On the map and how many spots: taller.
+      sb.classList.toggle('cwsug', !!(cwp && cwp.classList.contains('cw-sug')));
       if (!cwp && _cwLayer) crawlMapOff();
       crawlPill();
       // Add a spot left another way (a spot opened from the map, say): step 1's
@@ -9315,15 +9317,26 @@ function amPhotoPaint() {
    with It's closed) and the end (crawlShowEnd).
    A saved crawl is a list with kind 'crawl' and 2 to 8 stops in order; it
    never shows among ordinary lists, and lists never show here.
-   How a suggestion is chosen (crawlFind):
+   How a crawl is put together (crawlFind):
      only spots that are open for business and not marked Hết bia now;
-     stop 1 at most 1.5 km from the start, every other stop at most 1 km from
-     the one before, in a straight line;
+     every stop after the first at most 1 km from the one before, in a
+     straight line;
      as many stops as asked for, then fewer that would be closed when you get
      there (the walk plus 45 minutes at each stop before it, hours may pass
-     midnight), then fewer with unknown hours, then the shortest walk. Ties go
-     by id, and the start is rounded to about 10 m, so the same start at the
-     same time gives the same crawl. A search stops after CRAWL_BUDGET steps.
+     midnight; the walk to stop 1 counts up to 1.5 km), then fewer with
+     unknown hours, then the shortest walk (from the start). Ties go by id,
+     and the start is rounded to about 10 m. A search stops after its budget.
+   Suggest one near me (crawlSeq) always finds one if the map has any: from
+   you (Near me) or the middle of the map you can see (On the map), with no
+   limit on the way to stop 1. Every crawl there is (the best one from each
+   spot, and members' crawls others can see) goes in one order: by the way
+   to stop 1 in steps of 1 km, then picked by Bác Hơi, made by members, made
+   by the app, then the rules above. The first is worked out at once, the
+   others only when Show another crawl asks: each the next in that order that
+   differs in at least half its stops from every one shown before it (none
+   left: the first again). The same start, time and choices give the same
+   order. A bigger crawl that starts over 3 km farther than a smaller one: the
+   smaller one, saying so.
    Walking time: a straight line x 1.3, at 75 m a minute. Hours go by Hanoi's
    clock (hoursStateAt). A crawl that has started is kept on this device until
    the first 6am in Hanoi (bhCrawl). It's complete only when the database
@@ -9336,6 +9349,14 @@ const CRAWL_FIRST_KM = 1.5,
   CRAWL_M_PER_MIN = 75,
   CRAWL_BUDGET = 60000,
   CRAWL_LOC_MS = 4000,
+  CRAWL_ASK_MS = 6000, // Near me: where you are, or the middle of the map after this
+  CRAWL_ME_MS = 300000, // a position kept longer than this is read again
+  CRAWL_STEP_KM = 1, // suggestions go by the way to stop 1, in steps of this
+  CRAWL_SIZES = [3, 4, 5, 6],
+  CRAWL_MUCH_KM = 3, // a bigger crawl this much farther: the nearer, smaller one
+  CRAWL_N_KEY = 'bhCrawlN',
+  CRAWL_SUG_PX = 560, // phones: a suggestion's sheet is at least this tall (styles.css)...
+  CRAWL_SUG_MAP = 210, // ...leaving at least this many pixels of map above it
   CRAWL_MIN = 2,
   CRAWL_MAX = 8,
   CRAWL_NAME_MAX = 60,
@@ -9429,51 +9450,92 @@ function crawlWorse(best, c, u, k) {
   if (u !== best.unk) return u > best.unk;
   return k >= best.km - 1e-9;
 }
-// The best crawl of o.n stops, or null. o: { start, n, first (a spot that must
-// be stop 1), now, anyHours (ignore hours: for counting only) }.
-function crawlFind(o) {
+// The spots that can be stops, by map square, and each one's neighbours within
+// 1 km (worked out once, when first needed), shared by the searches of one
+// suggestion.
+function crawlNet() {
   const list = spots.filter(crawlUsable);
   const g = crawlGrid(list);
   const hops = new Map();
-  const hop = (s) => {
-    if (!hops.has(s.id)) hops.set(s.id, crawlNear(g, s.lat, s.lng, CRAWL_HOP_KM, 1).filter((x) => x.s !== s));
-    return hops.get(s.id);
+  return {
+    list,
+    g,
+    hop(s) {
+      let h = hops.get(s.id);
+      if (!h) hops.set(s.id, (h = crawlNear(g, s.lat, s.lng, CRAWL_HOP_KM, 1).filter((x) => x.s !== s)));
+      return h;
+    },
   };
+}
+const crawlWalkTo = (km) => (km > 0.02 ? crawlWalkMin(km) : 0);
+// The best crawl of o.n stops, or null. o: { start, n, now, and:
+//   first: a spot that must be stop 1; firsts: the spots stop 1 may be
+//   ([{ s, d }], nearest first); neither: those within 1.5 km of start;
+//   anyHours: ignore hours (for counting only); net: crawlNet(), to share;
+//   only: a Set of the spot ids it may use; avoids + need: for each list of
+//   stop ids in avoids, at least need of its stops not in it; budget: steps }.
+function crawlFind(o) {
+  const net = o.net || crawlNet();
+  const budget = o.budget || CRAWL_BUDGET;
+  const avoid = (o.avoids || []).map((a) => new Set(a));
+  const most = o.n - (o.need || 0); // stops of each it may still share
+  const same = avoid.map(() => 0);
   const h0 = hanoiClock(o.now);
   const path = [];
   let best = null,
     steps = 0;
-  const walk = (km) => (km > 0.02 ? crawlWalkMin(km) : 0);
   const visit = (s, d, km, shut, unk, t) => {
-    if (++steps > CRAWL_BUDGET) return;
+    if (++steps > budget) return;
+    if (avoid.length && !crawlOverlap(avoid, same, s.id, most)) return;
     const open = o.anyHours ? true : crawlOpenAt(s, h0 + t / 60);
     const c = shut + (open === false ? 1 : 0);
     const u = unk + (open === null ? 1 : 0);
     const k = km + d;
-    if (crawlWorse(best, c, u, k)) return;
+    if (crawlWorse(best, c, u, k)) {
+      if (avoid.length) crawlOverlap(avoid, same, s.id, -1);
+      return;
+    }
     path.push(s);
     if (path.length === o.n) best = { ids: path.map((x) => x.id), closed: c, unk: u, km: k };
     else
-      for (const x of hop(s)) {
+      for (const x of net.hop(s)) {
         // Nearest first: once one can't beat the best, none after it can.
         if (best && c === best.closed && u === best.unk && k + x.d >= best.km - 1e-9) break;
-        if (path.includes(x.s)) continue;
-        visit(x.s, x.d, k, c, u, t + CRAWL_STAY_MIN + walk(x.d));
+        if (path.includes(x.s) || (o.only && !o.only.has(x.s.id))) continue;
+        visit(x.s, x.d, k, c, u, t + CRAWL_STAY_MIN + crawlWalkTo(x.d));
       }
     path.pop();
+    if (avoid.length) crawlOverlap(avoid, same, s.id, -1);
   };
-  const firsts = o.first
-    ? crawlUsable(o.first)
-      ? [{ s: o.first, d: o.start ? dist(o.start.lat, o.start.lng, o.first.lat, o.first.lng) : 0 }]
-      : []
-    : crawlNear(g, o.start.lat, o.start.lng, CRAWL_FIRST_KM, 2);
+  const firsts = o.firsts
+    ? o.firsts
+    : o.first
+      ? crawlUsable(o.first)
+        ? [{ s: o.first, d: o.start ? dist(o.start.lat, o.start.lng, o.first.lat, o.first.lng) : 0 }]
+        : []
+      : crawlNear(net.g, o.start.lat, o.start.lng, CRAWL_FIRST_KM, 2);
   for (const f of firsts) {
+    if (steps >= budget) break;
     if (best && best.closed === 0 && best.unk === 0 && f.d >= best.km - 1e-9) break;
-    visit(f.s, f.d, 0, 0, 0, walk(f.d));
+    if (o.only && !o.only.has(f.s.id)) continue;
+    visit(f.s, f.d, 0, 0, 0, crawlWalkTo(Math.min(f.d, CRAWL_FIRST_KM)));
   }
   return best;
 }
-// Minutes after x.now when you reach each stop. x: { start, now }.
+// crawlFind's count of the stops a path shares with each crawl to avoid: id
+// joins the path (most: what each may share; false, and nothing counted, if
+// one would share more) or leaves it again (most -1).
+function crawlOverlap(avoid, same, id, most) {
+  if (most < 0) {
+    avoid.forEach((a, i) => a.has(id) && same[i]--);
+    return true;
+  }
+  if (avoid.some((a, i) => a.has(id) && same[i] + 1 > most)) return false;
+  avoid.forEach((a, i) => a.has(id) && same[i]++);
+  return true;
+}
+// Minutes after x.now when you reach each stop. x: { start, now }. The way to
+// stop 1 counts up to 1.5 km on foot (farther, you'd hardly walk it).
 function crawlTimes(ids, x) {
   const out = [];
   let t = 0,
@@ -9482,12 +9544,111 @@ function crawlTimes(ids, x) {
     const s = crawlSpot(id);
     if (s) {
       const d = prev ? dist(prev.lat, prev.lng, s.lat, s.lng) : 0;
-      t += (i ? CRAWL_STAY_MIN : 0) + (d > 0.02 ? crawlWalkMin(d) : 0);
+      t += (i ? CRAWL_STAY_MIN : 0) + crawlWalkTo(i ? d : Math.min(d, CRAWL_FIRST_KM));
       prev = s;
     }
     out.push(t);
   });
   return out;
+}
+
+/* ── Every crawl from a start, in order (Suggest one near me, Explore an area) ──
+   A sequence L: { o: { start (null: none), n, now, only, members }, rings (the
+   spots that can be stop 1, by the way there in steps of 1 km), mem (members'
+   crawls that can be suggested, in order), first }. Show another crawl goes
+   down the same order, each time to the first crawl that differs in at least
+   half its stops from all those shown since the start. */
+// How a crawl compares, from its start: { d (to stop 1), km (from the start),
+// closed, unk }, by the same rules as crawlFind.
+function crawlEval(ids, start, now) {
+  const t = crawlTimes(ids, { start, now });
+  const h0 = hanoiClock(now);
+  let closed = 0,
+    unk = 0;
+  ids.forEach((id, i) => {
+    const o = crawlOpenAt(crawlSpot(id), h0 + t[i] / 60);
+    if (o === false) closed++;
+    else if (o === null) unk++;
+  });
+  const legs = crawlLegs(ids, start);
+  return { d: start ? legs[0] : 0, km: legs.reduce((a, b) => a + b, 0), closed, unk };
+}
+// One crawl in the order. src: 'picked', 'member' or 'app'; c: the member's crawl.
+function crawlCand(ids, o, src, c) {
+  const e = crawlEval(ids, o.start, o.now);
+  return {
+    ids: ids.slice(),
+    src,
+    c: c || null,
+    rank: src === 'picked' ? 0 : src === 'member' ? 1 : 2,
+    d: e.d,
+    step: o.start ? Math.floor(e.d / CRAWL_STEP_KM) : 0,
+    closed: e.closed,
+    unk: e.unk,
+    km: e.km,
+    tie: c ? 'm:' + c.id : ids.join(','),
+  };
+}
+function crawlCandCmp(a, b) {
+  return a.step - b.step || a.rank - b.rank || a.closed - b.closed || a.unk - b.unk || a.km - b.km || crawlIdCmp(a.tie, b.tie);
+}
+// At least need of b's stops aren't in a.
+function crawlDiffer(a, b, need) {
+  return b.filter((id) => !a.includes(id)).length >= need;
+}
+function crawlNeed(n) {
+  return Math.ceil(n / 2);
+}
+function crawlSeq(o) {
+  const net = crawlNet();
+  const by = new Map();
+  net.list.forEach((s) => {
+    if (o.only && !o.only.has(s.id)) return;
+    const d = o.start ? dist(o.start.lat, o.start.lng, s.lat, s.lng) : 0;
+    const k = Math.floor(d / CRAWL_STEP_KM);
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push({ s, d });
+  });
+  const rings = [...by.keys()]
+    .sort((a, b) => a - b)
+    .map((k) => ({ k, firsts: by.get(k).sort((x, y) => x.d - y.d || crawlIdCmp(x.s.id, y.s.id)) }));
+  const mem = o.members ? crawlMemberCands(o) : [];
+  return { o, net, rings, mem, first: undefined };
+}
+// The first crawl in the order that differs in at least half its stops from
+// each crawl in avoid (lists of stop ids), or null. Members' crawls are
+// sorted already; the app's own are searched for ring by ring, nearest
+// first, and win only in a nearer ring than the best member's.
+function crawlSeqFind(L, avoid) {
+  const need = crawlNeed(L.o.n);
+  const m = L.mem.find((x) => avoid.every((a) => crawlDiffer(a, x.ids, need))) || null;
+  for (const r of L.rings) {
+    if (m && r.k >= m.step) break;
+    const f = crawlFind({ start: L.o.start, n: L.o.n, now: L.o.now, net: L.net, firsts: r.firsts, only: L.o.only, avoids: avoid, need });
+    if (f) return crawlCand(f.ids, L.o, 'app');
+  }
+  return m;
+}
+function crawlSeqFirst(L) {
+  if (L.first === undefined) L.first = crawlSeqFind(L, []);
+  return L.first;
+}
+// Show another crawl: the next in the order that differs enough from every
+// crawl shown since the start (round), and from the one on screen (ids).
+// None left: the first one again. { cand, again } or null when there's no
+// other crawl at all.
+function crawlSeqNext(L, round, ids) {
+  const c = crawlSeqFind(L, round.concat([ids]));
+  if (c) return { cand: c, again: false };
+  const need = crawlNeed(L.o.n);
+  const f = crawlSeqFirst(L);
+  if (f && crawlDiffer(ids, f.ids, need)) return { cand: f, again: true };
+  const o = crawlSeqFind(L, [ids]);
+  return o ? { cand: o, again: true } : null;
+}
+// Members' crawls that can be suggested (none yet: see Part 2).
+function crawlMemberCands() {
+  return [];
 }
 // Straight-line km from each stop to the next (and from the start, if given).
 function crawlLegs(ids, start) {
@@ -9562,6 +9723,7 @@ function crawlAlts(ids, i, x) {
   const out = [];
   spots.forEach((s) => {
     if (!crawlUsable(s) || ids.includes(s.id) || (x.also && x.also.includes(s.id))) return;
+    if (x.only && !x.only.has(s.id)) return;
     if (dist(centre.lat, centre.lng, s.lat, s.lng) > r) return;
     if (next && dist(s.lat, s.lng, next.lat, next.lng) > CRAWL_HOP_KM) return;
     const test = ids.slice();
@@ -9640,17 +9802,26 @@ function crawlMineMeta(s) {
 }
 // Where the plan starts from, for the rules: { start, firstKm, fixedFirst, now }.
 function crawlPlanCtx(c) {
+  const sug = c.kind === 'me' || c.kind === 'map';
   return {
-    start: c.start,
-    firstKm: c.kind === 'me' || c.kind === 'map' ? CRAWL_FIRST_KM : null,
+    start: sug ? c.start : null,
+    // Stop 1 may be any spot as near as the one suggested (in its 1 km step).
+    firstKm: sug ? Math.max(CRAWL_FIRST_KM, ((c.cand ? c.cand.step : 0) + 1) * CRAWL_STEP_KM) : null,
     fixedFirst: false,
     now: c.now,
+    only: c.only || null,
   };
 }
-// The area for a title: "Tây Hồ", "Cát Bà".
+// The area for a title: "Tây Hồ", "Cát Bà, Hải Phòng".
 function crawlArea(ids) {
-  const s = crawlSpot(ids[0]);
-  return (s && spotWhere(s)) || '';
+  return crawlAreaOf(crawlSpot(ids[0]));
+}
+// A spot's area: in Hanoi its area ("Ba Đình", also before the places are
+// read), elsewhere its place, as in the rest of the app.
+function crawlAreaOf(s) {
+  if (!s) return '';
+  if (!placeOf(s) && URBAN_DISTRICTS.includes(s.district)) return s.district;
+  return spotWhere(s) || '';
 }
 // A short message for screen readers (the panel redraws, so it can't hold it).
 function crawlSay(t) {
@@ -9672,6 +9843,7 @@ function crawlClose() {
 // showing above it, not dimmed). sig: the Back entry ('crawl' unless given).
 function crawlPanel(cls, html, focusSel, sig) {
   navPush(sig || 'crawl');
+  if (cls !== 'cw-plan') crawlHereShow(false);
   openSidebar();
   setSheetDim(null);
   const isl = document.getElementById('floatingIsland');
@@ -9954,16 +10126,59 @@ function crawlCarryOn() {
   crawlSave();
   crawlShowOn(true);
 }
-// Suggest one near me: from where you are if you've already allowed it, else
-// from the middle of the map, with Use my location. Opening never asks.
+// Suggest one near me: asks where you are (the tap is the reason). Refused, or
+// not known within 6 seconds: from the middle of the map, and it says so.
+let _cwMe = null; // { lat, lng, at }: where you were, from Near me
+let _cwAsk = 0;
 function crawlSuggest() {
+  crawlMode('me');
+}
+// Near me or On the map (the two buttons at the top of a suggestion).
+function crawlMode(mode) {
+  if (mode === 'map') return crawlPlanFrom('map', crawlViewMiddle());
+  const me = crawlMeFresh();
+  if (me) return crawlPlanFrom('me', me);
+  const seq = ++_cwAsk;
   _cw = { kind: 'wait' };
   _cwView = 'plan';
+  crawlHereShow(false);
   crawlPanel('cw-plan', crawlWaitHTML());
-  crawlWhereQuiet().then((me) => {
-    if (!_cw || _cw.kind !== 'wait' || _cwView !== 'plan') return;
-    if (me) crawlPlan({ kind: 'me', start: me });
-    else crawlPlan({ kind: 'map', start: crawlMapMiddle() });
+  crawlAskWhere().then((p) => {
+    if (seq !== _cwAsk || !_cw || _cw.kind !== 'wait' || _cwView !== 'plan') return;
+    if (p) crawlPlanFrom('me', p);
+    else crawlPlanFrom('map', crawlViewMiddle(), { noLoc: true });
+  });
+}
+// Where you are, if it's known and fresh: Near me on the map, or a reading
+// from the last 5 minutes.
+function crawlMeFresh() {
+  if (window._meWatcher && window._me) return { lat: window._me[0], lng: window._me[1] };
+  if (_cwMe && Date.now() - _cwMe.at < CRAWL_ME_MS) return { lat: _cwMe.lat, lng: _cwMe.lng };
+  return null;
+}
+// Asks for your position: null if refused or not known within 6 seconds (a
+// reading that comes later is kept for the next time).
+function crawlAskWhere() {
+  if (!navigator.geolocation) return Promise.resolve(null);
+  return new Promise((res) => {
+    const tm = setTimeout(() => res(null), CRAWL_ASK_MS);
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          _cwMe = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() };
+          clearTimeout(tm);
+          res({ lat: _cwMe.lat, lng: _cwMe.lng });
+        },
+        () => {
+          clearTimeout(tm);
+          res(null);
+        },
+        { enableHighAccuracy: false, timeout: CRAWL_ASK_MS, maximumAge: CRAWL_ME_MS },
+      );
+    } catch (e) {
+      clearTimeout(tm);
+      res(null);
+    }
   });
 }
 function crawlWaitHTML() {
@@ -10005,28 +10220,190 @@ function crawlMapMiddle() {
   const c = map.getCenter();
   return { lat: c.lat, lng: c.lng };
 }
-// Use my location: asks now (a tap is a fine reason), then plans from there.
-function crawlUseMe() {
-  if (!navigator.geolocation) return showToast('Location not available on this device.');
-  showToast(ic('locate') + ' Finding you…', 4000);
-  navigator.geolocation.getCurrentPosition(
-    (p) => {
-      if (!_cw || _cwView !== 'plan' || _navSig !== 'crawl') return;
-      crawlPlan({ kind: 'me', start: { lat: p.coords.latitude, lng: p.coords.longitude } });
-    },
-    () => showToast('Could not get your location. Please allow location access.', 3500),
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-  );
+// The part of the map you can see: above the sheet on phones (as tall as a
+// suggestion's sheet), beside the side panel on computers. Screen pixels.
+function crawlViewRect() {
+  const mr = map.getContainer().getBoundingClientRect();
+  const r = { left: mr.left, top: mr.top, right: mr.right, bottom: mr.bottom, map: mr };
+  const sb = document.getElementById('sidebar');
+  if (isPhoneLayout()) r.bottom = Math.max(r.top + 40, Math.min(r.bottom, innerHeight - crawlSugSheetH()));
+  else if (sb && !document.documentElement.classList.contains('side-hidden')) {
+    const s = sb.getBoundingClientRect();
+    if (s.width && s.left < r.right && s.right > r.left) {
+      if (s.left + s.width / 2 > (r.left + r.right) / 2) r.right = Math.max(r.left + 40, s.left);
+      else r.left = Math.min(r.right - 40, s.right);
+    }
+  }
+  return r;
 }
-// Works out the best 4 and the best 3 from a start, and shows the plan.
+// Phones: a suggestion's sheet, in pixels (as styles.css sizes it): as tall as
+// the plan's (62%), or 560 px for its controls, leaving 210 px of map.
+function crawlSugSheetH() {
+  return Math.round(Math.min(innerHeight - CRAWL_SUG_MAP, Math.max(innerHeight * 0.62, CRAWL_SUG_PX)));
+}
+// The middle of that part.
+function crawlViewMiddle() {
+  const r = crawlViewRect();
+  const p = map.containerPointToLatLng([(r.left + r.right) / 2 - r.map.left, (r.top + r.bottom) / 2 - r.map.top]);
+  return { lat: p.lat, lng: p.lng };
+}
+// The size asked for last on this phone (4 at first).
+function crawlWantN() {
+  const n = +lsGet(CRAWL_N_KEY);
+  return CRAWL_SIZES.includes(n) ? n : 4;
+}
+// Older name, kept for anything that still calls it.
 function crawlPlan(o) {
+  crawlPlanFrom(o.kind, o.start);
+}
+// A suggestion from a start: the nearest crawl of the size asked for, unless
+// a smaller one starts much nearer (then that, saying so). o: { noLoc }.
+function crawlPlanFrom(kind, at, o) {
+  _cwAsk++;
   const now = Date.now();
-  const start = o.start ? { lat: +(+o.start.lat).toFixed(4), lng: +(+o.start.lng).toFixed(4) } : null;
-  const p4 = crawlFind({ start, n: 4, now });
-  const p3 = crawlFind({ start, n: 3, now });
-  _cw = { kind: o.kind, start, now, n: p4 ? 4 : 3, plans: { 3: p3 && p3.ids, 4: p4 && p4.ids } };
-  _cwCyc = {};
+  const start = { lat: +(+at.lat).toFixed(4), lng: +(+at.lng).toFixed(4) };
+  _cw = { kind, start, now, want: crawlWantN(), seqs: {}, noLoc: !!(o && o.noLoc), plans: {} };
+  crawlHereInit();
+  crawlHereShow(false);
+  crawlPickSize(_cw);
   crawlShowPlan();
+}
+function crawlSeqOf(c, n) {
+  if (!c.seqs[n]) c.seqs[n] = crawlSeq({ start: c.start, n, now: c.now, only: c.only || null, members: !c.only });
+  return c.seqs[n];
+}
+// The crawl to show for the size asked for (c.want), and the note about it.
+function crawlPickSize(c) {
+  const n = c.want;
+  const a = crawlSeqFirst(crawlSeqOf(c, n));
+  let show = a,
+    m = n;
+  c.far = null;
+  if (!a || a.d > CRAWL_MUCH_KM)
+    for (let k = n - 1; k >= CRAWL_SIZES[0]; k--) {
+      const b = crawlSeqFirst(crawlSeqOf(c, k));
+      if (b && (!a || a.d - b.d > CRAWL_MUCH_KM)) {
+        show = b;
+        m = k;
+        c.far = { n, d: a ? a.d : null };
+        break;
+      }
+    }
+  crawlUse(c, show, m);
+}
+// Puts a crawl from the order on screen. round: the crawls shown since the
+// start of the order, this one included.
+function crawlUse(c, cand, n, round) {
+  c.n = n;
+  c.round = round || (cand ? [cand.ids] : []);
+  c.nextKey = '';
+  c.cand = cand || null;
+  c.plans = { [n]: cand ? cand.ids.slice() : null };
+  c.name = cand && cand.c ? cand.c.name : '';
+  _cwCyc = {};
+}
+// "The nearest crawl with 6 spots is 5 km away": Show it.
+function crawlShowIt() {
+  const c = _cw;
+  if (!c || !c.far || !c.far.d) return;
+  const a = crawlSeqFirst(crawlSeqOf(c, c.far.n));
+  c.far = null;
+  crawlUse(c, a, c.want);
+  crawlShowPlan('.cw-title');
+  const sc = document.querySelector('#sidebarBody .cw-scroll');
+  if (sc) sc.scrollTop = 0;
+}
+// The crawl Show another would show ({ cand, again }), or null: worked out
+// once for what's on screen (a Swap changes it).
+function crawlNextOf(c) {
+  const ids = (c.plans && c.plans[c.n]) || [];
+  const key = c.n + ':' + ids.join();
+  if (c.nextKey !== key) {
+    c.nextKey = key;
+    c.next = c.cand && ids.length ? crawlSeqNext(crawlSeqOf(c, c.n), c.round, ids) : null;
+  }
+  return c.next;
+}
+// Show another crawl: the next in the order, from the start again after the last.
+function crawlAnother() {
+  const c = _cw;
+  if (!c || !c.cand) return;
+  const nx = crawlNextOf(c);
+  if (!nx) return crawlShowPlan('#cwStart');
+  const far = c.far;
+  crawlUse(c, nx.cand, c.n, (nx.again ? [] : c.round).concat([nx.cand.ids]));
+  c.far = far;
+  crawlShowPlan('#cwAnother');
+  crawlSay((nx.again ? 'From the start again: ' : 'Another crawl: ') + (nx.cand.c ? nx.cand.c.name : spotTitle(crawlSpot(nx.cand.ids[0])) + ' first') + '.');
+}
+// 3, 4, 5 or 6 spots: kept on this phone.
+function crawlSetN(n) {
+  const c = _cw;
+  if (!c || !CRAWL_SIZES.includes(n)) return;
+  if (c.kind !== 'me' && c.kind !== 'map') {
+    if (c.plans[n]) {
+      c.n = n;
+      crawlShowPlan('.cw-n [aria-pressed="true"]');
+    }
+    return;
+  }
+  lsSet(CRAWL_N_KEY, String(n));
+  c.want = n;
+  crawlPickSize(c);
+  crawlShowPlan('.cw-n [aria-pressed="true"]');
+}
+// About how far: "400 m", "2 km".
+function crawlFarText(km) {
+  return km < 0.95 ? Math.max(50, Math.round((km * 1000) / 50) * 50) + ' m' : Math.round(km) + ' km';
+}
+
+/* ── Search here (On the map) ──
+   Moving the map yourself and stopping shows it; a tap looks again from the
+   new middle. The map moving by itself (fitting a crawl) doesn't count. */
+let _cwMovedAt = 0;
+function crawlHereInit() {
+  if (crawlHereInit.done || typeof map === 'undefined' || !map) return;
+  crawlHereInit.done = true;
+  const el = map.getContainer();
+  const mark = (e) => {
+    if (e.target && e.target.closest && e.target.closest('.leaflet-control, .cw-here')) return;
+    _cwMovedAt = Date.now();
+  };
+  el.addEventListener('wheel', mark, { passive: true, capture: true });
+  el.addEventListener('dblclick', mark, { capture: true });
+  el.addEventListener('keydown', mark, { capture: true });
+  el.addEventListener('touchstart', (e) => e.touches && e.touches.length > 1 && mark(e), { passive: true, capture: true });
+  map.on('dragstart drag dragend', () => (_cwMovedAt = Date.now()));
+  map.on('moveend', () => {
+    if (Date.now() - _cwMovedAt > 1500) return;
+    _cwMovedAt = 0;
+    if (_cwView === 'plan' && _cw && _cw.kind === 'map' && crawlShown('cw-plan')) crawlHereShow(true);
+  });
+}
+function crawlHereShow(on) {
+  let el = document.getElementById('cwHere');
+  if (!on) {
+    if (el) el.hidden = true;
+    return;
+  }
+  if (!el) {
+    el = document.createElement('button');
+    el.type = 'button';
+    el.id = 'cwHere';
+    el.className = 'crawl-pill cw-here';
+    el.innerHTML = ic('search') + '<span>Search here</span>';
+    el.addEventListener('click', crawlHereTap);
+    L.DomEvent.disableClickPropagation(el);
+    map.getContainer().appendChild(el);
+  }
+  const r = crawlViewRect();
+  el.style.left = Math.round((r.left + r.right) / 2 - r.map.left) + 'px';
+  el.hidden = false;
+}
+function crawlHereTap() {
+  crawlHereShow(false);
+  if (!_cw || _cw.kind !== 'map') return;
+  crawlPlanFrom('map', crawlViewMiddle());
 }
 
 /* ── Add to a crawl (the Crawl button on a spot's page) ──
@@ -10911,10 +11288,39 @@ async function crawlSaveGo() {
 
 /* ── A suggested or shared plan ── */
 function crawlTitle(c) {
-  if (c.kind === 'me') return 'Bia crawl near you';
-  if (c.kind === 'map') return 'Bia crawl on this part of the map';
+  if (c.kind === 'me' || c.kind === 'map') {
+    const cd = c.cand;
+    if (!cd) return 'Bia crawl';
+    if (cd.c) return esc(cd.c.name);
+    if (crawlD1(c) > CRAWL_FIRST_KM) return c.kind === 'me' ? 'Your nearest bia crawl' : 'The nearest bia crawl';
+    return c.kind === 'me' ? 'Bia crawl near you' : 'Bia crawl on this part of the map';
+  }
+  if (c.kind === 'area') return 'Bia crawl in ' + esc(c.area);
   const a = crawlArea(c.plans[c.n] || []);
   return a ? 'Bia crawl in ' + esc(a) : 'Bia crawl';
+}
+// A suggestion: how far stop 1 is from the start, in km.
+function crawlD1(c) {
+  const s = c.start && crawlSpot((c.plans[c.n] || [])[0]);
+  return s ? dist(c.start.lat, c.start.lng, s.lat, s.lng) : 0;
+}
+// Under a suggestion's title: who made it, how far it is, the walk.
+function crawlSugSubHTML(c, ids) {
+  const cd = c.cand;
+  const out = [];
+  if (cd.c) out.push(crawlByHTML(cd.c));
+  const d = crawlD1(c);
+  const from = c.kind === 'me' ? ' from you.' : ' from the middle of the map.';
+  if (d > CRAWL_FIRST_KM) {
+    const a = crawlArea(ids);
+    out.push(esc((a ? 'In ' + a + ', about ' : 'About ') + crawlFarText(d) + from));
+  } else if (cd.c) out.push(esc(crawlFarText(d) + from));
+  out.push(esc(crawlLine(ids)));
+  return out.join(' ');
+}
+// "Made by Lan." (a member's crawl; see below).
+function crawlByHTML() {
+  return '';
 }
 // A stop's hours line in the plan, with "Do you know them?" when they're
 // unknown (or "Sent, thank you" once they've been sent).
@@ -10948,43 +11354,65 @@ function crawlHoursDid(id, how) {
   }
   return false;
 }
+// Near me / On the map, and how many spots.
+function crawlSugCtlHTML(c) {
+  const seg = (m, icon, t) =>
+    `<button type="button" class="cw-seg-b" id="cwMode-${m}" aria-pressed="${c.kind === m}" onclick="crawlMode('${m}')">${ic(icon)}<span>${t}</span></button>`;
+  return (
+    '<div class="cw-seg" role="group" aria-label="Where the crawl starts">' +
+    seg('me', 'locate', 'Near me') +
+    seg('map', 'directions', 'On the map') +
+    '</div>' +
+    '<div class="cw-sizes"><span class="cw-sizes-l" id="cwSizesL">Spots</span><div class="cw-n" role="group" aria-labelledby="cwSizesL">' +
+    CRAWL_SIZES.map((n) => `<button type="button" class="cw-size" aria-pressed="${c.want === n}" aria-label="${n} spots" onclick="crawlSetN(${n})">${n}</button>`).join('') +
+    '</div></div>'
+  );
+}
 function crawlShowPlan(focusSel) {
   const c = _cw;
   if (!c || c.kind === 'wait') return;
   _cwView = 'plan';
   const ids = c.plans[c.n] || [];
   const x = crawlPlanCtx(c);
-  const head = '<div class="cw-head"><h2 class="cw-title" tabindex="-1">' + crawlTitle(c) + '</h2>' + crawlXHTML() + '</div>';
-  const me =
-    c.kind === 'map' && navigator.geolocation
-      ? '<button type="button" class="add-link cw-me" onclick="crawlUseMe()">' + ic('locate') + ' Use my location</button>'
-      : '';
+  const sug = c.kind === 'me' || c.kind === 'map';
+  const member = !!(c.cand && c.cand.c);
+  const head = '<div class="cw-head"><h2 class="cw-title" tabindex="-1">' + crawlTitle(c) + '</h2>' + crawlHeadBtnsHTML(c) + '</div>';
+  const noLoc = sug && c.noLoc ? `<p class="cw-note cw-tip" role="status">${ic('info')}<span>We don’t know where you are, so this starts from the middle of the map.</span></p>` : '';
   if (!ids.length) {
     crawlPanel(
       'cw-plan',
       '<div class="cw-scroll">' +
         head +
-        '<p class="cw-sub">Not enough spots close together here. Try another part of the map.</p>' +
-        me +
+        '<p class="cw-sub">Not enough spots close together on the map yet.</p>' +
+        noLoc +
         '</div><div class="cw-foot"><button type="button" class="btn-gold cw-go" onclick="crawlClose()">Go to the map</button></div>',
     );
     crawlMapOff();
     return;
   }
   const legs = crawlLegs(ids, null);
-  const both = c.kind !== 'link' && c.plans[3] && c.plans[4];
-  const nBtns = both
-    ? '<div class="ci-chips cw-n" role="group" aria-label="How many spots">' +
-      [3, 4].map((n) => `<button type="button" class="ci-chip" aria-pressed="${c.n === n}" onclick="crawlSetN(${n})">${n} spots</button>`).join('') +
-      '</div>'
-    : '';
+  let nBtns = '';
+  if (sug) {
+    nBtns = crawlSugCtlHTML(c);
+    if (c.far)
+      nBtns += c.far.d
+        ? `<p class="cw-note cw-tip">${ic('info')}<span>${esc('The nearest crawl with ' + c.far.n + ' spots is ' + crawlFarText(c.far.d) + ' away.')} <button type="button" class="add-link cw-showit" id="cwShowIt" onclick="crawlShowIt()">Show it</button></span></p>`
+        : `<p class="cw-note cw-tip">${ic('info')}<span>${esc('No crawl with ' + c.far.n + ' spots on the map yet.')}</span></p>`;
+  }
+  const first = crawlSpot(ids[0]);
+  const dir =
+    sug && first && crawlD1(c) > CRAWL_FIRST_KM
+      ? `<a class="add-link cw-me cw-dir1" href="https://www.google.com/maps/dir/?api=1&destination=${first.lat},${first.lng}" target="_blank" rel="noopener">${ic('directions')} Directions to stop 1</a>`
+      : '';
+  const vis = member && c.cand.c.is_featured ? `<p class="cw-vis">${ic('featured')} Picked by Bác Hơi</p>` : '';
   const now = Date.now();
   const rows = ids
     .map((id, i) => {
       const s = crawlSpot(id);
       // What it is now (never when it opens on arrival: the app doesn't say when to go).
       const st = crawlState(s, 0, now);
-      const canSwap = c.kind !== 'link' ? crawlAlts(ids, i, x).length > 0 : crawlBad(st) && crawlAlts(ids, i, x).length > 0;
+      // A member's crawl is theirs: no Swap (Save makes your own copy).
+      const canSwap = member ? false : c.kind !== 'link' ? crawlAlts(ids, i, x).length > 0 : crawlBad(st) && crawlAlts(ids, i, x).length > 0;
       const name = esc(s ? spotTitle(s) : 'A spot');
       const walk = i > 0 ? `<li class="cw-walk"><span class="cw-dots" aria-hidden="true"></span>${crawlWalkText(legs[i])}</li>` : '';
       return (
@@ -10999,30 +11427,41 @@ function crawlShowPlan(focusSel) {
     })
     .join('');
   const ok = crawlWalkable(ids);
+  const another =
+    (sug || c.kind === 'area') && crawlNextOf(c)
+      ? '<button type="button" class="btn-line cw-another" id="cwAnother" onclick="crawlAnother()">Show another crawl</button>'
+      : '';
   crawlPanel(
     'cw-plan',
     '<div class="cw-scroll">' +
       head +
-      `<p class="cw-sub">${crawlLine(ids)}</p>` +
-      me +
+      `<p class="cw-sub">${sug ? crawlSugSubHTML(c, ids) : esc(crawlLine(ids))}</p>` +
+      vis +
+      dir +
+      noLoc +
       nBtns +
       `<ol class="cw-stops">${rows}</ol>` +
-      '</div><div class="cw-foot">' +
+      `</div><div class="cw-foot${another ? ' cw-foot2' : ''}">` +
+      another +
+      (another ? '<div class="cw-foot-row">' : '') +
       `<button type="button" class="btn-gold cw-go" id="cwStart" onclick="crawlStart()"${ok.length >= CRAWL_MIN ? '' : ' disabled'}>Start the crawl</button>` +
       `<button type="button" class="btn-line cw-save" onclick="crawlSaveAsk()">${ic('save')} Save</button>` +
       crawlShareBtnHTML() +
+      (another ? '</div>' : '') +
       '</div>',
     focusSel,
   );
-  crawlMapDraw(ids, { start: c.kind === 'me' ? c.start : null });
+  const pan = document.querySelector('#sidebarBody > .crawl-panel');
+  if (pan) pan.classList.toggle('cw-sug', sug);
+  // The map shows where you are too, when stop 1 is near.
+  crawlMapDraw(ids, { start: c.kind === 'me' && crawlD1(c) <= CRAWL_FIRST_KM ? c.start : null }, true);
+}
+// Beside the title: More (a member's crawl) and Close.
+function crawlHeadBtnsHTML() {
+  return crawlXHTML();
 }
 function crawlShareBtnHTML(which) {
   return `<button type="button" class="btn-line cw-share" onclick="crawlShare(${which ? `'${which}'` : ''})">${ic('share')} Share</button>`;
-}
-function crawlSetN(n) {
-  if (!_cw || !_cw.plans[n]) return;
-  _cw.n = n;
-  crawlShowPlan('.cw-n [aria-pressed="true"]');
 }
 function crawlSwap(i) {
   const c = _cw;
@@ -11077,8 +11516,9 @@ function crawlSpread() {
   _cwMarks.forEach((x, i) => x.m.setLatLng(ll[i]));
   if (_cwLine) _cwLine.setLatLngs(ll);
 }
-function crawlMapDraw(ids, o) {
-  crawlMapOff();
+// keepHere: Search here stays (the same suggestion, redrawn).
+function crawlMapDraw(ids, o, keepHere) {
+  crawlMapOff(keepHere);
   // The other pins step aside (hidden, not taken off: a spot opened from the
   // crawl still finds its own pin), and the places or Districts view goes.
   document.getElementById('map').classList.add('cw-map');
@@ -11123,7 +11563,8 @@ function crawlMapDraw(ids, o) {
   _cwFit = { pts, at: Date.now() };
   requestAnimationFrame(() => crawlFrame(pts));
 }
-function crawlMapOff() {
+function crawlMapOff(keepHere) {
+  if (!keepHere) crawlHereShow(false);
   if (_cwLayer) {
     _cwLayer.remove();
     _cwLayer = null;
@@ -11160,7 +11601,7 @@ function crawlFrame(pts) {
   let br = [40, 40];
   // Phones: the sheet's height once it has settled (it may still be growing or
   // shrinking from the view before): 62% of the screen, or as tall as the card.
-  const sheetH = sb.classList.contains('cwon') ? sb.offsetHeight : Math.round(innerHeight * 0.62);
+  const sheetH = sb.classList.contains('cwon') ? sb.offsetHeight : sb.classList.contains('cwsug') ? crawlSugSheetH() : Math.round(innerHeight * 0.62);
   if (isPhoneLayout()) br = [40, Math.max(40, mr.bottom - (innerHeight - sheetH) + 28)];
   else {
     const r = sb.getBoundingClientRect();
@@ -11184,7 +11625,12 @@ function crawlStart() {
   const c = _cw;
   const ids = c && c.plans[c.n];
   if (!ids || !ids.length) return;
-  crawlBegin(crawlWalkable(ids), { kind: c.kind, start: c.kind === 'me' ? c.start : null });
+  crawlBegin(crawlWalkable(ids), {
+    kind: c.kind,
+    // The walk to stop 1 counts from where you are only when it's near.
+    start: c.kind === 'me' && crawlD1(c) <= CRAWL_FIRST_KM ? c.start : null,
+    name: c.cand && c.cand.c ? c.cand.c.name : '',
+  });
 }
 function crawlStartSaved() {
   const c = _cwMine;
