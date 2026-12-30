@@ -1,0 +1,16 @@
+# Line endings: kept as LF in the repo and on every checkout, whatever
+# core.autocrlf says, so nothing shows as changed for line endings only.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.gif binary
+*.zip binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.pptx binary
+*.woff binary
+*.woff2 binary
