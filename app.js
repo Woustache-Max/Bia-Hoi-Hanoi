@@ -10050,7 +10050,10 @@ function crawlLoadPublic(again) {
       _cwFeatured = _cwPublic.filter((c) => c.is_featured);
       return _cwPublic;
     })
-    .catch(() => {
+    .catch((e) => {
+      // Refused for another reason than the database being out of reach: the
+      // same crawls in two steps, the lists and then their stops.
+      if (!dbDown(e)) return crawlLoadPublicApart(e);
       _cwPublic = _cwPublic || [];
       return crawlLoadFeatured().then(() => _cwPublic);
     });
@@ -10059,6 +10062,32 @@ function crawlLoadPublic(again) {
     if (_cwPublicP === p) _cwPublicP = null;
   });
   return p;
+}
+// The crawls others can see, read apart: the lists on their own, then their
+// stops 100 crawls at a time (each answer stays under the database's 1,000
+// rows). One warning in the console says it happened. If this fails too:
+// the picked ones only, as before.
+async function crawlLoadPublicApart(why) {
+  console.warn('Bia crawl: reading shared crawls in one request failed, reading them in two steps.', (why && (why.code || why.message)) || why);
+  try {
+    const { data, error } = await db
+      .from('lists')
+      .select('*')
+      .eq('kind', 'crawl')
+      .eq('is_public', true)
+      .order('created_at', { ascending: false })
+      .limit(1000);
+    if (error) throw error;
+    const rows = (data || []).filter((l) => l && l.kind === 'crawl' && l.is_public);
+    const out = [];
+    for (let i = 0; i < rows.length; i += 100) out.push(...(await crawlWithItems(rows.slice(i, i + 100))));
+    _cwPublic = out;
+    _cwFeatured = out.filter((c) => c.is_featured);
+    return _cwPublic;
+  } catch (e) {
+    _cwPublic = _cwPublic || [];
+    return crawlLoadFeatured().then(() => _cwPublic);
+  }
 }
 async function crawlLoadFeatured() {
   try {
