@@ -11690,3 +11690,30 @@ html.lay-desk:not(.side-hidden) .nodata-card {
   height: min(calc(100vh - 210px), max(62vh, 560px));
   height: min(calc(100dvh - 210px), max(62dvh, 560px));
 }
+/* A member's crawl: "Made by" opens their profile; More beside Close. */
+.cw-by {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.cw-by:focus-visible,
+.cw-more:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+}
+.cw-head-btns {
+  flex-shrink: 0;
+  display: flex;
+  gap: 8px;
+}
+.cw-title {
+  overflow-wrap: anywhere;
+}

@@ -6086,7 +6086,7 @@ function reportContent(type, id, label) {
   }
   window._reportReason = '';
   window._reportCtx = { type, id };
-  const titles = { review: 'review', photo: 'photo', reply: 'reply' };
+  const titles = { review: 'review', photo: 'photo', reply: 'reply', crawl: 'crawl' };
   // photos don't need the "wrong info" style reasons but the shared list is fine
   const reasons = REPORT_REASONS.filter(
     ([r]) => type === 'photo' || r !== 'Inappropriate photo',
@@ -6129,7 +6129,13 @@ async function submitContentReport() {
     p_details: details,
   });
   if (error) {
-    showToast('Could not send report: ' + error.message);
+    // A Bia crawl that's private now, or deleted: nothing left to report.
+    if (ctx.type === 'crawl' && /can.?t be found/i.test(error.message || '')) {
+      closeModal();
+      crawlReported(String(ctx.id), true);
+      return showToast(esc('This crawl isn’t shared any more, so there’s nothing to report.'), 4500);
+    }
+    showToast('Could not send report: ' + esc(dbDown(error) ? OFFLINE_MSG : error.message || 'please try again.'));
     if (btn) {
       btn.disabled = false;
       btn.textContent = 'Submit report';
@@ -6137,6 +6143,7 @@ async function submitContentReport() {
     return;
   }
   closeModal();
+  if (ctx.type === 'crawl') crawlReported(String(ctx.id));
   showToast(ic('success-full') + ' Report sent. Thanks, an admin will review it.');
 }
 
@@ -9373,6 +9380,9 @@ let _cwFresh = {}; // stop id -> when its state was last read again
 let _cwGone = new Set(); // stops the database no longer has
 let _myCrawls = null; // my saved crawls, newest first (null: not read yet)
 let _cwFeatured = null; // crawls picked by Bác Hơi
+let _cwPublic = null; // crawls others can see, with their stops (null: not read yet)
+let _cwPublicP = null; // ...being read
+const CRAWL_REP_KEY = 'bhCrawlRep'; // crawls reported on this phone: never suggested again
 let _cwDoneOn = {}; // my crawl id -> the last night it was completed ('2026-12-28')
 let _cwMine = null; // the saved crawl on screen
 let _cwPick = null; // Add a spot: { id } of the crawl a spot is being picked for
@@ -9646,9 +9656,32 @@ function crawlSeqNext(L, round, ids) {
   const o = crawlSeqFind(L, [ids]);
   return o ? { cand: o, again: true } : null;
 }
-// Members' crawls that can be suggested (none yet: see Part 2).
-function crawlMemberCands() {
-  return [];
+// Members' crawls that can be suggested, in order. Only ones that work: others
+// can see it, every stop still on the map, open for business and not marked
+// Hết bia now, no leg over 2 km, as many stops as asked for. Never my own
+// (they're under My crawls), one from someone I've blocked, or one I've
+// reported on this phone.
+function crawlMemberOk(c, n) {
+  if (!c || !c.is_public || c.ids.length !== n) return false;
+  if (cur && c.owner_id === cur.id) return false;
+  if (isBlocked(c.owner_id)) return false;
+  if (!c.ids.every((id) => crawlUsable(crawlSpot(id)))) return false;
+  return !crawlLegs(c.ids, null).some((k) => k > CRAWL_FAR_KM);
+}
+function crawlMemberCands(o) {
+  const rep = crawlReportedIds();
+  return (_cwPublic || [])
+    .filter((c) => !rep.includes(c.id) && crawlMemberOk(c, o.n))
+    .map((c) => crawlCand(c.ids, o, c.is_featured ? 'picked' : 'member', c))
+    .sort(crawlCandCmp);
+}
+function crawlReportedIds() {
+  try {
+    const a = JSON.parse(lsGet(CRAWL_REP_KEY) || '[]');
+    return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : [];
+  } catch (e) {
+    return [];
+  }
 }
 // Straight-line km from each stop to the next (and from the start, if given).
 function crawlLegs(ids, start) {
@@ -9989,6 +10022,44 @@ async function crawlLoadMine() {
     return null;
   }
 }
+// Crawls others can see, with their stops, in one request: only when Bia crawl
+// opens, never at the app's start (and not while the database can't be
+// reached). Picked by Bác Hơi comes from the same answer. If they can't be
+// read, the app's own suggestions still work.
+function crawlLoadPublic(again) {
+  if (_cwPublicP && !again) return _cwPublicP;
+  if (liveDown()) {
+    _cwPublic = _cwPublic || [];
+    _cwFeatured = _cwFeatured || [];
+    return Promise.resolve(_cwPublic);
+  }
+  const p = Promise.resolve(
+    db
+      .from('lists')
+      .select('id,name,owner_id,is_public,is_featured,created_at,kind,list_items(spot_id,position)')
+      .eq('kind', 'crawl')
+      .eq('is_public', true)
+      .order('created_at', { ascending: false })
+      .limit(1000),
+  )
+    .then(({ data, error }) => {
+      if (error) throw error;
+      _cwPublic = (data || [])
+        .filter((l) => l && l.kind === 'crawl' && l.is_public)
+        .map((l) => crawlFromRow(l, Array.isArray(l.list_items) ? l.list_items : []));
+      _cwFeatured = _cwPublic.filter((c) => c.is_featured);
+      return _cwPublic;
+    })
+    .catch(() => {
+      _cwPublic = _cwPublic || [];
+      return crawlLoadFeatured().then(() => _cwPublic);
+    });
+  _cwPublicP = p;
+  p.then(() => {
+    if (_cwPublicP === p) _cwPublicP = null;
+  });
+  return p;
+}
 async function crawlLoadFeatured() {
   try {
     const { data, error } = await db.from('lists').select('*').eq('is_featured', true).order('created_at', { ascending: false });
@@ -10068,7 +10139,7 @@ function crawlHome(focusSel) {
   crawlMapOff();
   crawlPanel('cw-home', crawlHomeHTML(), focusSel, 'crawls');
   const seq = ++_cwHomeSeq;
-  Promise.all([cur ? crawlLoadMine() : null, crawlLoadFeatured()]).then(() => {
+  Promise.all([cur ? crawlLoadMine() : null, crawlLoadPublic(true)]).then(() => {
     if (seq !== _cwHomeSeq || _cwView !== 'home' || !crawlShown('cw-home')) return;
     const a = document.activeElement;
     const keep = a && a.id ? '#' + a.id : null;
@@ -10135,17 +10206,27 @@ function crawlSuggest() {
 }
 // Near me or On the map (the two buttons at the top of a suggestion).
 function crawlMode(mode) {
-  if (mode === 'map') return crawlPlanFrom('map', crawlViewMiddle());
-  const me = crawlMeFresh();
-  if (me) return crawlPlanFrom('me', me);
+  // Members' crawls are read when Bia crawl opens; if that's still under way
+  // (or hasn't happened), it's waited for, a moment at most.
+  let pub = null;
+  if (_cwPublic === null || _cwPublicP) {
+    const pr = crawlLoadPublic();
+    // Offline it's settled at once (none): nothing to wait for.
+    if (_cwPublic === null || _cwPublicP) pub = pr;
+  }
+  const me = mode === 'me' ? crawlMeFresh() : null;
+  if (!pub && (mode === 'map' || me)) return crawlPlanFrom(mode, me || crawlViewMiddle());
   const seq = ++_cwAsk;
   _cw = { kind: 'wait' };
   _cwView = 'plan';
   crawlHereShow(false);
   crawlPanel('cw-plan', crawlWaitHTML());
-  crawlAskWhere().then((p) => {
+  const at = mode === 'map' ? Promise.resolve(crawlViewMiddle()) : me ? Promise.resolve(me) : crawlAskWhere();
+  const pubWait = pub ? Promise.race([pub, new Promise((r) => setTimeout(r, CRAWL_ASK_MS))]) : null;
+  Promise.all([at, pubWait]).then(([p]) => {
     if (seq !== _cwAsk || !_cw || _cw.kind !== 'wait' || _cwView !== 'plan') return;
-    if (p) crawlPlanFrom('me', p);
+    if (mode === 'map') crawlPlanFrom('map', p);
+    else if (p) crawlPlanFrom('me', p);
     else crawlPlanFrom('map', crawlViewMiddle(), { noLoc: true });
   });
 }
@@ -10790,6 +10871,9 @@ function crawlShowMine(focusSel) {
   }
   if (cur && cur.role === 'admin' && c.is_public)
     extra += `<button type="button" class="btn-line btn-sm cw-pickbtn" id="cwFeature" onclick="crawlFeature(${!c.is_featured})">${ic('featured-full')} ${c.is_featured ? 'Unpick' : 'Pick for Bác Hơi'}</button>`;
+  // Admins: hide someone else's crawl (private again, its owner keeps it).
+  if (cur && cur.role === 'admin' && c.is_public && !own)
+    extra += `<button type="button" class="btn-line btn-sm cw-pickbtn" id="cwHideIt" onclick="crawlAdminHide('${jsStr(c.id)}')">${ic('private')} Hide it</button>`;
   const canStart = ok.length >= CRAWL_MIN;
   const foot =
     `<div class="cw-foot"><button type="button" class="btn-gold cw-go" id="cwStart" onclick="crawlStartSaved()"${canStart ? '' : ' disabled'}>Start the crawl</button>` +
@@ -11059,7 +11143,7 @@ function crawlEditSheet() {
     '<div class="cw-sheet"><form class="cw-nameform" novalidate onsubmit="crawlEditSave();return false"><h2 class="cw-sheet-t">Your crawl</h2>' +
       '<label for="cwName" class="cw-label">Name</label>' +
       `<input id="cwName" class="cw-input" type="text" maxlength="${CRAWL_NAME_MAX}" value="${esc(c.name)}" autocomplete="off">` +
-      '<label class="cw-switch"><span class="cw-switch-t"><b>Others can see it</b><span>It shows on your profile.</span></span>' +
+      '<label class="cw-switch"><span class="cw-switch-t"><b>Others can see it</b><span>It shows on your profile, and people nearby may get it as a suggestion.</span></span>' +
       `<input type="checkbox" id="cwPublic" role="switch"${c.is_public ? ' checked' : ''}></label>` +
       '<div id="cwNameErr" class="auth-err" role="alert"></div>' +
       '<button type="submit" class="btn-gold cw-big" id="cwEditGo">Save</button>' +
@@ -11318,9 +11402,29 @@ function crawlSugSubHTML(c, ids) {
   out.push(esc(crawlLine(ids)));
   return out.join(' ');
 }
-// "Made by Lan." (a member's crawl; see below).
-function crawlByHTML() {
-  return '';
+// "Made by Lan." The name opens their profile. Not known yet: read once.
+function crawlByHTML(c) {
+  const p = profilesCache[c.owner_id];
+  if (!p || !p.name) crawlOwnerLoad(c.owner_id);
+  const name = p && p.name ? p.name : 'a member';
+  return `Made by <button type="button" class="cw-by" id="cwBy" onclick="showProfile('${jsStr(c.owner_id)}')">${esc(name)}</button>.`;
+}
+const _cwOwnerAsked = {};
+function crawlOwnerLoad(uid) {
+  if (!uid || _cwOwnerAsked[uid] || liveDown()) return;
+  _cwOwnerAsked[uid] = 1;
+  Promise.resolve(db.from('profiles').select('id,name,avatar_url').eq('id', uid).maybeSingle()).then(
+    (r) => {
+      const data = r && r.data;
+      if (!data) return;
+      profilesCache[uid] = Object.assign(profilesCache[uid] || {}, data);
+      if (_cwView === 'plan' && _cw && _cw.cand && _cw.cand.c && _cw.cand.c.owner_id === uid && crawlShown('cw-plan')) {
+        const a = document.activeElement;
+        crawlShowPlan(a && a.id ? '#' + a.id : null);
+      }
+    },
+    () => {},
+  );
 }
 // A stop's hours line in the plan, with "Do you know them?" when they're
 // unknown (or "Sent, thank you" once they've been sent).
@@ -11457,8 +11561,80 @@ function crawlShowPlan(focusSel) {
   crawlMapDraw(ids, { start: c.kind === 'me' && crawlD1(c) <= CRAWL_FIRST_KM ? c.start : null }, true);
 }
 // Beside the title: More (a member's crawl) and Close.
-function crawlHeadBtnsHTML() {
-  return crawlXHTML();
+function crawlHeadBtnsHTML(c) {
+  if (!(c && c.cand && c.cand.c)) return crawlXHTML();
+  return `<div class="cw-head-btns"><button type="button" class="hub-x cw-more" id="cwMore" onclick="crawlMore()" aria-label="More">${ic('more')}</button>${crawlXHTML()}</div>`;
+}
+// More: Report this crawl (and, for admins, Hide it).
+function crawlMore() {
+  const c = _cw && _cw.cand && _cw.cand.c;
+  if (!c) return;
+  const admin = cur && cur.role === 'admin';
+  crawlSheet(
+    '<div class="cw-sheet"><h2 class="cw-sheet-t">' +
+      esc(c.name) +
+      '</h2><div class="cw-opts">' +
+      `<button type="button" class="cw-card" id="cwReport" onclick="crawlReport()"><span class="cw-card-t"><b>Report this crawl</b><span class="cw-card-sub">Something wrong with it? Tell an admin.</span></span>${ic('report', 'cw-card-go')}</button>` +
+      (admin
+        ? `<button type="button" class="cw-card" id="cwHide" onclick="crawlAdminHide('${jsStr(c.id)}')"><span class="cw-card-t"><b>Hide it</b><span class="cw-card-sub">Its owner keeps it, as private.</span></span>${ic('private', 'cw-card-go')}</button>`
+        : '') +
+      '</div><button type="button" class="btn-line cw-big" onclick="closeModal()">Cancel</button></div>',
+  );
+}
+// Report this crawl: the same reasons as for a review. Signed out: sign in first.
+function crawlReport() {
+  const c = _cw && _cw.cand && _cw.cand.c;
+  if (!c) return;
+  reportContent('crawl', c.id, c.name); // in place of the More sheet
+}
+// A crawl reported here: never suggested again on this phone. gone: one that
+// can't be found any more (private now, or deleted). If it's on screen, the
+// suggestion is worked out again without it.
+function crawlReported(id, gone) {
+  const list = crawlReportedIds();
+  if (!gone && !list.includes(id)) lsSet(CRAWL_REP_KEY, JSON.stringify(list.concat([id]).slice(-500)));
+  if (gone) {
+    if (_cwPublic) _cwPublic = _cwPublic.filter((c) => c.id !== id);
+    if (_cwFeatured) _cwFeatured = _cwFeatured.filter((c) => c.id !== id);
+  }
+  const c = _cw;
+  if (!c || !c.seqs) return;
+  c.seqs = {};
+  if ((c.kind === 'me' || c.kind === 'map') && c.cand && c.cand.c && c.cand.c.id === id) {
+    crawlPickSize(c);
+    if (_cwView === 'plan' && crawlShown('cw-plan')) {
+      crawlShowPlan('.cw-title');
+      const sc = document.querySelector('#sidebarBody .cw-scroll');
+      if (sc) sc.scrollTop = 0;
+    }
+  }
+}
+// Admins: Hide it. The crawl is private again and no longer picked; its owner
+// keeps it. The database answers 'ok', 'not allowed' or 'not found'.
+async function crawlHideCall(id) {
+  try {
+    const { data, error } = await db.rpc('admin_hide_crawl', { p_list_id: id });
+    if (error) return dbDown(error) ? 'offline' : 'error';
+    return typeof data === 'string' ? data : 'error';
+  } catch (e) {
+    return 'offline';
+  }
+}
+const CRAWL_HIDE_MSG = {
+  'not allowed': 'Only admins can do that.',
+  'not found': 'This crawl can’t be found. It may have been deleted.',
+  offline: OFFLINE_MSG,
+  error: "Couldn't hide it. Please try again.",
+};
+async function crawlAdminHide(id) {
+  if (!cur || cur.role !== 'admin' || offlineBlock()) return;
+  const r = await crawlHideCall(id);
+  if (r !== 'ok') return showToast(esc(CRAWL_HIDE_MSG[r] || CRAWL_HIDE_MSG.error), 4500);
+  if (document.querySelector('#modal .cw-sheet')) closeModal();
+  crawlReported(id, true);
+  showToast(ic('private-full') + ' Hidden. Its owner keeps it, as private.', 4000);
+  if (_cwView === 'mine' && _cwMine && _cwMine.id === id && !crawlIsMine(_cwMine)) crawlHome();
+  return true;
 }
 function crawlShareBtnHTML(which) {
   return `<button type="button" class="btn-line cw-share" onclick="crawlShare(${which ? `'${which}'` : ''})">${ic('share')} Share</button>`;
@@ -20712,6 +20888,16 @@ function contentReportsHTML(list) {
   };
   const rows = list
     .map((rp) => {
+      // A Bia crawl: its name, Hide it (private again; its owner keeps it) and Dismiss.
+      if (rp.content_type === 'crawl')
+        return `<tr data-report="${esc(String(rp.id))}">
+        <td><div style="font-weight:700;font-size:12px;margin-bottom:3px">${ic('directions')} Bia crawl</div><div style="font-size:12px;max-width:230px;font-weight:700;overflow-wrap:anywhere">${esc((rp.preview || '').slice(0, 160)) || '<i>(no name)</i>'}</div><div style="font-size:11px;color:var(--muted)">by ${esc(rp.author_name || 'User')}</div></td>
+        <td style="font-size:12px"><b>${esc(rp.reason)}</b>${rp.details ? `<div style="color:var(--muted)">${esc(rp.details)}</div>` : ''}<div style="color:var(--muted);font-size:11px;margin-top:3px">by ${esc(rp.reporter_name || 'User')} · ${esc((rp.created_at || '').slice(0, 10))}</div></td>
+        <td style="white-space:nowrap">
+          <button class="btn-line btn-sm" onclick="adminHideReportedCrawl(${+rp.id})">${ic('private')} Hide it</button><br style="margin:3px 0">
+          <button class="btn-line btn-sm" style="margin-top:4px" onclick="adminDismissContentReport(${+rp.id})">${ic('confirm')} Dismiss</button>
+        </td>
+      </tr>`;
       const isPhoto = rp.content_type === 'photo';
       const prevUrl = esc(storageUrl(rp.preview));
       const prev = isPhoto
@@ -20730,7 +20916,21 @@ function contentReportsHTML(list) {
       </tr>`;
     })
     .join('');
-  return `<div class="form-sec-title" style="margin:16px 0 8px">${ic('report')} Reported reviews, photos &amp; replies (${list.length})</div><table class="admin-table"><tr><th>Content</th><th>Report</th><th>Actions</th></tr>${rows}</table>`;
+  return `<div class="form-sec-title" style="margin:16px 0 8px">${ic('report')} Reported reviews, photos, replies &amp; crawls (${list.length})</div><table class="admin-table"><tr><th>Content</th><th>Report</th><th>Actions</th></tr>${rows}</table>`;
+}
+// Hide it, from a crawl's report: every open report on it is then done.
+async function adminHideReportedCrawl(id) {
+  const rp = (adminData.contentReports || []).find((r) => r.id === id);
+  if (!rp || offlineBlock()) return;
+  const r = await crawlHideCall(String(rp.content_id));
+  if (r !== 'ok') return showToast(esc(CRAWL_HIDE_MSG[r] || CRAWL_HIDE_MSG.error), 5000);
+  await Promise.resolve(
+    db.from('content_reports').update({ status: 'actioned' }).eq('content_type', 'crawl').eq('content_id', rp.content_id),
+  ).catch(() => {});
+  adminData.contentReports = (adminData.contentReports || []).filter((x) => !(x.content_type === 'crawl' && x.content_id === rp.content_id));
+  crawlReported(String(rp.content_id), true);
+  showToast(ic('private-full') + ' Hidden. Its owner keeps it, as private.', 4000);
+  renderAdmin('reports');
 }
 async function adminDismissContentReport(id) {
   const { error } = await db
