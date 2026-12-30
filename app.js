@@ -3382,7 +3382,11 @@ function listOrder(list, origin, place) {
   } else if (srch && srch.mode === 'all') {
     const pos = new Map(list.map((s, i) => [s, i]));
     const t = (s) => (srch.tier.has(s) ? srch.tier.get(s) : 9);
-    list = list.slice().sort((a, b) => t(a) - t(b) || pos.get(a) - pos.get(b));
+    // On a computer, equal matches go nearest to the middle of the map first
+    // (with Near me or a picked place the list is by distance already).
+    const mid = !origin && !isPhoneLayout() ? map.getCenter() : null;
+    const d = mid ? new Map(list.map((s) => [s, dist(mid.lat, mid.lng, s.lat, s.lng)])) : null;
+    list = list.slice().sort((a, b) => t(a) - t(b) || (d ? d.get(a) - d.get(b) : 0) || pos.get(a) - pos.get(b));
     dividerAt = farDividerAt = -1;
   }
   // Open now: spots with confirmed hours first, then those without, labelled.
@@ -3441,9 +3445,11 @@ function drawListBody() {
     : '';
   // Search tab: chips and recent searches on top, Places after the spots. When
   // no spot matches every word typed (closest matches, or none), Places go first.
+  // Computers: Places always after the spots, as under the map's Search box.
   const sxMode = searchModeOn();
-  const placesSec = sxMode && searching ? '<div id="placesSec">' + placesHTML() + '</div>' : '';
-  const placesFirst = !!placesSec && (!list.length || !!(window._search && window._search.mode !== 'all'));
+  const desk = !isPhoneLayout();
+  const placesSec = (sxMode || desk) && searching ? '<div id="placesSec">' + placesHTML() + '</div>' : '';
+  const placesFirst = sxMode && !!placesSec && (!list.length || !!(window._search && window._search.mode !== 'all'));
   const pre = whereChipHTML('list') + (sxMode ? searchExtrasHTML(q) : '') + (placesFirst ? placesSec : '');
   const post = placesFirst ? '' : placesSec;
   if (_where && !whereHasSpots()) {
@@ -3481,14 +3487,18 @@ function drawListBody() {
   const _wk = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const _new = spots.filter((s) => s.createdAt && s.createdAt > _wk);
   const _newSec = '';
-  // What heads the list: where distances count from, the search count, or the sort chips.
+  // What heads the list: where distances count from, the search count, or the
+  // sort chips. On a computer a search says so: 23 spots for “bia hoi”.
+  const distNote = `<div class="dist-note">${ic('nearme-full')} Sorted by distance from you</div>`;
   const listHead = place
     ? `<div class="place-head">${ic('pin-full')}<span>Nearest to <b>${esc(place.title)}</b></span><button type="button" class="place-head-x" onclick="placeClear()" aria-label="Back to all spots">${ic('close')}</button></div>`
-    : origin
-      ? `<div class="dist-note">${ic('nearme-full')} Sorted by distance from you</div>`
-      : sxMode && searching
-        ? `<div class="sx-sec"><span>${list.length} spot${list.length === 1 ? '' : 's'}</span></div>`
-        : sortBarHTML(false);
+    : desk && searching
+      ? `<div class="search-head">${list.length} spot${list.length === 1 ? '' : 's'} for “${esc(q)}”</div>` + (origin ? distNote : '')
+      : origin
+        ? distNote
+        : sxMode && searching
+          ? `<div class="sx-sec"><span>${list.length} spot${list.length === 1 ? '' : 's'}</span></div>`
+          : sortBarHTML(false);
   body.innerHTML =
     pre +
     listHead +
@@ -7543,15 +7553,21 @@ const HIGHWAY_POINTS = new Set(['bus_stop', 'platform', 'crossing', 'traffic_sig
 const VENUE_TYPES = new Set(['bar', 'pub', 'biergarten', 'restaurant', 'cafe']);
 // Places in Vietnam from Photon, near `c` (the map, or Hanoi). Results are cached,
 // so the Search tab and "Where is it?" share one lookup for the same words.
-// many: up to 40 results instead of 6, for a link's address (addrPlace).
+// many: up to 40 results instead of 6, for a link's address (addrPlace); a
+// number: up to that many (Search's "Show more"). The list's `full` is true
+// when Photon sent as many as asked for, so there may be more.
 async function photonPlaces(q, c, signal, many) {
-  const key = q.toLowerCase() + '|' + c.lat.toFixed(1) + ',' + c.lng.toFixed(1) + (many ? '|many' : '');
+  const limit = many === true ? 40 : many || 8;
+  const keep = many === true ? 40 : many || 6;
+  const key = q.toLowerCase() + '|' + c.lat.toFixed(1) + ',' + c.lng.toFixed(1) + (many ? '|many' + limit : '');
   const hit = _whereCache.get(key);
   if (hit) return hit;
   const url =
     'https://photon.komoot.io/api/?q=' +
     encodeURIComponent(q) +
-    (many ? '&limit=40&lat=' : '&limit=8&lat=') +
+    '&limit=' +
+    limit +
+    '&lat=' +
     c.lat.toFixed(4) +
     '&lon=' +
     c.lng.toFixed(4) +
@@ -7560,9 +7576,9 @@ async function photonPlaces(q, c, signal, many) {
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json();
-  const items = (j.features || [])
-    .filter((f) => (f.properties || {}).countrycode === 'VN')
-    .slice(0, many ? 40 : 6)
+  const inVN = (j.features || []).filter((f) => (f.properties || {}).countrycode === 'VN');
+  const items = inVN
+    .slice(0, keep)
     .map((f) => {
       const p = f.properties;
       const [lng, lat] = f.geometry.coordinates;
@@ -7591,6 +7607,7 @@ async function photonPlaces(q, c, signal, many) {
         areas,
       };
     });
+  items.full = (j.features || []).length >= limit || inVN.length > keep;
   _whereCache.set(key, items);
   return items;
 }
@@ -16226,21 +16243,41 @@ function searchLinkRetry() {
 }
 /* Places: Photon as you type (300 ms after typing stops, from 3 characters, older
    requests cancelled, results cached), biased to the map, or Hanoi when the map
-   is elsewhere. Nominatim only on Enter when Photon finds nothing. */
+   is elsewhere. Nominatim only on Enter when Photon finds nothing. Up to 3 are
+   listed; "Show more" lists up to 10, and only then asks Photon once more, for a
+   longer list, when its first answer was full (placesMoreLoad). Best matches
+   first, then the nearest (placesOrder). Phones list them in the Search tab,
+   computers in the panel and under the map's Search box. */
 const PLACES_MAX = 3;
+const PLACES_MORE = 10;
+const PLACES_MORE_ASK = 24; // asked of Photon for "Show more", before ours are left out
 const HANOI_CENTER = { lat: 21.0285, lng: 105.8542 };
-let _places = { q: '', items: [], state: '', wide: false },
+let _places = { q: '', items: [], state: '', wide: false, full: false },
   _placesTimer = null,
-  _placesCtl = null;
+  _placesCtl = null,
+  // The longer list for "Show more": { q, state: 'loading' | 'ok' | 'error', items }.
+  _placesMore = { q: '', state: '', items: [] },
+  _placesMoreCtl = null,
+  // The words whose places the panel lists in full ("Show more places").
+  _placesGrown = '',
+  // The places the panel lists, in order (placePick and venuePick go by number).
+  _placesPanel = [],
+  // The words whose new places the keyboard goes on to when they arrive.
+  _placesFocusNew = '';
 function placesBias() {
   const c = map.getCenter();
   return inVietnam(c.lat, c.lng) ? c : HANOI_CENTER;
 }
+function placesOn() {
+  return searchModeOn() || !isPhoneLayout();
+}
 function placesSchedule(q) {
   clearTimeout(_placesTimer);
   if (_placesCtl) _placesCtl.abort();
-  if (!(searchModeOn() || msOn()) || q.length < 3 || /^https?:\/\//i.test(q) || hasMapLink(q)) {
-    _places = { q: '', items: [], state: '', wide: false };
+  if (_placesMore.q !== q) placesMoreReset();
+  if (_placesGrown !== q) _placesGrown = '';
+  if (!placesOn() || q.length < 3 || /^https?:\/\//i.test(q) || hasMapLink(q)) {
+    _places = { q: '', items: [], state: '', wide: false, full: false };
     placesPaint();
     return;
   }
@@ -16255,7 +16292,7 @@ async function placesLookup(q) {
     if (searchQuery() !== q) return;
     const items = await placesKeep(found);
     if (searchQuery() !== q) return;
-    placesSet(q, items.slice(0, PLACES_MAX), items.length ? 'ok' : 'none');
+    placesSet(q, items, items.length ? 'ok' : 'none', found.full);
   } catch (e) {
     if (e.name === 'AbortError') return;
     placesSet(q, [], 'error');
@@ -16269,10 +16306,89 @@ async function placesWide(q) {
     if (searchQuery() !== q) return;
     const items = await placesKeep(found);
     if (searchQuery() !== q) return;
-    placesSet(q, items.slice(0, PLACES_MAX), items.length ? 'ok' : 'none');
+    placesSet(q, items, items.length ? 'ok' : 'none');
   } catch (e) {
     placesSet(q, [], 'error');
   }
+}
+// "Show more": one more request, for a longer list, when the first was full.
+// Whatever is listed stays while it loads.
+async function placesMoreLoad(q) {
+  if (_places.q !== q || _places.state !== 'ok' || !_places.full) return;
+  if (_placesMore.q === q && (_placesMore.state === 'loading' || _placesMore.state === 'ok')) return;
+  if (_placesMoreCtl) _placesMoreCtl.abort();
+  const ctl = (_placesMoreCtl = new AbortController());
+  _placesMore = { q, state: 'loading', items: [] };
+  placesPaint();
+  try {
+    if (!navigator.onLine) throw new Error('offline');
+    const found = await photonPlaces(q, placesBias(), ctl.signal, PLACES_MORE_ASK);
+    const items = await placesKeep(found);
+    if (_placesMoreCtl !== ctl) return;
+    _placesMore = { q, state: 'ok', items };
+  } catch (e) {
+    if (_placesMoreCtl !== ctl) return;
+    _placesMore = { q, state: 'error', items: [] };
+  }
+  _placesMoreCtl = null;
+  placesPaint();
+}
+function placesMoreReset() {
+  const ctl = _placesMoreCtl;
+  _placesMoreCtl = null;
+  if (ctl) ctl.abort();
+  _placesMore = { q: '', state: '', items: [] };
+}
+// More places than the short list shows are certainly there.
+function placesHasMore(q) {
+  return _places.q === q && _places.state === 'ok' && _places.items.length > PLACES_MAX;
+}
+// The longer list's request, while it's loading or after it failed.
+function placesMoreState(q) {
+  return _places.full && _placesMore.q === q ? _placesMore.state : '';
+}
+// Distances in a search count from a picked place, else from you (Near me on),
+// else from the middle of the map.
+function searchOrigin() {
+  const p = window._placeOrigin;
+  if (p) return [p.lat, p.lng];
+  if (window._me) return window._me;
+  const c = map.getCenter();
+  return [c.lat, c.lng];
+}
+// Computers: best matches first (the spots' matcher, on the name and the line
+// under it); among equal matches the nearest first, then Photon's own order.
+// Phones keep Photon's order, as their spots keep theirs.
+function placesOrder(items, q) {
+  if (isPhoneLayout()) return items.slice();
+  const r = searchRank(items, q, (it) => [
+    ['title', it.title],
+    ['text', it.sub || ''],
+  ]);
+  const tier = (it) => (r.tier.has(it) ? r.tier.get(it) : 9);
+  const o = searchOrigin();
+  const d = new Map(items.map((it) => [it, dist(o[0], o[1], it.lat, it.lng)]));
+  const pos = new Map(items.map((it, i) => [it, i]));
+  return items.slice().sort((a, b) => tier(a) - tier(b) || d.get(a) - d.get(b) || pos.get(a) - pos.get(b));
+}
+// The places to list for these words: up to 3, or up to 10 (long). A longer
+// list keeps the first 3 where they were, so nothing moves when it grows.
+function placesShown(q, long) {
+  if (_places.q !== q || _places.state !== 'ok') return [];
+  const first = placesOrder(_places.items, q);
+  const short = first.slice(0, PLACES_MAX);
+  if (!long) return short;
+  const more = !_places.full
+    ? first
+    : _placesMore.q === q && _placesMore.state === 'ok'
+      ? _placesMore.items
+      : [];
+  const same = (a, b) => a.title === b.title && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5;
+  const rest = placesOrder(
+    more.filter((x) => !short.some((y) => same(x, y))),
+    q,
+  );
+  return short.concat(rest).slice(0, PLACES_MORE);
 }
 /* Bars and cafes from the map data that are already on Bác Hơi are left out:
    a spot of ours within about 50 m, or one "Is it one of these?" would offer
@@ -16300,46 +16416,103 @@ function venueKnown(it) {
     (s) => km(s) <= 0.1 || (!!key && km(s) <= 1 && (' ' + searchFold(s.address || '') + ' ').includes(' ' + key + ' ')),
   );
 }
-function placesSet(q, items, state) {
+function placesSet(q, items, state, full) {
   const wide = _places.q === q && _places.wide;
-  _places = { q, items, state, wide };
+  _places = { q, items, state, wide, full: !!full };
   placesPaint();
 }
 function placesReset() {
   clearTimeout(_placesTimer);
   if (_placesCtl) _placesCtl.abort();
-  _places = { q: '', items: [], state: '', wide: false };
+  placesMoreReset();
+  _placesGrown = '';
+  _placesFocusNew = '';
+  _places = { q: '', items: [], state: '', wide: false, full: false };
 }
 function placesPaint() {
   const el = document.getElementById('placesSec');
-  if (el) el.innerHTML = placesHTML();
+  if (el) {
+    // The keyboard stays on the place it was on (the first 3 keep their place),
+    // or goes on to the first new one when "Show more places" was waiting for them.
+    const act = document.activeElement;
+    const n = act && el.contains(act) && act.dataset ? act.dataset.n : null;
+    el.innerHTML = placesHTML();
+    const q = searchQuery();
+    let to = n != null ? el.querySelector('.place-row[data-n="' + n + '"]') : null;
+    if (_placesFocusNew && placesMoreState(q) !== 'loading') {
+      if (to && _placesFocusNew === q) to = el.querySelector('.place-row[data-n="' + PLACES_MAX + '"]') || to;
+      _placesFocusNew = '';
+    }
+    if (to) to.focus({ preventScroll: true });
+  }
   msRefresh();
 }
 function placesHTML() {
   const q = searchQuery();
-  if (!searchModeOn() || !q || _places.q !== q || !_places.state) return '';
+  _placesPanel = [];
+  if (!placesOn() || !q || _places.q !== q || !_places.state) return '';
+  // Computers name the groups as the map's Search box does, with how many.
+  const desk = !isPhoneLayout();
   const head = '<div class="sx-sec"><span>Places</span></div>';
   const note = (t) => head + '<div class="places-note">' + t + '</div>';
   if (_places.state === 'offline') return note('Place search needs an internet connection.');
   if (_places.state === 'error') return note("Place search isn't working right now.");
   if (_places.state === 'wide') return note('Searching more widely…');
-  if (_places.state === 'none')
+  if (_places.state === 'none') {
+    // Computers say nothing under spots that were found, as under the map's Search box.
+    const srch = window._search;
+    if (desk && srch && srch.mode !== 'none' && srch.list.length) return '';
     return note(_places.wide ? 'No places found.' : 'No places found. Press Enter to search more widely.');
+  }
+  const long = _placesGrown === q;
+  const shown = placesShown(q, long);
+  _placesPanel = shown;
   const row = (it, i) =>
     it.venue
-      ? `<button type="button" class="place-row" onclick="venuePick(${i})"><span class="place-ic">${ic('addspot')}</span><span class="place-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span><span class="place-side">Add it</span></button>`
-      : `<button type="button" class="place-row" onclick="placePick(${i})"><span class="place-ic">${ic('pin')}</span><span class="place-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span></button>`;
-  const all = _places.items.map(row);
-  const plain = all.filter((h, i) => !_places.items[i].venue);
-  const venues = all.filter((h, i) => _places.items[i].venue);
+      ? `<button type="button" class="place-row" data-n="${i}" onclick="venuePick(${i})"><span class="place-ic">${ic('addspot')}</span><span class="place-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span><span class="place-side">Add it</span></button>`
+      : `<button type="button" class="place-row" data-n="${i}" onclick="placePick(${i})"><span class="place-ic">${ic('pin')}</span><span class="place-txt"><b>${esc(it.title)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span></button>`;
+  const plain = [],
+    venues = [];
+  shown.forEach((it, i) => (it.venue ? venues : plain).push(row(it, i)));
+  const sec = (t, n) => `<div class="sx-sec"><span>${t}${desk ? ' (' + n + ')' : ''}</span></div>`;
+  const st = long ? placesMoreState(q) : '';
   return (
-    (plain.length ? head + plain.join('') : '') +
-    (venues.length ? '<div class="sx-sec"><span>Not on Bác Hơi yet</span></div>' + venues.join('') : '') +
+    (plain.length ? sec(desk ? 'Places on the map' : 'Places', plain.length) + plain.join('') : '') +
+    (venues.length ? sec('Not on Bác Hơi yet', venues.length) + venues.join('') : '') +
+    (st === 'loading'
+      ? '<div class="places-note places-more-note">' + ic('wait', 'ic-spin') + ' <span>Looking for more places…</span></div>'
+      : st === 'error'
+        ? '<div class="places-note places-more-note"><span>Couldn&#39;t load more places.</span></div>'
+        : '') +
+    (!long && placesHasMore(q)
+      ? `<button type="button" class="places-more" onclick="placesGrow()">Show more places ${ic('down')}</button>`
+      : '') +
     '<div class="places-credit">© OpenStreetMap contributors</div>'
   );
 }
+// The panel's (or the Search tab's) "Show more places": the list grows in place.
+function placesGrow() {
+  const q = searchQuery();
+  if (!placesHasMore(q)) return;
+  const el = document.getElementById('placesSec');
+  const keys = !!el && el.contains(document.activeElement);
+  _placesGrown = q;
+  placesPaint();
+  placesMoreLoad(q);
+  // The button has gone: the keyboard goes on to the first new place, or to the
+  // last one until the new ones come (placesPaint then moves it on).
+  if (keys && el) {
+    const rows = [...el.querySelectorAll('.place-row')];
+    const next = rows.find((r) => +r.dataset.n >= PLACES_MAX) || rows[rows.length - 1];
+    if (next) next.focus({ preventScroll: true });
+    if (next) next.scrollIntoView({ block: 'nearest' });
+    if (placesMoreState(q) === 'loading') _placesFocusNew = q;
+  }
+}
 function placePick(i) {
-  const it = _places.items[i];
+  placeGo(_placesPanel[i]);
+}
+function placeGo(it) {
   if (!it) return;
   addRecentSearch(searchQuery());
   const box = document.getElementById('searchBox');
@@ -16398,7 +16571,9 @@ function placeClear(noRender) {
    nothing here says the place is open or worth a visit. */
 let _np = null;
 function venuePick(i, keys) {
-  const it = _places.items[i];
+  venueGo(_placesPanel[i], keys);
+}
+function venueGo(it, keys) {
   if (!it || !it.venue) return;
   addRecentSearch(searchQuery());
   const box = document.getElementById('searchBox');
@@ -16491,14 +16666,20 @@ function npAdd() {
    the top of the panel). The box is a mirror of the panel's #searchBox: typing
    here fills that box and runs its search (onSearch, visibleSpots, listOrder,
    the Places lookup and the map-link code), so both always hold the same words.
-   Results drop down: up to 5 spots, up to 3 places, then "Open the full list".
+   Results drop down: up to 5 spots and up to 3 places, then "Show more
+   results" when there's more: the same list grows in place (up to 20 spots
+   and 10 places) and scrolls; the panel stays hidden. Closing it or typing
+   goes back to the short list.
    A spot opens the panel on it; a place moves the map and the panel stays
    closed. A picked place then shows in the box (the panel's "Nearest to"),
    and the box's x or Escape removes it. Hidden while a pin is being placed (CSS). */
 const MS_SPOTS = 5;
+const MS_SPOTS_MORE = 20;
 let _msOpen = false,
+  _msMore = '', // the words the longer list is showing for
   _msItems = [],
   _msActive = -1,
+  _msFocusNew = null, // grown with the keyboard: the rows before, until the new places come
   _msPaintT = null,
   _msLiveT = null;
 function msOn() {
@@ -16542,6 +16723,7 @@ function msInput() {
   const clr = document.getElementById('msClear');
   if (clr) clr.hidden = !box.value;
   _msOpen = !!box.value.trim();
+  _msMore = '';
   _msActive = -1;
   if (_msOpen) msPaintSoon();
   else msClose();
@@ -16575,6 +16757,8 @@ function msClear() {
 }
 function msClose() {
   _msOpen = false;
+  _msMore = '';
+  _msFocusNew = null;
   _msItems = [];
   _msActive = -1;
   const drop = document.getElementById('msDrop');
@@ -16596,12 +16780,20 @@ function msPaintSoon() {
 function msRefresh() {
   if (_msOpen && msOn()) msPaint();
 }
+// A row's lasting name, so the keyboard's choice stays on it when the list redraws.
+function msKeyOf(x) {
+  if (!x) return '';
+  if (x.kind === 'spot') return 'spot:' + x.id;
+  if (x.it) return x.kind + ':' + x.it.title + '|' + x.it.lat + '|' + x.it.lng;
+  return x.kind;
+}
 function msPaint() {
   clearTimeout(_msPaintT);
   const drop = document.getElementById('msDrop');
   const box = document.getElementById('msBox');
   const q = searchQuery();
   if (!drop || !box || !_msOpen || !q || !msOn()) return msClose();
+  const was = msKeyOf(_msItems[_msActive]);
   _msItems = [];
   let h = '';
   let say = '';
@@ -16631,15 +16823,17 @@ function msPaint() {
     const origin = place ? [place.lat, place.lng] : window._me || null;
     const found = listOrder(visibleSpots(), origin, place).list;
     const closest = !!(window._search && window._search.mode === 'closest');
-    const spotsHere = found.slice(0, MS_SPOTS);
-    const places = _places.q === q && _places.state === 'ok' ? _places.items : [];
+    const more = _msMore === q;
+    const spotsHere = found.slice(0, more ? MS_SPOTS_MORE : MS_SPOTS);
+    const places = placesShown(q, more);
+    const moreSt = more ? placesMoreState(q) : '';
+    const canGrow = !more && (found.length > MS_SPOTS || placesHasMore(q));
     const placesWait = q.length >= 3 && (_places.q !== q || !_places.state || _places.state === 'wide');
-    const plain = [],
-      venues = [];
-    places.forEach((it, i) => (it.venue ? venues : plain).push({ it, i }));
+    const plain = places.filter((it) => !it.venue),
+      venues = places.filter((it) => it.venue);
     spotsHere.forEach((s) => _msItems.push({ kind: 'spot', id: s.id }));
-    plain.forEach((x) => _msItems.push({ kind: 'place', i: x.i }));
-    venues.forEach((x) => _msItems.push({ kind: 'venue', i: x.i }));
+    plain.forEach((it) => _msItems.push({ kind: 'place', it }));
+    venues.forEach((it) => _msItems.push({ kind: 'venue', it }));
     const row = (n, icon, title, sub, side) =>
       `<div class="ms-opt" role="option" id="msOpt${n}" aria-selected="false" data-i="${n}" onmousedown="event.preventDefault()" onclick="msPick(${n})">` +
       `<span class="ms-ic">${ic(icon)}</span><span class="ms-txt"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</span>` +
@@ -16649,7 +16843,7 @@ function msPaint() {
     if (spotsHere.length) {
       h +=
         '<div role="group" aria-label="' + (closest ? 'Closest matches' : 'Spots') + '">' +
-        (closest ? '<div class="ms-sec" aria-hidden="true">Closest matches</div>' : '') +
+        (closest ? '<div class="ms-sec" aria-hidden="true">Closest matches (' + spotsHere.length + ')</div>' : '') +
         spotsHere
           .map((s) =>
             row(
@@ -16665,24 +16859,37 @@ function msPaint() {
     }
     if (plain.length) {
       h +=
-        '<div role="group" aria-labelledby="msPlacesHd"><div class="ms-sec" id="msPlacesHd">Places on the map</div>' +
-        plain.map(({ it }) => row(n++, 'pin', esc(it.title), it.sub ? esc(it.sub) : '', 'Move the map here')).join('') +
+        '<div role="group" aria-labelledby="msPlacesHd"><div class="ms-sec" id="msPlacesHd">Places on the map (' + plain.length + ')</div>' +
+        plain.map((it) => row(n++, 'pin', esc(it.title), it.sub ? esc(it.sub) : '', 'Move the map here')).join('') +
         '</div>';
     }
     if (venues.length) {
       h +=
-        '<div role="group" aria-labelledby="msNewHd"><div class="ms-sec" id="msNewHd">Not on Bác Hơi yet</div>' +
-        venues.map(({ it }) => row(n++, 'addspot', esc(it.title), it.sub ? esc(it.sub) : '', 'Add it')).join('') +
+        '<div role="group" aria-labelledby="msNewHd"><div class="ms-sec" id="msNewHd">Not on Bác Hơi yet (' + venues.length + ')</div>' +
+        venues.map((it) => row(n++, 'addspot', esc(it.title), it.sub ? esc(it.sub) : '', 'Add it')).join('') +
         '</div>';
     }
     if (n) {
-      _msItems.push({ kind: 'all' });
-      h +=
-        `<div class="ms-opt ms-all" role="option" id="msOpt${n}" aria-selected="false" data-i="${n}" onmousedown="event.preventDefault()" onclick="msPick(${n})">Open the full list ${ic('next')}</div>`;
-      say =
-        [spotsHere.length && found.length + ' spot' + (found.length === 1 ? '' : 's'), places.length && places.length + ' place' + (places.length === 1 ? '' : 's')]
-          .filter(Boolean)
-          .join(' and ') + ' found. Use the arrow keys to choose.';
+      if (places.length) h += '<div class="ms-credit">© OpenStreetMap contributors</div>';
+      if (moreSt === 'loading')
+        h += '<div class="ms-note ms-more-note">' + ic('wait', 'ic-spin') + ' <span>Looking for more places…</span></div>';
+      else if (moreSt === 'error') h += '<div class="ms-note ms-more-note"><span>Couldn&#39;t load more places.</span></div>';
+      if (canGrow) {
+        _msItems.push({ kind: 'more' });
+        h += `<div class="ms-opt ms-all" role="option" id="msOpt${n}" aria-selected="false" data-i="${n}" onmousedown="event.preventDefault()" onclick="msPick(${n})">Show more results ${ic('down')}</div>`;
+      }
+      const count = (a, b) =>
+        [a && a + ' spot' + (a === 1 ? '' : 's'), b && b + ' place' + (b === 1 ? '' : 's')].filter(Boolean).join(' and ');
+      say = more
+        ? 'Showing ' +
+          count(spotsHere.length, places.length) +
+          '.' +
+          (moreSt === 'loading'
+            ? ' Looking for more places…'
+            : moreSt === 'error'
+              ? " Couldn't load more places."
+              : ' Use the arrow keys to choose.')
+        : count(spotsHere.length && found.length, places.length) + ' found. Use the arrow keys to choose.';
     } else if (placesWait) {
       h = '<div class="ms-note">' + ic('wait', 'ic-spin') + ' <span>Looking for places…</span></div>';
     } else {
@@ -16691,9 +16898,18 @@ function msPaint() {
       h = '<div class="ms-note"><span>' + say + '</span></div>';
     }
   }
-  if (_msActive >= _msItems.length) _msActive = -1;
+  _msActive = was ? _msItems.findIndex((x) => msKeyOf(x) === was) : -1;
+  // Grown with the keyboard while the new places were on their way: once they
+  // come, the keyboard goes on to the first of them (if it hasn't moved).
+  if (_msFocusNew && !(_msMore === q && placesMoreState(q) === 'loading')) {
+    const fresh = _msItems.findIndex((x) => x.kind !== 'more' && !_msFocusNew.before.has(msKeyOf(x)));
+    if (fresh >= 0 && was === _msFocusNew.at) _msActive = fresh;
+    _msFocusNew = null;
+  }
+  const top = drop.scrollTop;
   drop.innerHTML = h;
   drop.hidden = false;
+  drop.scrollTop = top; // a redraw (more places arriving) keeps the list where it was
   box.setAttribute('aria-expanded', _msItems.length ? 'true' : 'false');
   msMark();
   // Read out once the results settle, not on every key.
@@ -16715,6 +16931,28 @@ function msMark() {
   if (_msActive >= 0) box.setAttribute('aria-activedescendant', 'msOpt' + _msActive);
   else box.removeAttribute('aria-activedescendant');
 }
+// "Show more results": the same list grows (more places are asked for now).
+// keys: chosen with the keyboard, which then goes on to the first new row.
+function msGrow(keys) {
+  const q = searchQuery();
+  if (!q || _msMore === q || !_msOpen) return;
+  const before = new Set(_msItems.map(msKeyOf));
+  const last = msKeyOf(_msItems.filter((x) => x.kind !== 'more').pop());
+  _msMore = q;
+  _msActive = -1;
+  placesMoreLoad(q); // paints "Looking for more places…" when it asks
+  msPaint();
+  const fresh = _msItems.findIndex((x) => !before.has(msKeyOf(x)));
+  if (fresh >= 0) {
+    const el = document.getElementById('msOpt' + fresh);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+  if (keys) {
+    _msActive = fresh >= 0 ? fresh : _msItems.findIndex((x) => msKeyOf(x) === last);
+    if (fresh < 0 && placesMoreState(q) === 'loading') _msFocusNew = { before, at: last };
+    msMark();
+  }
+}
 function msPick(n, keys) {
   const it = _msItems[n];
   if (!it) return;
@@ -16723,16 +16961,15 @@ function msPick(n, keys) {
     showDetail(it.id); // opens the panel on the spot
   } else if (it.kind === 'place') {
     msClose();
-    placePick(it.i); // moves the map; the panel stays closed
+    placeGo(it.it); // moves the map; the panel stays closed
     // The box now shows the place: selected, so typing replaces it.
     const box = document.getElementById('msBox');
     if (box && document.activeElement === box) box.select();
   } else if (it.kind === 'venue') {
     msClose();
-    venuePick(it.i, keys); // the map moves there with its card
-  } else {
-    msClose();
-    openExplore(); // the panel, with the same words searched
+    venueGo(it.it, keys); // the map moves there with its card
+  } else if (it.kind === 'more') {
+    msGrow(keys); // the list grows; nothing else opens
   }
 }
 function msKey(e) {
@@ -16771,9 +17008,9 @@ function msKey(e) {
     if (_sl && _sl.q === q && _sl.state === 'net') searchLinkRetry();
     return;
   }
-  // Nothing picked: the full list when something was found, else (as in the
-  // panel) one wider place search.
-  if (_msItems.length) return msPick(_msItems.length - 1);
+  // Nothing picked: the longer list when there's more to show (the panel
+  // stays hidden), else (as in the panel) one wider place search.
+  if (_msOpen && _msItems.some((x) => x.kind === 'more')) return msGrow(false);
   if (_places.q === q && _places.state === 'none' && !_places.wide) {
     _msOpen = true;
     placesWide(q);

@@ -5380,6 +5380,50 @@ header .user {
   font-size: 10.5px;
   color: var(--muted);
 }
+/* "Show more places" under the places, in the panel and the Search tab */
+.places-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  color: var(--tone-gold);
+  cursor: pointer;
+}
+.places-more:hover {
+  background: var(--tint-gold);
+}
+.places-more:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+.places-more .ic {
+  width: 15px;
+  height: 15px;
+}
+.places-more-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+}
+/* A search in the panel (computers): 23 spots for “bia hoi” */
+.search-head {
+  padding: 4px 12px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
 .place-head {
   display: flex;
   align-items: center;
@@ -7405,6 +7449,15 @@ html.lay-desk.side-hidden .near-chip {
   padding: 10px 16px;
   font-size: 14px;
   line-height: 1.4;
+  color: var(--muted);
+}
+.ms-more-note {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+}
+.ms-credit {
+  padding: 6px 16px 4px;
+  font-size: 10.5px;
   color: var(--muted);
 }
 .ms-note-btns {
