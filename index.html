@@ -13,6 +13,13 @@
 (function(){var m='system';try{m=localStorage.getItem('bhMotion')||'system'}catch(e){}if(m!=='on'&&m!=='off')m='system';var c=document.documentElement.classList;c.remove('motion-system','motion-on','motion-off');c.add('motion-'+m);})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Connect early to the map tile servers and the database: the page only asks for
+     them once app.js has run. Tiles are plain images (no crossorigin); the database
+     is read with CORS (crossorigin). The CDN isn't here: its files are found at once. -->
+<link rel="preconnect" href="https://a.basemaps.cartocdn.com">
+<link rel="preconnect" href="https://b.basemaps.cartocdn.com">
+<link rel="preconnect" href="https://c.basemaps.cartocdn.com">
+<link rel="preconnect" href="https://genqahabkjsmnoqbnkob.supabase.co" crossorigin>
 <script>
 /* Layout setting (Auto, Phone, Desktop): lay-phone or lay-desk on <html>. After the viewport tag, so
    phones report their real width.
@@ -39,6 +46,8 @@ window.bhLayoutApply();
 <title>Bác Hơi: Vietnam's bia hơi map | Find &amp; rate spots</title>
 <meta name="description" content="Bác Hơi is Vietnam's crowdsourced map of the best bia hơi spots. Discover, rate, check in and share great cheap-beer spots across Vietnam.">
 <meta name="robots" content="max-image-preview:large">
+<!-- One address for the home page: invite, spot, list and crawl links (?…) are the same page. -->
+<link rel="canonical" href="https://bachoi.app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bác Hơi">
 <meta property="og:title" content="Bác Hơi: Vietnam's bia hơi map">
