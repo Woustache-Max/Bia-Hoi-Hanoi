@@ -317,7 +317,7 @@ const profilesCache = {}; // uuid → profile, for fast lookups
 const repliesCache = {}; // reviewId → [replies]
 let monthlyAwards = []; // rows from monthly_awards (repeatable ×N awards)
 let notifs = []; // this user's notifications
-const APP_VERSION = '0.57.0';
+const APP_VERSION = '0.58.0';
 // Capture a ?ref=CODE invite link into localStorage so it survives until signup,
 // without clobbering an already-stored code on a later ref-less visit.
 (function () {
@@ -10123,13 +10123,17 @@ async function crawlCreate(name, ids) {
 }
 
 /* ── The crawl home ── */
-// From Discover: the crawl running now (Carry on), Make my own crawl, Suggest
-// one near me, My crawls (signed in) and Picked by Bác Hơi. A section with
-// nothing in it isn't shown.
+// From Discover: the crawl running now (Carry on), Suggest one near me and
+// Make my own crawl (with saved crawls, Make my own crawl first), My crawls
+// (signed in), Picked by Bác Hơi and Explore an area. A section with nothing
+// in it isn't shown.
 function crawlFromDiscover() {
   crawlHome();
 }
 let _cwHomeSeq = 0;
+let _cwAreasAll = false; // Explore an area: Show more areas was tapped
+const CRAWL_AREAS_FIRST = 5;
+const CRAWL_HAS_KEY = 'bhCrawlHas'; // whose crawls this phone last saw were there
 function crawlHome(focusSel) {
   _cwView = 'home';
   _cwSub = '';
@@ -10139,12 +10143,113 @@ function crawlHome(focusSel) {
   crawlMapOff();
   crawlPanel('cw-home', crawlHomeHTML(), focusSel, 'crawls');
   const seq = ++_cwHomeSeq;
-  Promise.all([cur ? crawlLoadMine() : null, crawlLoadPublic(true)]).then(() => {
+  const redraw = () => {
     if (seq !== _cwHomeSeq || _cwView !== 'home' || !crawlShown('cw-home')) return;
     const a = document.activeElement;
     const keep = a && a.id ? '#' + a.id : null;
     crawlPanel('cw-home', crawlHomeHTML(true), keep, 'crawls');
+  };
+  Promise.all([cur ? crawlLoadMine() : null, crawlLoadPublic(true)]).then(redraw);
+  // Explore an area goes nearest first: from where you are if location is
+  // already allowed (never asked for here), else the middle of the map.
+  if (!crawlMeFresh() && !_cwMe)
+    crawlWhereQuiet().then((p) => {
+      if (!p || _cwMe) return;
+      _cwMe = { lat: p.lat, lng: p.lng, at: Date.now() };
+      redraw();
+    });
+}
+// Has this person saved a crawl? Known once their crawls are read; until then,
+// what this phone saw last time (so the buttons don't swap round).
+function crawlHasMine() {
+  if (!cur) return false;
+  if (_myCrawls) {
+    lsSet(CRAWL_HAS_KEY, _myCrawls.length ? cur.id : null);
+    return _myCrawls.length > 0;
+  }
+  return lsGet(CRAWL_HAS_KEY) === cur.id;
+}
+
+/* ── Explore an area ──
+   One card per area where the app can make a crawl of 5 spots inside it (else
+   4): its Hanoi area, or elsewhere its place, as in the rest of the app. The
+   nearest area first. A new area shows by itself once it has enough spots.
+   A tap opens that crawl as a plan, with Show another crawl inside the area. */
+let _cwAreas = null; // { key, list }
+function crawlAreaSpots(net) {
+  const by = new Map();
+  net.list.forEach((s) => {
+    const a = crawlAreaOf(s);
+    if (!a || a === 'Hanoi') return; // Outer Hanoi with no place yet: no area to name
+    if (!by.has(a)) by.set(a, new Set());
+    by.get(a).add(s.id);
   });
+  return by;
+}
+// Every area's crawl: [{ area, n, ids }], worked out once a minute at most.
+function crawlAreasAll() {
+  const now = Date.now();
+  const key = spots.length + '|' + Math.floor(now / 60000);
+  if (_cwAreas && _cwAreas.key === key && _cwAreas.spots === spots) return _cwAreas.list;
+  const net = crawlNet();
+  const list = [];
+  crawlAreaSpots(net).forEach((only, area) => {
+    if (only.size < 4) return;
+    const firsts = net.list.filter((s) => only.has(s.id)).map((s) => ({ s, d: 0 }));
+    firsts.sort((x, y) => crawlIdCmp(x.s.id, y.s.id));
+    for (const n of [5, 4]) {
+      const f = only.size >= n && crawlFind({ start: null, n, now, net, firsts, only });
+      if (f) {
+        list.push({ area, n, ids: f.ids });
+        break;
+      }
+    }
+  });
+  _cwAreas = { key, spots, list };
+  return list;
+}
+// Nearest first, from where you are (if known) or the middle of the map.
+function crawlAreasNear() {
+  const me = crawlMeFresh() || (_cwMe ? { lat: _cwMe.lat, lng: _cwMe.lng } : null);
+  const from = me || crawlMapMiddle();
+  return crawlAreasAll()
+    .map((a) => ({ ...a, d: Math.min(...a.ids.map((id) => crawlSpot(id)).filter(Boolean).map((s) => dist(from.lat, from.lng, s.lat, s.lng))) }))
+    .sort((x, y) => x.d - y.d || x.area.localeCompare(y.area, 'vi'));
+}
+function crawlAreasHTML() {
+  const list = crawlAreasNear();
+  if (!list.length) return '';
+  const shown = _cwAreasAll ? list : list.slice(0, CRAWL_AREAS_FIRST);
+  return (
+    '<h3 class="cw-sec cw-sec2">Explore an area</h3><p class="cw-secsub">Spots close together, nearest area first.</p>' +
+    shown
+      .map(
+        (a, i) =>
+          `<button type="button" class="cw-card" id="cwArea-${i}" onclick="crawlExplore('${jsStr(a.area)}')">` +
+          `<span class="cw-card-t"><b>${esc(a.area)}</b><span class="cw-card-sub">${esc(crawlLine(a.ids).replace(/, all on foot$/, ''))}</span>${crawlChainHTML(a.ids.length)}</span>` +
+          ic('next', 'cw-card-go') +
+          '</button>',
+      )
+      .join('') +
+    (shown.length < list.length ? '<button type="button" class="btn-line cw-big cw-moreareas" id="cwMoreAreas" onclick="crawlMoreAreas()">Show more areas</button>' : '')
+  );
+}
+function crawlMoreAreas() {
+  _cwAreasAll = true;
+  crawlPanel('cw-home', crawlHomeHTML(true), '#cwArea-' + CRAWL_AREAS_FIRST, 'crawls');
+}
+// An area's crawl, as a plan: "Bia crawl in Hoàn Kiếm".
+function crawlExplore(area) {
+  const net = crawlNet();
+  const only = crawlAreaSpots(net).get(area);
+  const a = crawlAreasAll().find((x) => x.area === area);
+  if (!only || !a) return crawlHome();
+  _cwAsk++;
+  const c = { kind: 'area', area, start: null, now: Date.now(), want: a.n, seqs: {}, only, plans: {} };
+  _cw = c;
+  const first = crawlSeqFirst(crawlSeqOf(c, a.n));
+  crawlUse(c, first, a.n);
+  crawlShowPlan();
 }
 function crawlHomeHTML(loaded) {
   const r = crawlRunNow();
@@ -10166,16 +10271,20 @@ function crawlHomeHTML(loaded) {
   else if (mine && mine.length) mineHTML = '<h3 class="cw-sec">My crawls</h3>' + mine.map((c) => crawlCardHTML(c, true)).join('');
   const feat = (_cwFeatured || []).filter((c) => c.ids.length >= CRAWL_MIN);
   const featHTML = feat.length ? '<h3 class="cw-sec">Picked by Bác Hơi</h3>' + feat.map((c) => crawlCardHTML(c)).join('') : '';
+  // Someone new (or signed out): Suggest one near me first, in gold.
+  const has = crawlHasMine();
+  const sug = `<button type="button" class="${has ? 'btn-line' : 'btn-gold'} cw-big" id="cwSuggest" onclick="crawlSuggest()">${ic('locate')} Suggest one near me</button>`;
+  const own = `<button type="button" class="${has ? 'btn-gold' : 'btn-line'} cw-big" id="cwNew" onclick="crawlNew()">${ic('addspot')} Make my own crawl</button>`;
   return (
     '<div class="cw-scroll"><div class="cw-head"><div class="cw-head-t"><h2 class="cw-title" tabindex="-1">Bia crawl</h2>' +
     '<p class="cw-sub">A few spots, all on foot.</p></div>' +
     crawlXHTML() +
     '</div>' +
     run +
-    `<button type="button" class="btn-gold cw-big" id="cwNew" onclick="crawlNew()">${ic('addspot')} Make my own crawl</button>` +
-    `<button type="button" class="btn-line cw-big" id="cwSuggest" onclick="crawlSuggest()">${ic('locate')} Suggest one near me</button>` +
+    (has ? own + sug : sug + own) +
     mineHTML +
     featHTML +
+    crawlAreasHTML() +
     '</div>'
   );
 }
@@ -14712,7 +14821,7 @@ function hubRowHTML(r) {
 const DISCOVER_GROUPS = [
   {
     rows: [
-      { icon: 'directions', t: 'Bia crawl', sub: 'Make your own, or get one near you', go: 'crawlFromDiscover()' },
+      { icon: 'directions', t: 'Bia crawl', sub: 'Find one near you, or make your own', go: 'crawlFromDiscover()' },
       {
         icon: 'community',
         t: 'Help fill the map',
@@ -19658,13 +19767,16 @@ async function openAdmin() {
   renderAdmin('overview');
 }
 
+const BACKUP_NOT_INCLUDED = "Private lists of other members aren't included.";
 async function downloadFullBackup() {
   if (!cur || cur.role !== 'admin') return;
   showToast(ic('wait', 'ic-spin') + ' Preparing backup…');
   try {
     // Every table an admin can read. Check-ins are private to each person, so the
     // backup can't include them; the database's own copy is the only one.
-    // Completed Bia crawls are readable by admins, so they're in.
+    // Completed Bia crawls are readable by admins, so they're in. Lists and
+    // crawls are read as an admin may see them: other members' private ones
+    // aren't included (the file and the message say so).
     const TABLES = [
       'spots', 'reviews', 'photos', 'profiles', 'announcements',
       'review_replies', 'photo_likes', 'follows', 'lists', 'list_items',
@@ -19691,6 +19803,7 @@ async function downloadFullBackup() {
     const data = {
       app: 'Bac Hoi',
       exported_at: new Date().toISOString(),
+      not_included: BACKUP_NOT_INCLUDED,
       counts: {},
       expected: {},
       missing: {},
@@ -19728,7 +19841,8 @@ async function downloadFullBackup() {
         ic('warning-full') +
           ' <b>Backup not complete.</b> Missing rows in: ' +
           esc(short.join(', ')) +
-          '. The file was saved, but please try again before relying on it.',
+          '. The file was saved, but please try again before relying on it. ' +
+          esc(BACKUP_NOT_INCLUDED),
         15000,
       );
       return;
@@ -19740,7 +19854,7 @@ async function downloadFullBackup() {
     } catch (e) {}
     localStorage.setItem('bhLastBackup', new Date().toISOString());
     checkBackupReminder();
-    showToast(ic('success-full') + ' Backup downloaded. Save it somewhere safe.');
+    showToast(ic('success-full') + ' Backup downloaded. Save it somewhere safe. ' + esc(BACKUP_NOT_INCLUDED), 6000);
   } catch (e) {
     showToast('Backup failed: ' + ((e && e.message) || e));
   }

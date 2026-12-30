@@ -11717,3 +11717,13 @@ html.lay-desk:not(.side-hidden) .nodata-card {
 .cw-title {
   overflow-wrap: anywhere;
 }
+/* Explore an area: under its heading, a line; Show more areas after 5. */
+.cw-secsub {
+  margin: -6px 0 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.cw-moreareas {
+  margin-top: 2px;
+}
