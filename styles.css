@@ -9718,8 +9718,8 @@ body:has(#ciSheet) .badge-toast {
 }
 
 /* ============================================================
-   ADD A SPOT: step 1 (where it is, the name, a photo) and step 2 ("It's on
-   the map!"). The panel fills the side panel (computers) or the sheet
+   ADD A SPOT: step 1 (where it is, the name) and step 2 ("It's on the map!",
+   with the spot photo at the top). The panel fills the side panel (computers) or the sheet
    (phones), with its button at the foot. On phones step 1 leaves the top of
    the map showing, with the pin; step 2 fills the sheet. Chips and buttons are
    the check-in sheet's (.ci-chip) and the rating screen's (.rt-extra).
@@ -9858,72 +9858,12 @@ body:has(#ciSheet) .badge-toast {
 .add-pinbtns .rt-extra {
   flex: 1 1 130px;
 }
-.add-field,
-.add-photo-box {
+.add-field {
   margin-top: 18px;
 }
-.add-photo {
-  width: 100%;
-  min-height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1.5px dashed var(--line-2);
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.add-photo .ic {
-  width: 22px;
-  height: 22px;
-  color: var(--gold-dark);
-}
-.add-photo-on,
-.am-up {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-md);
-  background: var(--paper);
-  font-size: 14px;
-  color: var(--ink);
-}
-.add-photo-on img,
-.am-up img {
-  flex-shrink: 0;
-  width: 56px;
-  height: 56px;
-  object-fit: cover;
-  border-radius: var(--r-sm);
-}
-.am-up img {
-  width: 44px;
-  height: 44px;
-}
-.add-photo-on span,
-.am-up span {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  line-height: 1.35;
-}
-.am-up {
-  margin: 8px 0 0;
-  font-weight: 600;
-}
-.am-up[hidden],
 .add-err[hidden],
-.am-more[hidden],
+.am-panel[hidden],
+.am-hero-add[hidden],
 .add-panel .field-err[hidden] {
   display: none;
 }
@@ -10007,41 +9947,264 @@ body:has(#ciSheet) .badge-toast {
   min-width: 60px;
   padding: 0 16px;
 }
-.am-extras {
-  margin-top: 22px;
+/* The spot photo: the picture area of a spot page with no photos, across the
+   top of the page and scrolling with it. Close sits over it, on its own
+   circle so it shows over any photo. */
+.am-hero {
+  position: relative;
+  min-height: 200px;
+  margin: -18px -16px 16px;
+  overflow: hidden;
+  background: linear-gradient(150deg, var(--tint-gold), var(--card));
+  border-bottom: 1px solid var(--line);
+  outline: none;
 }
-.am-more-btn {
-  display: block;
-  margin-top: 18px;
-  padding: 8px 0;
-  border: 0;
-  background: none;
-  color: var(--gold-dark);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  text-align: left;
-  text-decoration: underline;
-  cursor: pointer;
+.am-hero-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.am-more {
+.am-hero-add {
+  position: relative;
+  min-height: 200px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-top: 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 52px 18px;
+  text-align: center;
 }
-.am-lbl2 {
-  margin: 0 0 5px;
-  font-size: 12px;
-  font-weight: 600;
+.am-hero-ic .ic {
+  width: 40px;
+  height: 40px;
+  color: var(--gold-dark);
+}
+.am-hero-btn {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 22px;
+  border: 0;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.am-hero-btn .ic,
+.am-hero-pill .ic {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+.am-hero-note {
+  font-size: 14px;
+  line-height: 1.35;
   color: var(--muted);
+}
+/* With a picture: what's happening on the left, the button on the right. */
+.am-hero-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.am-hero-bar > * {
+  pointer-events: auto;
+}
+.am-hero-st,
+.am-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--sh-md);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.am-hero-st .ic {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--gold-dark);
+}
+.am-hero[data-state='fail'] .am-hero-st .ic {
+  color: var(--tone-red);
+}
+/* Empty, it stays in place for screen readers but takes no room. */
+.am-hero-st:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  box-shadow: none;
+}
+.am-hero-pill {
+  border: 1px solid var(--line-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+  cursor: pointer;
+}
+.am-hero-pill .ic {
+  color: var(--gold-dark);
+}
+.am-hero:not([data-state='none']) {
+  min-height: 0;
+  height: 200px;
+}
+.add-x.am-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--sh-md);
+}
+.add2 .add-head {
+  margin-bottom: 8px;
+}
+/* Tell people more: one box of rows, each a whole tappable button. */
+.am-rows {
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  box-shadow: var(--sh-sm);
+  overflow: hidden;
+}
+.am-row + .am-row {
+  border-top: 1px solid var(--line);
+}
+.am-rbtn {
+  width: 100%;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.am-rbtn:active {
+  background: var(--paper);
+}
+.am-ric .ic {
+  display: block;
+  width: 26px;
+  height: 26px;
+  color: var(--gold-dark);
+}
+.am-rtxt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.am-rname {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.am-rsub {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.am-row.done .am-rsub {
+  color: var(--ink);
+}
+.am-rend {
+  flex-shrink: 0;
+  display: inline-flex;
+}
+.am-chev {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: var(--tint-gold);
+  color: var(--tone-gold);
+  transition: transform var(--t-state) var(--ease);
+}
+.am-chev .ic {
+  width: 18px;
+  height: 18px;
+}
+.am-row.open .am-chev {
+  transform: rotate(-90deg);
+}
+.am-tick .ic {
+  display: block;
+  width: 30px;
+  height: 30px;
+  color: var(--gold-dark);
+}
+.am-row.done:not(.open) .am-chev,
+.am-row:not(.done) .am-tick,
+.am-row.open .am-tick,
+.am-row:not(.done) .am-rdone {
+  display: none;
+}
+.am-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 16px 16px 56px;
+}
+.am-panel .am-chips {
+  gap: 8px;
+}
+.am-vibes .ci-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.am-vibes .ic-nonla {
+  width: 1.2em;
+  height: 1.2em;
+}
+.am-panel textarea {
+  min-height: 96px;
 }
 .add-x:focus-visible,
 .add-link:focus-visible,
-.add-photo:focus-visible,
-.am-more-btn:focus-visible {
+.am-hero-btn:focus-visible,
+.am-hero-pill:focus-visible,
+.am-rbtn:focus-visible {
   outline: 2px solid var(--gold-dark);
   outline-offset: 2px;
+}
+.am-rbtn:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--r-md);
 }
 /* Phones: step 1 leaves the top of the map showing; step 2 fills the sheet. */
 :where(html.lay-phone) #sidebar.add1 {

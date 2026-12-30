@@ -3688,6 +3688,13 @@ function resumeWork() {
 function reviewDraftKey(id) {
   return 'bhDraftReview:' + cur.id + ':' + id;
 }
+// What a reload brings back while the rating screen is open: the rating, or
+// Add a spot's step 2 when it's open under it (Rate it keeps its draft there).
+function rateResume(sid, on) {
+  if (_am && _am.id === sid) setResume('added', sid);
+  else if (on) setResume('review', sid);
+  else clearResume();
+}
 // A new rating keeps a draft on this device as it's tapped and typed (a change
 // to a posted rating doesn't).
 function saveReviewDraft() {
@@ -3701,11 +3708,11 @@ function saveReviewDraft() {
   const txt = el ? el.value : '';
   if (!txt.trim() && !Object.keys(ratings).length) {
     draftClear(reviewDraftKey(t.sid));
-    clearResume();
+    rateResume(t.sid, false);
     return;
   }
   draftSet(reviewDraftKey(t.sid), { ratings, txt });
-  setResume('review', t.sid);
+  rateResume(t.sid, true);
 }
 /* ── SPOT SHEET: PHOTOS AND MENU ──
    Two tabs, "Photos · n" and "Menu · n". Photos is the strip it always was.
@@ -4403,7 +4410,7 @@ function openRate(sid, rid, back) {
   _rt = { sid, rid: r ? r.id : null, vals, opener: document.activeElement, back: typeof back === 'function' ? back : null };
   navPush('rate:' + sid);
   // A draft brought back: a reload from here reopens it (the draft reminder).
-  if (!r && (Object.keys(vals).length || txt.trim())) setResume('review', sid);
+  if (!r && (Object.keys(vals).length || txt.trim())) rateResume(sid, true);
   momentsStepAside();
   const big = (c) =>
     `<div class="rt-box" role="group" aria-labelledby="rtl_${c[0]}">
@@ -4597,7 +4604,7 @@ function closeRateUI(swap) {
   }
   if (el) el.remove();
   if (swap) return;
-  clearResume(); // the draft stays for next time
+  rateResume(t ? t.sid : '', false); // the draft stays for next time
   if (t && t.opener && t.opener.isConnected && t.opener.focus) {
     try {
       t.opener.focus({ preventScroll: true });
@@ -4694,7 +4701,7 @@ async function ratePost() {
   });
   draftClear(reviewDraftKey(id));
   if (_rt === t) closeRate();
-  clearResume();
+  rateResume(id, false);
   if (t.back) t.back('rated');
   else showDetail(id);
   districtStampIfNew(s, beenBefore, 'review');
@@ -5032,8 +5039,16 @@ async function proceedUpload() {
     const row = r.row;
     fillDid(spotId, isMenuPhoto(row) ? 'menu' : 'photo', 'done'); // from Help fill the map
     const done = () => showToast(ic('success-full') + (isMenuPhoto(row) ? ' Menu photo added.' : ' Photo added.'));
-    // Over Add a spot's step 2, badges wait until it closes: say so now.
+    // Over Add a spot's step 2, badges wait until it closes: say so now (its
+    // Menu photo row gets its tick).
     if (_am) {
+      // A place photo added from the rating screen over step 2: it shows at
+      // the top of step 2 if nothing is there yet.
+      if (_am.id === spotId && !_am.photo && !isMenuPhoto(row)) {
+        _am.photo = { saved: row.url, state: 'done' };
+        amPhotoPaint();
+      }
+      amRowsPaint();
       done();
       checkBadges();
       return;
@@ -6446,12 +6461,12 @@ function syncPriceChips(keepOther) {
 }
 
 /* ── ADD A SPOT, step 1 ──
-   Where it is, the name on the sign and, if there is one, a photo; "Save to the
-   map" saves the spot, and step 2 ("It's on the map!", renderAddMore) asks the
-   rest. On phones step 1 is a sheet with the map and the pin above it: drag the
-   pin, tap the map, or "Move the pin" lowers the sheet. The draft (name, pin,
-   place) survives closing and reloads. A photo can't go in the draft, so it is
-   kept only until the page is reloaded, and the form says so when it's gone. */
+   Where it is and the name on the sign; "Save to the map" saves the spot, and
+   step 2 ("It's on the map!", renderAddMore) asks the rest, the photo first.
+   On phones step 1 is a sheet with the map and the pin above it: drag the pin,
+   tap the map, or "Move the pin" lowers the sheet. The draft (name, pin,
+   place) survives closing and reloads. A draft kept by an older version may
+   still say it had a photo: that is ignored. */
 function addDraftKey() {
   return 'bhDraftAdd:' + cur.id;
 }
@@ -6470,7 +6485,6 @@ function collectAddFields() {
     addr,
     addrAuto: !!addr && addr === _autoAddr,
     fp: _fp ? { ..._fp, looking: false } : null,
-    photo: !!window._addPhoto,
   };
 }
 function applyAddFields(fd) {
@@ -6506,8 +6520,7 @@ function saveAddDraft() {
     fields.name ||
     (fields.where && !fields.whereAuto) ||
     (fields.addr && !fields.addrAuto) ||
-    (fields.fp && !fields.fp.auto) ||
-    fields.photo;
+    (fields.fp && !fields.fp.auto);
   // A pin that dropped by itself isn't work worth resuming; a moved one is.
   if (!(pin && window._pinChecked) && !typed) return;
   const c = map.getCenter();
@@ -6588,7 +6601,6 @@ function renderAddStep1() {
       <div id="f_pin_err" class="field-err" role="alert" hidden>${ic('warning-full')} Put the pin on the map first.</div>
       ${placeFieldHTML(null, fd, true)}
       <div class="add-field"><label for="f_name">Name on the sign</label><input id="f_name" autocomplete="off" placeholder="e.g. Bia Hơi Minh" oninput="addNameOk()"><div id="f_name_err" class="field-err" role="alert" hidden>${ic('warning-full')} Add the name on the sign.</div></div>
-      <div id="addPhotoBox" class="add-photo-box">${addPhotoHTML()}</div>
       <input type="hidden" id="f_addr"><input type="hidden" id="f_lat"><input type="hidden" id="f_lng">
     </form>
     <div class="add-foot">
@@ -6668,53 +6680,6 @@ function addMovePin() {
     return;
   }
   editPinOnMap();
-}
-/* The photo chosen in step 1. It goes up only once the spot is saved (step 2). */
-function addPhotoHTML() {
-  const p = window._addPhoto;
-  if (p)
-    return `<div class="add-photo-on"><img src="${esc(p.url)}" alt="" width="56" height="56"><span>Photo ready. It goes up once the spot is saved.</span><button type="button" class="add-link" onclick="addPhotoClear()">Remove</button></div>`;
-  const lost = (window._addFormData || {}).photo;
-  return (
-    `<button type="button" class="add-photo" onclick="addPhotoPick()">${ic('photos-full')} Add a photo if you have one</button>` +
-    (lost ? '<div class="field-note">Your photo couldn’t be kept with the draft. Add it again if you like.</div>' : '')
-  );
-}
-function addPhotoPaint() {
-  const box = document.getElementById('addPhotoBox');
-  if (box) box.innerHTML = addPhotoHTML();
-}
-function addPhotoPick() {
-  if (photoAddLeft() <= 0)
-    return showToast(
-      `You've used all ${NEWCOMER_PHOTO_LIMIT} photo uploads available as a newcomer. Write ${QUEST_A_REVIEWS} reviews to become an Active member and add more.`,
-      5000,
-    );
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = 'image/jpeg,image/png,image/webp,image/gif';
-  input.onchange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) return showToast('Please choose an image file.');
-    if (file.size > 25 * 1024 * 1024)
-      return showToast('That image is very large (max 25 MB). Please pick a smaller one.');
-    addPhotoClear(true);
-    window._addPhoto = { file, url: URL.createObjectURL(file) };
-    if (window._addFormData) window._addFormData.photo = false;
-    addPhotoPaint();
-    saveAddDraft();
-  };
-  input.click();
-}
-function addPhotoClear(quiet) {
-  const p = window._addPhoto;
-  if (p && p.url) URL.revokeObjectURL(p.url);
-  window._addPhoto = null;
-  if (quiet) return;
-  if (window._addFormData) window._addFormData.photo = false;
-  addPhotoPaint();
-  saveAddDraft();
 }
 // The add-a-spot pin. It can be dragged, as well as moved by tapping the map.
 function placeAddPin(lat, lng) {
@@ -6910,7 +6875,6 @@ function cancelAdd() {
   window._pinChecked = false;
   window._addFormData = null;
   window._addId = null;
-  addPhotoClear(true);
   if (cur) draftClear(addDraftKey());
   clearResume();
   addLeaveUI();
@@ -8049,7 +8013,6 @@ function shareAddSpot(pl) {
   npClear(); // a "Not on Bác Hơi yet" card: Add a spot takes over its pin
   if (cur) draftClear(addDraftKey());
   clearEditPin();
-  addPhotoClear(true); // a new place: a photo chosen for the old draft goes
   window._addFormData = { name: pl.name || '', addr: pl.addr || '', where: pl.addr || '' };
   window._addId = null;
   window._pinChecked = false;
@@ -8635,8 +8598,6 @@ async function addSaveRun(name, lat, lng) {
     return false;
   }
   const firstSpot = !spots.some((x) => x.createdBy === cur.id);
-  const photo = window._addPhoto;
-  window._addPhoto = null; // it goes up in step 2
   window._addId = null;
   window._addFormData = null;
   window._pinChecked = false;
@@ -8680,7 +8641,7 @@ async function addSaveRun(name, lat, lng) {
     _navStack[_navStack.length - 1] = sig;
     _navSig = sig;
   } else navPush(sig);
-  renderAddMore(id, { firstSpot, photo });
+  renderAddMore(id, { firstSpot });
   checkBadges(); // its pop-ups wait until step 2 has closed (momentsBlocked)
   return true;
 }
@@ -8695,13 +8656,18 @@ async function addIdTaken(id) {
 }
 
 /* ── ADD A SPOT, step 2: "It's on the map!" ──
-   The spot is saved. Then a glass's price, the opening hours and how people
-   pay; Rate it and Menu photo; and More details (nickname, vibe, description).
-   All optional. Each choice is saved as it's made (a tap at once, typing after
-   a pause) and kept on this device until it is, so closing, Back, Rate it or
-   a reload loses nothing; what couldn't be saved is tried again the next time
-   the app opens, and the person is told. The photo chosen in step 1 goes up
-   here. Badge pop-ups wait until this page has closed (momentsBlocked). */
+   The spot is saved. At the top, a spot photo (the picture area of a spot
+   page with no photos, with "Add a spot photo", which opens the phone's own
+   picture chooser). Then a glass's price, the opening hours and how people
+   pay, and "Tell people more": Rate it and Menu photo, which open over this
+   page and come back to it, and Nickname, Vibe and Description, which open
+   under their own row, one at a time. A row someone has filled in gets a tick
+   and says what was added. All optional. Each choice is saved as it's made (a
+   tap at once, typing after a pause) and kept on this device until it is, so
+   closing, Back or a reload loses nothing; what couldn't be saved is tried
+   again the next time the app opens, and the person is told. A photo can't be
+   kept on the device: after a reload, one that was saved shows at the top.
+   Badge pop-ups wait until this page has closed (momentsBlocked). */
 const PAY_OPTS = [
   ['cash', 'Cash'],
   ['qr', 'QR transfer'],
@@ -8723,13 +8689,13 @@ function payList(text) {
   return keys.every(Boolean) ? PAY_OPTS.map((o) => o[0]).filter((k) => keys.includes(k)) : [];
 }
 const AM_EMPTY = { price: '', open: '', close: '', pay: [], nick: '', vibes: [], desc: '' };
-let _am = null; // { id, vals, sent, more, photo, nickBad, failed, run, timer, otherOpen, check, gone, saved }
+let _am = null; // { id, vals, sent, open, photo, nickBad, failed, run, timer, otherOpen, check, gone, saved }
 // What's not saved yet is kept on this device, one entry per spot.
 function amKey(id) {
   return 'bhAddMore:' + cur.id + ':' + id;
 }
 function amStore(t) {
-  if (cur && t) draftSet(amKey(t.id), { id: t.id, vals: t.vals, sent: t.sent, more: !!t.more });
+  if (cur && t) draftSet(amKey(t.id), { id: t.id, vals: t.vals, sent: t.sent, more: t.open || '' });
 }
 function amKeys() {
   const pre = 'bhAddMore:' + cur.id + ':';
@@ -8742,6 +8708,16 @@ function amKeys() {
   } catch (e) {}
   return out;
 }
+// The rows of "Tell people more": key, icon, name, and the few words shown
+// until something is added. Nickname, Vibe and Description open in place.
+const AM_ROWS = [
+  ['rate', 'glass', 'Rate it', 'Beer, food, service and more'],
+  ['menu', 'photos', 'Menu photo', 'So people can see the prices'],
+  ['nick', 'nonla', 'Nickname', 'What regulars call it'],
+  ['vibe', 'candle', 'Vibe', 'Lively, chill, local favourite…'],
+  ['desc', 'edit', 'Description', 'What kind of place is it?'],
+];
+const AM_OPENS = ['nick', 'vibe', 'desc'];
 function renderAddMore(id, o = {}) {
   const s = byId(id);
   if (!s || !cur) return;
@@ -8749,8 +8725,8 @@ function renderAddMore(id, o = {}) {
     id,
     vals: { ...AM_EMPTY, ...(o.vals || {}) },
     sent: { ...AM_EMPTY, ...(o.sent || {}) },
-    more: !!o.more,
-    photo: o.photo ? { file: o.photo.file, url: o.photo.url, state: 'wait' } : null,
+    open: AM_OPENS.includes(o.more) ? o.more : '',
+    photo: amSavedPhoto(s),
     nickBad: null,
     failed: false,
     run: null,
@@ -8764,14 +8740,39 @@ function renderAddMore(id, o = {}) {
   setSheetDim(isPhoneLayout() ? 'list' : null); // a tap above the sheet closes it (saving)
   const chip = (lbl, on, attrs) =>
     `<button type="button" class="ci-chip" aria-pressed="${on ? 'true' : 'false'}" ${attrs}>${lbl}</button>`;
+  const panel = {
+    nick: `<label for="f_nick" class="sr-only">Nickname</label><input id="f_nick" maxlength="30" autocomplete="off" placeholder="e.g. Flower Valley Hơi" data-spot="${id}" oninput="amNick()"><div class="field-note">What regulars call it. Leave it blank if it hasn't got one.</div><div id="f_nick_err" class="field-err" role="alert" hidden></div>`,
+    vibe: `<div class="ci-chips am-chips am-vibes" id="amVibes" role="group" aria-label="Vibe">${VIBES.map((x) => chip(vibeHTML(x), false, `data-v="${esc(x)}" onclick="amVibe(this)"`)).join('')}</div>`,
+    desc: `<label for="amDesc" class="sr-only">Description</label><textarea id="amDesc" placeholder="What is this place? e.g. street-side bia hơi on a busy corner, serves grilled snacks…" oninput="amDescInput()"></textarea><div class="field-note">Neutral facts, not a review. Your own take goes in Rate it.</div>`,
+  };
+  const go = { rate: 'addMoreRate()', menu: 'addMoreMenu()' };
+  const rows = AM_ROWS.map((r) => {
+    const opens = AM_OPENS.includes(r[0]);
+    return `<div class="am-row" id="amRow-${r[0]}">
+      <button type="button" class="am-rbtn" id="amBtn-${r[0]}"${opens ? ` aria-expanded="false" aria-controls="amPanel-${r[0]}" onclick="amRow('${r[0]}')"` : ` onclick="${go[r[0]]}"`}>
+        <span class="am-ric">${ic(r[1])}</span>
+        <span class="am-rtxt"><span class="am-rname">${r[2]}</span><span class="sr-only am-rdone">, added:</span> <span class="am-rsub" id="amSub-${r[0]}">${r[3]}</span></span>
+        <span class="am-rend"><span class="am-chev">${ic('next')}</span><span class="am-tick">${ic('success')}</span></span>
+      </button>
+      ${opens ? `<div class="am-panel" id="amPanel-${r[0]}" hidden>${panel[r[0]]}</div>` : ''}
+    </div>`;
+  }).join('');
   document.getElementById('sidebarBody').innerHTML = `<div class="panel spot-form add-panel add2" data-spot="${id}">
     <form class="add-scroll" onsubmit="return false">
+      <div class="am-hero" id="amHero" role="group" aria-label="Spot photo" tabindex="-1">
+        <div class="am-hero-pic" id="amHeroPic"></div>
+        <div class="am-hero-add" id="amHeroAdd">
+          <span class="am-hero-ic" aria-hidden="true">${ic('glass')}</span>
+          <button type="button" class="btn-gold am-hero-btn" id="amPhotoBtn" aria-describedby="amPhotoNote" onclick="amPhotoPick()">${ic('photos')} Add a spot photo</button>
+          <span class="am-hero-note" id="amPhotoNote">The front of the place, from the street</span>
+        </div>
+        <div class="am-hero-bar"><span class="am-hero-st" id="amPhotoSt" role="status"></span><span id="amPhotoAct"></span></div>
+        <button type="button" class="add-x am-x" onclick="addMoreClose()" aria-label="Close">${ic('close')}</button>
+      </div>
       <div class="sf-head add-head">
         <h2 class="add-title" id="amTitle" tabindex="-1"><span class="add-title-ic" id="amIco">${ic(o.firstSpot ? 'pin-full' : 'glass-full')}</span>${o.firstSpot ? 'Your first spot is on the map!' : 'It’s on the map!'}</h2>
-        <button type="button" class="add-x" onclick="addMoreClose()" aria-label="Close">${ic('close')}</button>
       </div>
       <p class="add-sub">Know any of these? Leave the rest for someone else.</p>
-      <div id="amPhoto" class="am-up" aria-live="polite" hidden></div>
       <div class="am-sec" role="group" aria-labelledby="amPriceL">
         <div class="am-lbl" id="amPriceL">A glass of bia hơi</div>
         <div class="ci-chips am-chips" id="amPrice">${PRICE_CHIPS.map((p) => chip(p[0], false, `data-v="${p[1]}" onclick="amSetPrice('${p[1]}')"`)).join('')}${chip('Other', false, 'id="amOtherBtn" aria-expanded="false" aria-controls="amOtherRow" onclick="amOtherTap()"')}</div>
@@ -8790,15 +8791,9 @@ function renderAddMore(id, o = {}) {
         <div class="am-lbl" id="amPayL">How do you pay?</div>
         <div class="ci-chips am-chips" id="amPay">${PAY_OPTS.map((p) => chip(p[1], false, `data-v="${p[0]}" onclick="amPay('${p[0]}')"`)).join('')}</div>
       </div>
-      <div class="rt-extras am-extras">
-        <button type="button" class="rt-extra" onclick="addMoreRate()">${ic('glass')} Rate it</button>
-        <button type="button" class="rt-extra" onclick="addMoreMenu()">${ic('photos')} Menu photo</button>
-      </div>
-      <button type="button" class="am-more-btn" id="amMoreBtn" aria-expanded="false" aria-controls="amMore" onclick="amMoreToggle()">More details: nickname, vibe, description</button>
-      <div id="amMore" class="am-more" hidden>
-        <div><label for="f_nick">Nickname</label><input id="f_nick" maxlength="30" autocomplete="off" placeholder="e.g. Flower Valley Hơi" data-spot="${id}" oninput="amNick()"><div class="field-note">What regulars call it. Leave it blank if it hasn't got one.</div><div id="f_nick_err" class="field-err" role="alert" hidden></div></div>
-        <div role="group" aria-labelledby="amVibeL"><div class="am-lbl2" id="amVibeL">Vibe</div><div class="tagpick" id="amVibes">${VIBES.map((x) => `<label><input type="checkbox" value="${x}" onchange="amVibe(this)">${vibeHTML(x)}</label>`).join('')}</div></div>
-        <div><label for="amDesc">Description</label><textarea id="amDesc" placeholder="What is this place? e.g. street-side bia hơi on a busy corner, serves grilled snacks…" oninput="amDescInput()"></textarea><div class="field-note">Neutral facts, not a review. Your own take goes in Rate it.</div></div>
+      <div class="am-sec">
+        <h3 class="am-lbl" id="amMoreL">Tell people more</h3>
+        <div class="am-rows" role="group" aria-labelledby="amMoreL">${rows}</div>
       </div>
     </form>
     <div class="add-foot">
@@ -8807,12 +8802,11 @@ function renderAddMore(id, o = {}) {
     </div>
   </div>`;
   amFill(t);
-  amMoreToggle(t.more);
-  amPhotoPaint();
+  amRow(t.open || '', true);
+  amPhotoPaint(t);
   document.getElementById('sidebar').scrollTop = 0;
   document.getElementById('amTitle').focus({ preventScroll: true });
   if (o.firstSpot) playReward(document.querySelector('#amIco svg.ic'), 'firstSpot');
-  if (t.photo) amPhotoUp(t);
 }
 // The boxes, from what's chosen.
 function amFill(t) {
@@ -8822,10 +8816,6 @@ function amFill(t) {
   document.getElementById('amClose').value = v.close;
   document.getElementById('f_nick').value = v.nick;
   document.getElementById('amDesc').value = v.desc;
-  document.querySelectorAll('#amVibes input').forEach((b) => {
-    b.checked = v.vibes.includes(b.value);
-    b.parentElement.classList.toggle('on', b.checked);
-  });
   amPaint();
 }
 // The chips and the Other list, from what's chosen.
@@ -8846,6 +8836,8 @@ function amPaint() {
   const sel = document.getElementById('amOther');
   if (sel && !isChip && sel.value !== v.price) sel.innerHTML = priceOptionsHTML(v.price);
   document.querySelectorAll('#amPay .ci-chip').forEach((b) => b.setAttribute('aria-pressed', String(v.pay.includes(b.dataset.v))));
+  document.querySelectorAll('#amVibes .ci-chip').forEach((b) => b.setAttribute('aria-pressed', String(v.vibes.includes(b.dataset.v))));
+  amRowsPaint(t);
 }
 // After a change: kept on this device at once, saved after ms.
 function amChanged(ms) {
@@ -8911,33 +8903,83 @@ function amNick() {
   if (!t) return;
   t.vals.nick = document.getElementById('f_nick').value;
   amNickPaint(t);
+  amRowsPaint(t);
   amChanged(900);
 }
-function amVibe(box) {
+// A vibe chip: on or off. Kept in the list's own order.
+function amVibe(btn) {
   const t = _am;
   if (!t) return;
-  box.parentElement.classList.toggle('on', box.checked);
-  t.vals.vibes = [...document.querySelectorAll('#amVibes input:checked')].map((i) => i.value);
+  const v = btn.dataset.v;
+  const on = !t.vals.vibes.includes(v);
+  t.vals.vibes = VIBES.filter((x) => (x === v ? on : t.vals.vibes.includes(x)));
+  amPaint();
   amChanged(300);
 }
 function amDescInput() {
   const t = _am;
   if (!t) return;
   t.vals.desc = document.getElementById('amDesc').value;
+  amRowsPaint(t);
   amChanged(900);
 }
-function amMoreToggle(force) {
+// Nickname, Vibe or Description: tapping the row opens it under the row (and
+// closes any other); tapping it again closes it. keep: open k (none for '')
+// whatever is open now.
+function amRow(k, keep) {
   const t = _am;
-  const box = document.getElementById('amMore');
-  const btn = document.getElementById('amMoreBtn');
-  if (!t || !box) return;
-  const open = typeof force === 'boolean' ? force : box.hidden;
-  box.hidden = !open;
-  if (btn) btn.setAttribute('aria-expanded', String(open));
-  if (open !== t.more) {
-    t.more = open;
+  if (!t || !document.getElementById('amRow-nick')) return;
+  const open = keep ? k : t.open === k ? '' : k;
+  AM_OPENS.forEach((x) => {
+    const on = x === open;
+    document.getElementById('amPanel-' + x).hidden = !on;
+    document.getElementById('amBtn-' + x).setAttribute('aria-expanded', String(on));
+    document.getElementById('amRow-' + x).classList.toggle('open', on);
+  });
+  if (open !== t.open) {
+    t.open = open;
     amStore(t);
   }
+  const p = open && !keep && document.getElementById('amPanel-' + open);
+  if (p) p.scrollIntoView({ block: 'nearest', behavior: motionReduced() ? 'auto' : 'smooth' });
+}
+// What a row says, and whether it gets its tick: { done, sub }.
+function amRowState(t, k) {
+  const s = byId(t.id);
+  const v = t.vals;
+  if (k === 'rate') {
+    const r = s && myLatestReview(s);
+    if (!r) return { done: false };
+    const parts = RCATS.filter((c) => Math.round(+(r.ratings || {})[c[0]] || 0) > 0)
+      .slice(0, 2)
+      .map((c) => Math.round(+r.ratings[c[0]]) + ' for ' + c[1].toLowerCase());
+    return { done: true, sub: parts.length ? 'You gave it ' + parts.join(' and ') : 'You rated it' };
+  }
+  if (k === 'menu') {
+    const n = s && cur ? (s.menuPhotos || []).filter((p) => p.uploaded_by === cur.id).length : 0;
+    return n ? { done: true, sub: n === 1 ? '1 photo added' : n + ' photos added' } : { done: false };
+  }
+  if (k === 'nick') {
+    const n = nameTidy(v.nick);
+    return { done: !!n && !amNickIssue(t), sub: n };
+  }
+  if (k === 'vibe') return { done: v.vibes.length > 0, sub: v.vibes.join(', ') };
+  const d = v.desc.trim().replace(/\s+/g, ' ');
+  if (!d) return { done: false };
+  return { done: true, sub: d.length > 48 ? d.slice(0, 48).replace(/\s+\S*$/, '') + '…' : d };
+}
+function amRowsPaint(t) {
+  t = t || _am;
+  if (!t || t !== _am) return;
+  AM_ROWS.forEach((r) => {
+    const row = document.getElementById('amRow-' + r[0]);
+    const sub = document.getElementById('amSub-' + r[0]);
+    if (!row || !sub) return;
+    const st = amRowState(t, r[0]);
+    row.classList.toggle('done', !!st.done);
+    const words = st.sub || r[3];
+    if (sub.textContent !== words) sub.textContent = words;
+  });
 }
 // Problems that stop a choice being saved, as words, or ''.
 function amHoursIssue(v) {
@@ -9108,6 +9150,8 @@ async function amSend(t, patch) {
     if (!nm) return false;
     t.nickBad = { n: nameTidy(snap.nick), msg: nm };
     amNickPaint(t);
+    amRowsPaint(t);
+    if (t === _am) amRow('nick', true); // its row opens and says why
     return 'nick';
   }
   if (!data) return false;
@@ -9158,7 +9202,7 @@ function amErrPaint(t) {
       ' Your changes weren’t saved yet. Check your connection. <button type="button" class="add-link" onclick="amSave()">Try again</button>'
     : '';
 }
-// Hours or a nickname that can't be saved stop Done and Rate it, with the reason.
+// Hours or a nickname that can't be saved stop Done, with the reason.
 function amBlocked(t) {
   const hi = amHoursIssue(t.vals);
   if (hi) {
@@ -9173,7 +9217,7 @@ function amBlocked(t) {
     return true;
   }
   if (amNickIssue(t)) {
-    amMoreToggle(true);
+    amRow('nick', true);
     amNickPaint(t);
     const f = document.getElementById('f_nick');
     if (f) {
@@ -9205,30 +9249,29 @@ async function addMoreDone() {
   _am = null;
   draftClear(amKey(t.id));
   clearResume();
-  addMoreToSpot(t.id, false);
+  addMoreToSpot(t.id);
 }
-// Rate it: what's chosen is saved on the way, and the spot opens with the
-// rating screen over it.
+// Rate it: the rating screen, over this page. Posting or closing it comes back
+// here, with everything chosen still there (hours or a nickname that can't be
+// saved yet are checked on Done). A rating already posted opens to change.
 function addMoreRate() {
   const t = _am;
-  if (!t || amBlocked(t)) return;
-  addMoreExit(t);
-  addMoreToSpot(t.id, true);
+  if (!t) return;
+  amSave(t);
+  openRate(t.id, null, () => amRowsPaint(t));
 }
 // Menu photo: the Menu tab's upload, over this page, which stays open.
 function addMoreMenu() {
   const t = _am;
   if (t) uploadMenuPhoto(t.id);
 }
-function addMoreToSpot(id, rate) {
+function addMoreToSpot(id) {
   // Step 2's Back entry becomes the spot's.
   if (_navSig === 'added:' + id) {
     _navStack[_navStack.length - 1] = 'detail:' + id;
     _navSig = 'detail:' + id;
   }
-  Promise.resolve(showDetail(id)).then(() => {
-    if (rate) openRate(id);
-  });
+  showDetail(id);
 }
 // X, Back, a swipe down or a tap outside: saved on the way out, to the map.
 function addMoreClose(fromBack) {
@@ -9244,6 +9287,8 @@ function addMoreClose(fromBack) {
 function addMoreExit(t) {
   _am = null;
   clearResume();
+  // The picture on screen goes with the page (one still going up keeps it).
+  if (t.photo && t.photo.url && t.photo.state !== 'busy') URL.revokeObjectURL(t.photo.url);
   const bad = [];
   if (amHoursIssue(t.vals)) bad.push('the hours (add both, opening and closing)');
   if (amNickIssue(t)) bad.push('the nickname (' + amNickIssue(t).replace(/\.$/, '') + ')');
@@ -9294,37 +9339,97 @@ function addMoreRetry(skipId) {
 function addMoreForget(id) {
   if (cur) draftClear(amKey(id));
 }
-// The photo from step 1, going up now that the spot is saved.
+// The spot photo. "Add a spot photo" (and "Add another") opens the phone's own
+// picture chooser straight away; the picture shows at the top while it goes
+// up as a place photo, then says it was added, or that it didn't upload, with
+// Try again. Screen readers hear each of these (amPhotoSt).
+function amPhotoPick() {
+  const t = _am;
+  if (!t || !cur || (t.photo && t.photo.state === 'busy')) return;
+  if (photoAddLeft() <= 0)
+    return showToast(
+      `You've used all ${NEWCOMER_PHOTO_LIMIT} photo uploads available as a newcomer. Write ${QUEST_A_REVIEWS} reviews to become an Active member and add more.`,
+      5000,
+    );
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/jpeg,image/png,image/webp,image/gif';
+  input.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file || _am !== t || (t.photo && t.photo.state === 'busy')) return;
+    if (!file.type.startsWith('image/')) return showToast('Please choose an image file.');
+    if (file.size > 25 * 1024 * 1024)
+      return showToast('That image is very large (max 25 MB). Please pick a smaller one.');
+    if (t.photo && t.photo.url) URL.revokeObjectURL(t.photo.url);
+    t.photo = { file, url: URL.createObjectURL(file), state: 'wait' };
+    amPhotoUp(t);
+  };
+  input.click();
+}
+// After a reload: the newest photo this person saved for the spot, if any.
+function amSavedPhoto(s) {
+  const mine = cur ? (s.photos || []).filter((p) => p.uploaded_by === cur.id) : [];
+  const p = mine[mine.length - 1];
+  return p ? { saved: p.url, state: 'done' } : null;
+}
 async function amPhotoUp(t) {
   const ph = t && t.photo;
-  if (!ph || ph.state === 'busy' || ph.state === 'done') return;
+  if (!ph || !ph.file || ph.state === 'busy' || ph.state === 'done') return;
   ph.state = 'busy';
-  amPhotoPaint();
+  amPhotoPaint(t);
   const r = await uploadSpotPhoto(t.id, ph.file, 'place');
   ph.state = r.row ? 'done' : 'fail';
-  amPhotoPaint();
   if (r.row) {
-    URL.revokeObjectURL(ph.url);
+    ph.file = null;
     checkBadges();
-    if (_am !== t) showToast(ic('success-full') + ' Photo added.');
-  } else if (_am !== t)
-    showToast(ic('warning-full') + " Your photo didn't upload. You can add it again from the spot's photos.", 6000);
+  }
+  if (_am === t && t.photo === ph) return amPhotoPaint(t);
+  // Closed while it was going up: said here, and the spot page shows it.
+  if (t.photo === ph) URL.revokeObjectURL(ph.url);
+  if (_am === t) return;
+  if (r.row) {
+    refreshPhotoSec(t.id);
+    showToast(ic('success-full') + ' Photo added.');
+  } else showToast(ic('warning-full') + " Your photo didn't upload. You can add it again from the spot's photos.", 6000);
 }
-function amPhotoPaint() {
-  const t = _am;
-  const box = document.getElementById('amPhoto');
-  if (!box) return;
-  const ph = t && t.photo;
-  box.hidden = !ph;
-  if (!ph) return;
-  const img = ph.state === 'done' ? '' : `<img src="${esc(ph.url)}" alt="" width="44" height="44">`;
-  box.innerHTML =
-    img +
-    (ph.state === 'done'
-      ? `<span>${ic('success-full')} Photo added</span>`
-      : ph.state === 'fail'
-        ? `<span>${ic('warning-full')} Your photo didn't upload.</span><button type="button" class="add-link" onclick="amPhotoUp(_am)">Try again</button>`
-        : `<span>${ic('wait', 'ic-spin')} Adding your photo…</span>`);
+function amPhotoPaint(t) {
+  t = t || _am;
+  const hero = document.getElementById('amHero');
+  if (!t || t !== _am || !hero) return;
+  const ph = t.photo;
+  const st = ph ? (ph.state === 'wait' ? 'busy' : ph.state) : 'none';
+  const had = hero.contains(document.activeElement);
+  hero.dataset.state = st;
+  const pic = document.getElementById('amHeroPic');
+  const key = ph ? ph.url || ph.saved : '';
+  if (pic.dataset.k !== key) {
+    pic.dataset.k = key;
+    pic.innerHTML = !ph ? '' : ph.url ? `<img src="${esc(ph.url)}" alt="">` : `<img ${photoSrc(ph.saved, 800, 400, true, true)} alt="">`;
+  }
+  document.getElementById('amHeroAdd').hidden = !!ph;
+  const say = {
+    none: '',
+    busy: ic('wait', 'ic-spin') + ' Adding your photo…',
+    done: ic('success-full') + ' Photo added',
+    fail: ic('warning-full') + ' Your photo didn’t upload.',
+  }[st];
+  const sEl = document.getElementById('amPhotoSt');
+  if (sEl.innerHTML !== say) sEl.innerHTML = say;
+  const act = document.getElementById('amPhotoAct');
+  const btn =
+    st === 'done'
+      ? `<button type="button" class="am-hero-pill am-hero-act" onclick="amPhotoPick()">${ic('photos')} Add another</button>`
+      : st === 'fail'
+        ? `<button type="button" class="am-hero-pill am-hero-act" onclick="amPhotoUp(_am)">${ic('undo')} Try again</button>`
+        : '';
+  if (act.innerHTML !== btn) act.innerHTML = btn;
+  // The button that had focus went (or the area itself held it while the
+  // photo went up): focus goes to the button there is now, or the area.
+  const a = document.activeElement;
+  if (had && (a === hero || !hero.contains(a))) {
+    const b = act.querySelector('button') || (!ph && document.getElementById('amPhotoBtn'));
+    (b || hero).focus({ preventScroll: true });
+  }
 }
 
 /* ============================================================
