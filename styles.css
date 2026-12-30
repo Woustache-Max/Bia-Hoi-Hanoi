@@ -7451,6 +7451,13 @@ html.lay-desk.side-hidden .near-chip {
   line-height: 1.4;
   color: var(--muted);
 }
+/* Under the longer list's 20 spots: "Showing 20 of 23 spots. Type more to narrow it down." */
+.ms-cut {
+  padding: 8px 16px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
 .ms-more-note {
   border-top: 1px solid var(--line);
   margin-top: 4px;

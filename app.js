@@ -16857,6 +16857,11 @@ function msPaint() {
           .join('') +
         '</div>';
     }
+    // The longer list stops at 20 spots: a quiet line under them says how many
+    // matched (not a row to pick; the screen reader message says it too).
+    const cut = more && found.length > spotsHere.length;
+    if (cut)
+      h += `<div class="ms-cut" aria-hidden="true">Showing ${spotsHere.length} of ${found.length} spots. Type more to narrow it down.</div>`;
     if (plain.length) {
       h +=
         '<div role="group" aria-labelledby="msPlacesHd"><div class="ms-sec" id="msPlacesHd">Places on the map (' + plain.length + ')</div>' +
@@ -16882,8 +16887,9 @@ function msPaint() {
         [a && a + ' spot' + (a === 1 ? '' : 's'), b && b + ' place' + (b === 1 ? '' : 's')].filter(Boolean).join(' and ');
       say = more
         ? 'Showing ' +
-          count(spotsHere.length, places.length) +
+          (cut ? spotsHere.length + ' of ' + count(found.length, places.length) : count(spotsHere.length, places.length)) +
           '.' +
+          (cut ? ' Type more to narrow it down.' : '') +
           (moreSt === 'loading'
             ? ' Looking for more places…'
             : moreSt === 'error'
