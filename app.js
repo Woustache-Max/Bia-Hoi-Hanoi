@@ -1487,7 +1487,7 @@ function hoursUnconfirmed(s) {
   );
 }
 function openNowOn() {
-  return !!(document.getElementById('fOpen') || {}).checked;
+  return !!_flt.open;
 }
 const HOURS_UNCONFIRMED_TAG =
   '<span class="hours-unconfirmed">Hours not confirmed</span>';
@@ -2450,6 +2450,8 @@ function setupSwipe() {
       // Add a spot: step 1 leaves the map showing above; step 2 fills the sheet.
       sb.classList.toggle('add1', !!sbBody.querySelector(':scope > .add1'));
       sb.classList.toggle('add2', !!sbBody.querySelector(':scope > .add2'));
+      // The Filters page: the whole side panel, or a full-height sheet.
+      sb.classList.toggle('fsb', !!sbBody.querySelector(':scope > .fpage'));
       // The Bia crawl: the plan or the end leaves the top of the map showing,
       // the card on the crawl is as tall as it needs. Its pins go with it.
       const cwp = sbBody.querySelector(':scope > .crawl-panel');
@@ -2569,6 +2571,8 @@ function sheetCanDrag(sb, el) {
   // header, never from the form itself, so filling it in can't close it.
   const form = el.closest('.spot-form');
   if (form && !el.closest('.sf-head')) return false;
+  // The Filters page closes with Back and its X, not a swipe.
+  if (el.closest('.fpage')) return false;
   for (let n = el; n; n = n.parentElement) {
     if (n.scrollTop > 0) return false;
     if (n === sb) break;
@@ -2795,7 +2799,8 @@ function onSearch() {
     // A map link also takes the place of start-up's list skeleton, so
     // "Opening the link…" shows at once (the list itself waits for start-up).
     const skel = !!document.querySelector('#sidebarBody .sk-row');
-    if (listShowing() || searchModeOn() || (skel && searchLinkQ())) renderList();
+    if (fpShown()) fpUpdate(); // Search on the map, beside the Filters page
+    else if (listShowing() || searchModeOn() || (skel && searchLinkQ())) renderList();
   }, 120);
 }
 function clearSearch() {
@@ -2804,36 +2809,66 @@ function clearSearch() {
   const clr = document.getElementById('searchClear');
   if (clr) clr.classList.remove('show');
   msSync();
-  const rb = document.getElementById('resultBar');
-  if (rb) {
-    rb.textContent = '';
-    rb.classList.remove('show');
-  }
   // Clear only clears: it redraws the list if that's what's showing, and never
   // swaps another panel for it.
   if (listShowing()) renderList();
+  else if (fpShown()) fpUpdate();
+}
+/* ── FILTERS ──
+   One set, in _flt: Open now, a glass up to 12k, 14k or 15k, Beer 4+ and Food
+   4+ (the scores people see, to one decimal), and any vibes. Every change counts
+   at once: the map, the list, the Filters page and the Search tab's buttons all
+   read it. They last through a reload, not after the app is closed. */
+const FLT_PRICES = [12000, 14000, 15000];
+function fltEmpty() {
+  return { open: false, price: 0, beer: false, food: false, vibes: [] };
+}
+var _flt = fltEmpty();
+// "15k or less"
+function fltPriceLabel(p) {
+  return Math.round(p / 1000) + 'k or less';
+}
+// A glass's price in đồng, or 0 when the spot has none (or "Ask").
+function priceOf(s) {
+  return parseInt(String(s.pricePerGlass || '').replace(/\D/g, ''), 10) || 0;
+}
+// Beer or Food as people see it: to one decimal, so a 4.0 on screen passes.
+// The saved copy keeps both scores, so this works offline too.
+function rated4(s, key) {
+  const a = catAvg(s, key);
+  return !!a && +a.toFixed(1) >= 4;
+}
+// Does a spot pass the filters? skip leaves one out ('open', 'price', 'beer',
+// 'food', 'vibes'), or all of them ('all'), for the counts that say what would help.
+function fltPass(s, skip) {
+  const f = _flt;
+  if (skip === 'all') return true;
+  if (f.vibes.length && skip !== 'vibes' && !f.vibes.some((v) => (s.vibes || []).includes(v)))
+    return false;
+  if (f.price && skip !== 'price') {
+    const p = priceOf(s);
+    if (!p || p > f.price) return false;
+  }
+  if (f.beer && skip !== 'beer' && !rated4(s, 'beer')) return false;
+  if (f.food && skip !== 'food' && !rated4(s, 'food')) return false;
+  // Open now keeps the spots with no hours yet: the list shows them last, in their own group.
+  if (f.open && skip !== 'open' && !isOpen(s) && !hoursUnconfirmed(s)) return false;
+  return true;
+}
+// Something changed the filters: save them, and redraw whatever shows them.
+function fltChanged() {
+  saveFilters();
+  if (fpShown()) {
+    drawMarkers();
+    markFiltersBtn();
+    fpUpdate();
+  } else renderList();
 }
 function clearFilters() {
-  const setV = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.value = val;
-  };
-  const setC = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.checked = val;
-  };
-  window._vibeFilter = [];
-  updateVibeBtn();
-  setV('fRating', '0');
-  setV('fPrice', '0');
-  setC('fOpen', false);
-  setC('fVerified', false);
-  try {
-    sessionStorage.removeItem('bhFilters');
-  } catch (e) {}
-  renderList();
+  _flt = fltEmpty();
+  fltChanged();
 }
-// "Clear filters" on the Showing line: every filter and the search box.
+// The empty list's "Clear search and filters": every filter and the search box.
 function clearAllFilters() {
   const sb = document.getElementById('searchBox');
   if (sb) sb.value = '';
@@ -2845,17 +2880,15 @@ function clearAllFilters() {
 }
 // The filters that are on, by name. Vibes count as one, however many are picked.
 function activeFilterNames() {
-  const v = (id) => (document.getElementById(id) || {}).value;
-  const c = (id) => !!(document.getElementById(id) || {}).checked;
   return [
-    (window._vibeFilter || []).length && 'Vibe',
-    +v('fRating') > 0 && 'Rating',
-    +v('fPrice') > 0 && 'Price',
-    c('fOpen') && 'Open now',
-    c('fVerified') && 'Verified only',
+    _flt.open && 'Open now',
+    _flt.price && fltPriceLabel(_flt.price),
+    _flt.beer && 'Beer 4+',
+    _flt.food && 'Food 4+',
+    _flt.vibes.length && (_flt.vibes.length === 1 ? _flt.vibes[0] : 'Vibes'),
   ].filter(Boolean);
 }
-// "Open now and Verified only"
+// "Open now and Beer 4+"
 function joinAnd(a) {
   return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 }
@@ -2876,11 +2909,11 @@ function saveFilters() {
   try {
     const f = {
       w: whereEncode(_where),
-      v: window._vibeFilter || [],
-      r: (document.getElementById('fRating') || {}).value || '0',
-      p: (document.getElementById('fPrice') || {}).value || '0',
-      o: !!(document.getElementById('fOpen') || {}).checked,
-      vf: !!(document.getElementById('fVerified') || {}).checked,
+      o: _flt.open,
+      p: _flt.price,
+      b: _flt.beer,
+      fo: _flt.food,
+      v: _flt.vibes,
       rad: (document.getElementById('fRadius') || {}).value || '',
     };
     sessionStorage.setItem('bhFilters', JSON.stringify(f));
@@ -2888,6 +2921,8 @@ function saveFilters() {
 }
 // Filters last only while the app is open: they survive a reload, but not closing
 // and opening it again. Older versions kept them for good; that copy is removed.
+// What an older version saved and this one doesn't have (Verified only, a
+// rating, up to 20,000 or 30,000) is dropped quietly; the rest is kept.
 function loadFilters() {
   try {
     localStorage.removeItem('bhFilters');
@@ -2895,25 +2930,22 @@ function loadFilters() {
   try {
     const raw = sessionStorage.getItem('bhFilters');
     if (!raw) return;
-    const f = JSON.parse(raw);
-    const setV = (id, val) => {
-      const el = document.getElementById(id);
-      if (el && val != null) el.value = val;
-    };
-    const setC = (id, val) => {
-      const el = document.getElementById(id);
-      if (el) el.checked = !!val;
-    };
+    const f = JSON.parse(raw) || {};
     // The Where filter; older versions saved a Hanoi area instead.
     _where = whereDecode(f.w) || (f.d ? whereFromArea(f.d) : null);
-    window._vibeFilter = Array.isArray(f.v) ? f.v : f.v ? [f.v] : [];
-    updateVibeBtn();
-    setV('fRating', f.r);
-    setV('fPrice', f.p);
-    setC('fOpen', f.o);
-    setC('fVerified', f.vf);
+    const p = +f.p || 0;
+    const v = Array.isArray(f.v) ? f.v : f.v ? [f.v] : [];
+    _flt = {
+      open: !!f.o,
+      price: FLT_PRICES.includes(p) ? p : 0,
+      beer: !!f.b,
+      food: !!f.fo,
+      vibes: v.filter((x, i) => VIBES.includes(x) && v.indexOf(x) === i),
+    };
     // Near me distances: 500 m, 1, 2 or 5 km. Anything else saved goes to 1 km.
-    if (f.rad) setV('fRadius', ['0.5', '1', '2', '5'].includes(String(f.rad)) ? String(f.rad) : '1');
+    const rs = document.getElementById('fRadius');
+    if (f.rad && rs) rs.value = ['0.5', '1', '2', '5'].includes(String(f.rad)) ? String(f.rad) : '1';
+    saveFilters(); // without what was dropped
   } catch (e) {}
 }
 /* ── SEARCH: a forgiving matcher, built in (no library) ────────────────
@@ -3086,94 +3118,329 @@ function spotSearchTexts(s) {
 }
 // The spots the filters allow, then the search on top (best match first). The
 // search result is kept in window._search for the list (ranking, Closest matches).
-function visibleSpots() {
+// skip (see fltPass) is only for counting: it leaves window._search alone.
+function visibleSpots(skip) {
   const raw = searchLinkQ() ? '' : document.getElementById('searchBox').value; // a link isn't words to match
-  const vibeSel = window._vibeFilter || [];
-  const minR = +document.getElementById('fRating').value,
-    maxP = +document.getElementById('fPrice').value;
-  const openOnly = document.getElementById('fOpen').checked;
-  const verifiedOnly = document.getElementById('fVerified').checked;
   // Near me doesn't hide anything: its distance is a circle on the map.
-  const filtered = spots.filter((s) => {
-    if (s.status === 'perm_closed') return false;
-    if (!whereMatches(s)) return false;
-    if (vibeSel.length && !vibeSel.some((vv) => (s.vibes || []).includes(vv)))
-      return false;
-    if (minR && spotAvg(s) < minR) return false;
-    if (maxP) {
-      const p = parseInt((s.pricePerGlass || '').replace(/\D/g, '')) || 0;
-      if (!p || p > maxP) return false;
-    }
-    if (openOnly && !isOpen(s) && !hoursUnconfirmed(s)) return false;
-    if (verifiedOnly && !s.verified) return false;
-    return true;
-  });
+  const filtered = spots.filter(
+    (s) => s.status !== 'perm_closed' && whereMatches(s) && fltPass(s, skip),
+  );
   if (!searchFold(raw)) {
-    window._search = null;
+    if (!skip) window._search = null;
     return filtered;
   }
-  window._search = searchRank(filtered, raw, spotSearchTexts);
-  return window._search.list;
+  const found = searchRank(filtered, raw, spotSearchTexts);
+  if (!skip) window._search = found;
+  return found.list;
+}
+// Does the list follow the map? Not with a search, Near me, a picked place or
+// the Where filter: those look everywhere.
+function listByArea() {
+  const q = searchLinkQ() ? '' : searchQuery();
+  return !q && !window._placeOrigin && !window._me && !_where;
+}
+// What the list shows with the filters on (or with one left out, skip): the
+// rows, not counting the group whose hours aren't known (with Open now), and
+// that group. here: what the list shows (the map's view, when it follows the
+// map); all: everywhere. list/every: the spots themselves.
+function fltCount(skip) {
+  const every = visibleSpots(skip);
+  const byArea = listByArea();
+  const b = byArea ? map.getBounds() : null;
+  const list = b ? every.filter((s) => b.contains([s.lat, s.lng])) : every;
+  const openOn = _flt.open && skip !== 'open' && skip !== 'all';
+  const split = (a) => {
+    const u = openOn ? a.filter(hoursUnconfirmed).length : 0;
+    return { known: a.length - u, unknown: u };
+  };
+  return { byArea, here: split(list), all: split(every), list, every };
 }
 
 /* ============================================================
-   VIBE FILTER (multi-select) + SURPRISE PICKER
+   FILTERS PAGE + SURPRISE PICKER
+   The Filters button opens one page: on phones a full-height sheet, on
+   computers in the side panel instead of the list. Open now, a glass up to,
+   Rated 4 or more for, Vibe. Every tap counts at once (the map and the number
+   follow); Show only closes the page and shows the list. Back, the X and
+   Escape close it too, keeping what was picked.
    ============================================================ */
-function updateVibeBtn() {
-  const btn = document.getElementById('fVibeBtn');
-  if (!btn) return;
-  const sel = window._vibeFilter || [];
-  btn.textContent = sel.length
-    ? sel.length === 1
-      ? sel[0]
-      : sel.length + ' vibes'
-    : 'Any vibe';
-  btn.style.borderColor = sel.length ? 'var(--gold)' : 'var(--line)';
-  btn.style.fontWeight = sel.length ? '700' : '400';
+// While the page is open: the vibes it lists (in order), whether all show,
+// and what screen readers last heard.
+var _fpg = null;
+const FP_VIBES_SHORT = 8;
+function fpShown() {
+  return !!document.querySelector('#sidebarBody > .fpage');
 }
-function openVibeFilter() {
-  const sel = window._vibeFilter || [];
-  const chips = VIBES.map((v) => {
-    const on = sel.includes(v);
-    return (
-      '<button type="button" data-v="' +
-      esc(v) +
-      '" data-on="' +
-      (on ? '1' : '0') +
-      '" class="chip-pick" onclick="toggleVibePick(this)">' +
-      vibeHTML(v) +
-      '</button>'
-    );
-  }).join('');
-  modal(
-    '<h2 style="margin:0 0 4px;font-size:18px">Filter by vibe</h2>' +
-      '<p style="font-size:12px;color:var(--muted);margin:2px 0 12px">Pick any that appeal. Shows spots matching at least one.</p>' +
-      '<div id="vibePicks" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">' +
-      chips +
-      '</div>' +
-      '<button class="btn-gold" style="width:100%" onclick="applyVibeFilter()">Show spots</button>' +
-      '<button class="btn-line" style="width:100%;margin-top:8px" onclick="clearVibeFilter()">Clear vibes</button>',
+// The vibes some open spot has, the most common first (ties in the usual
+// order), and any picked one no open spot has, after them.
+function fpVibeOrder() {
+  const n = {};
+  spots.forEach((s) => {
+    if (s.status !== 'active') return;
+    new Set(s.vibes || []).forEach((v) => {
+      if (VIBES.includes(v)) n[v] = (n[v] || 0) + 1;
+    });
+  });
+  const have = VIBES.filter((v) => n[v]).sort((a, b) => n[b] - n[a] || VIBES.indexOf(a) - VIBES.indexOf(b));
+  return have.concat(_flt.vibes.filter((v) => !have.includes(v)));
+}
+function fpChip(lbl, on, attrs) {
+  return `<button type="button" class="ci-chip" aria-pressed="${on ? 'true' : 'false'}" ${attrs}>${lbl}</button>`;
+}
+function fpVibesHTML() {
+  return _fpg.vibes
+    .map((v) => fpChip(vibeHTML(v), _flt.vibes.includes(v), `data-v="${esc(v)}" onclick="fpVibe(this)"`))
+    .join('');
+}
+function openFilters() {
+  if (fpShown()) return;
+  const box = document.getElementById('searchBox');
+  if (box && document.activeElement === box) box.blur(); // the keyboard goes
+  _fpg = { vibes: fpVibeOrder(), all: false, said: null, sayT: 0, src: spots };
+  navPush('filters');
+  openSidebar();
+  const prices = [['Any', 0]].concat(FLT_PRICES.map((p) => [Math.round(p / 1000) + 'k', p]));
+  document.getElementById('sidebarBody').innerHTML = `<div class="panel fpage" role="region" aria-labelledby="fpTitle">
+    <div class="fp-scroll">
+      <div class="fp-head">
+        <h2 class="fp-title" id="fpTitle" tabindex="-1">Filters</h2>
+        <button type="button" class="add-x fp-x" onclick="filtersClose()" aria-label="Close filters">${ic('close')}</button>
+      </div>
+      <button type="button" class="fp-open" id="fpOpen" role="switch" aria-checked="false" onclick="fltSet('open')">
+        <span class="fp-open-ic" aria-hidden="true">${ic('opennow')}</span><span class="fp-open-lbl">Open now</span><span class="fp-sw" aria-hidden="true"></span>
+      </button>
+      <div class="fp-sec" role="group" aria-labelledby="fpPriceL">
+        <div class="am-lbl" id="fpPriceL">A glass of bia hơi, up to</div>
+        <div class="ci-chips am-chips" id="fpPrice">${prices.map((p) => fpChip(p[0], false, `data-p="${p[1]}" onclick="fltSet('price', ${p[1]})"`)).join('')}</div>
+        <p class="fp-quiet" id="fpPriceNote" hidden></p>
+      </div>
+      <div class="fp-sec" role="group" aria-labelledby="fpRateL">
+        <div class="am-lbl" id="fpRateL">Rated 4 or more for</div>
+        <div class="ci-chips am-chips">${fpChip('Beer', false, 'id="fpBeer" onclick="fltSet(\'beer\')"')}${fpChip('Food', false, 'id="fpFood" onclick="fltSet(\'food\')"')}</div>
+      </div>
+      <div class="fp-sec" role="group" aria-labelledby="fpVibeL" aria-describedby="fpVibeSub">
+        <div class="am-lbl" id="fpVibeL">Vibe</div>
+        <p class="fp-sub" id="fpVibeSub">Spots with any of the ones you pick.</p>
+        <div class="ci-chips am-chips am-vibes" id="fpVibes">${fpVibesHTML()}</div>
+        <button type="button" class="btn-line fp-more" id="fpMore" aria-controls="fpVibes" onclick="fpMoreVibes()" hidden></button>
+      </div>
+    </div>
+    <div class="add-foot fp-foot">
+      <p class="fp-note" id="fpNote" hidden></p>
+      <button type="button" class="btn-line fp-help" id="fpHelp" hidden></button>
+      <div class="fp-btns">
+        <button type="button" class="btn-line fp-clear" onclick="fltClearAll()">Clear</button>
+        <button type="button" class="btn-gold fp-show" id="fpGo" onclick="fpShow()"></button>
+      </div>
+      <div class="sr-only" id="fpLive" role="status" aria-live="polite"></div>
+    </div>
+  </div>`;
+  const sb = document.getElementById('sidebar');
+  if (sb) sb.scrollTop = 0;
+  markFiltersBtn();
+  fpUpdate();
+  const t = document.getElementById('fpTitle');
+  if (t)
+    try {
+      t.focus({ preventScroll: true });
+    } catch (e) {
+      t.focus();
+    }
+}
+// Older code (and the Search tab's Filters button) toggle it.
+function toggleFilters() {
+  if (fpShown()) filtersClose();
+  else openFilters();
+}
+// One filter on or off. kind: 'open', 'beer', 'food' switch; 'price' takes p
+// (0 for Any; the price already picked switches it off, as in Add a spot).
+function fltSet(kind, p) {
+  if (kind === 'price') _flt.price = p && _flt.price !== p ? p : 0;
+  else _flt[kind] = !_flt[kind];
+  fltChanged();
+}
+function fpVibe(btn) {
+  const v = btn.getAttribute('data-v');
+  _flt.vibes = _flt.vibes.includes(v) ? _flt.vibes.filter((x) => x !== v) : _flt.vibes.concat(v);
+  fltChanged();
+}
+function fpMoreVibes() {
+  _fpg.all = !_fpg.all;
+  fpUpdate();
+}
+// Clear on the page, and Clear all over the list: the filters only, never the
+// words in the search box.
+function fltClearAll() {
+  _flt = fltEmpty();
+  fltChanged();
+}
+// One filter off (the buttons over the list, the page's "Without ..." button).
+// kind: 'open', 'price', 'beer', 'food', 'vibes' (all of them), or 'vibe' with v.
+function fltOff(kind, v) {
+  if (kind === 'vibe') _flt.vibes = _flt.vibes.filter((x) => x !== v);
+  else if (kind === 'vibes') _flt.vibes = [];
+  else if (kind === 'all') _flt = fltEmpty();
+  else if (kind === 'price') _flt.price = 0;
+  else _flt[kind] = false;
+  fltChanged();
+}
+// The page's button, the lines over it, and the one button that helps most
+// when nothing matches. act: 'show', 'elsewhere' or '' (off).
+function fpState() {
+  if (!spotsLoaded) return { btn: 'Loading spots…', act: '', notes: [] };
+  // Nothing came (no connection and no saved copy): the list says so.
+  if (!spots.length) return { btn: 'No spots to show yet', act: '', notes: [] };
+  const c = fltCount();
+  const n = c.here.known,
+    u = c.here.unknown;
+  const notes = [];
+  const area = (m) => (c.byArea && c.all.known > m ? `${m} in this area, ${c.all.known} everywhere` : '');
+  if (n || u) {
+    if (area(n)) notes.push(area(n));
+    if (n && u) notes.push(`Plus ${u} where we don’t know the hours yet`);
+    return { btn: n ? 'Show ' + nSpots(n) : `Show ${u} with hours not known yet`, act: 'show', notes, c };
+  }
+  if (c.byArea && (c.all.known || c.all.unknown)) {
+    const m = c.all.known;
+    return {
+      btn: m ? `See ${nSpots(m)} elsewhere` : `See ${c.all.unknown} elsewhere, hours not known yet`,
+      act: 'elsewhere',
+      notes,
+      c,
+    };
+  }
+  // Nothing anywhere: the filter whose removal brings back the most spots.
+  const kinds = [
+    ['open', 'Open now'],
+    ['price', fltPriceLabel(_flt.price)],
+    ['beer', 'Beer 4+'],
+    ['food', 'Food 4+'],
+    ['vibes', _flt.vibes.length === 1 ? _flt.vibes[0] : 'the vibes'],
+  ].filter((k) => (k[0] === 'vibes' ? _flt.vibes.length : _flt[k[0]]));
+  // Ranked by how many it brings back anywhere; the number is what the
+  // button will then show (the part in view, when the list follows the map).
+  const say = (x) => x.here.known || x.all.known || x.here.unknown || x.all.unknown;
+  let help = null;
+  kinds.forEach((k) => {
+    const x = fltCount(k[0]);
+    const m = x.all.known + x.all.unknown;
+    if (m && (!help || m > help.m)) help = { kind: k[0], lbl: 'Without ' + k[1], m, n: say(x) };
+  });
+  if (!help && kinds.length > 1) {
+    const x = fltCount('all');
+    if (x.all.known) help = { kind: 'all', lbl: 'Without any filters', n: say(x) };
+  }
+  if (!help && searchQuery() && !searchLinkQ()) notes.push('Nothing matches the words in the search box either.');
+  return { btn: 'No spots match', act: '', notes, help, c };
+}
+function fpUpdate() {
+  if (!fpShown() || !_fpg) return;
+  const $ = (id) => document.getElementById(id);
+  // Spots that arrived after the page opened (start-up, or live data after
+  // the saved copy) bring their vibes.
+  if (_fpg.src !== spots) {
+    _fpg.src = spots;
+    _fpg.vibes = fpVibeOrder();
+    $('fpVibes').innerHTML = fpVibesHTML();
+  }
+  const press = (el, on) => el && el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  $('fpOpen').setAttribute('aria-checked', _flt.open ? 'true' : 'false');
+  document.querySelectorAll('#fpPrice .ci-chip').forEach((b) => press(b, +b.dataset.p === _flt.price));
+  press($('fpBeer'), _flt.beer);
+  press($('fpFood'), _flt.food);
+  // Vibes: the first 8, plus any picked further down, or all of them.
+  _flt.vibes.forEach((v) => {
+    if (!_fpg.vibes.includes(v)) {
+      _fpg.vibes.push(v);
+      $('fpVibes').innerHTML = fpVibesHTML();
+    }
+  });
+  const many = _fpg.vibes.length > FP_VIBES_SHORT;
+  document.querySelectorAll('#fpVibes .ci-chip').forEach((b, i) => {
+    const on = _flt.vibes.includes(b.getAttribute('data-v'));
+    press(b, on);
+    b.hidden = many && !_fpg.all && i >= FP_VIBES_SHORT && !on;
+  });
+  const more = $('fpMore');
+  more.hidden = !many;
+  more.textContent = _fpg.all ? 'Show fewer' : 'Show all ' + _fpg.vibes.length;
+  more.setAttribute('aria-expanded', _fpg.all ? 'true' : 'false');
+  if (!_fpg.vibes.length)
+    $('fpVibes').innerHTML = spots.length ? '<p class="fp-quiet">No spot has a vibe yet.</p>' : '';
+  const st = fpState();
+  // With a price: how many it leaves out for having no price yet.
+  const pn = $('fpPriceNote');
+  let none = 0;
+  if (_flt.price && spotsLoaded) none = fltCount('price').list.filter((s) => !priceOf(s)).length;
+  pn.hidden = !none;
+  pn.textContent = none
+    ? none === 1
+      ? '1 spot has no price yet, so it’s left out.'
+      : none + ' spots have no price yet, so they’re left out.'
+    : '';
+  const note = $('fpNote');
+  note.hidden = !st.notes.length;
+  note.innerHTML = st.notes.map(esc).join('<br>');
+  const help = $('fpHelp');
+  help.hidden = !st.help;
+  if (st.help) {
+    help.textContent = st.help.lbl + ': ' + nSpots(st.help.n);
+    help.onclick = () => fltOff(st.help.kind);
+  }
+  const show = $('fpGo');
+  show.textContent = st.btn;
+  show.disabled = !st.act;
+  _fpg.act = st.act;
+  _fpg.every = st.c ? st.c.every : [];
+  // Screen readers hear the new number once, when it changes, not on every redraw.
+  const say = [st.btn].concat(st.notes, st.help ? [help.textContent] : []).join('. ');
+  if (_fpg.said === null) _fpg.said = say;
+  clearTimeout(_fpg.sayT);
+  _fpg.sayT = setTimeout(() => {
+    const live = document.getElementById('fpLive');
+    if (!live || !_fpg || say === _fpg.said) return;
+    _fpg.said = say;
+    live.textContent = say;
+  }, 400);
+}
+// Show: closes the page and shows the list. "See 22 spots elsewhere" first
+// moves the map to show them.
+function fpShow() {
+  if (!_fpg || !_fpg.act) return;
+  if (_fpg.act === 'elsewhere' && _fpg.every.length) {
+    map.invalidateSize();
+    map.fitBounds(L.latLngBounds(_fpg.every.map((s) => [s.lat, s.lng])), {
+      paddingTopLeft: [24, 24],
+      paddingBottomRight: [24, isPhoneLayout() ? 90 : 24],
+      maxZoom: 15,
+      animate: false,
+    });
+  }
+  filtersClose();
+}
+// The X, Show, Escape: the page goes (with its Back entry) and the list shows.
+function filtersClose() {
+  if (!fpShown()) return;
+  navDrop('filters');
+  fpCloseUI();
+}
+function fpCloseUI() {
+  clearTimeout(_fpg && _fpg.sayT);
+  _fpg = null;
+  renderList();
+  const sb = document.getElementById('sidebar');
+  if (sb) {
+    sb.classList.remove('fsb'); // now, not after the watcher, so the Filters button can take focus
+    sb.scrollTop = 0;
+  }
+  // Keyboard users carry on from the Filters button (the Search tab's, on phones).
+  const b = [document.getElementById('filtersBtn'), document.querySelector('#sidebarBody .sx-filters')].find(
+    (x) => x && x.getClientRects().length,
   );
-}
-function toggleVibePick(btn) {
-  const on = btn.getAttribute('data-on') === '1';
-  btn.setAttribute('data-on', on ? '0' : '1');
-}
-function applyVibeFilter() {
-  window._vibeFilter = [
-    ...document.querySelectorAll('#vibePicks button[data-on="1"]'),
-  ].map((b) => b.getAttribute('data-v'));
-  updateVibeBtn();
-  closeModal();
-  renderList();
-  saveFilters();
-}
-function clearVibeFilter() {
-  window._vibeFilter = [];
-  updateVibeBtn();
-  closeModal();
-  renderList();
-  saveFilters();
+  if (b)
+    try {
+      b.focus({ preventScroll: true });
+    } catch (e) {}
 }
 function surpriseSpot() {
   let pool = visibleSpots();
@@ -3282,6 +3549,7 @@ function renderList(sortByDist) {
 // open spot or the add-a-spot form is never rebuilt.
 map.on('moveend', () => {
   if (document.getElementById('areaLine')) renderListBody();
+  else if (fpShown()) fpUpdate(); // the Filters page counts what's in view
 });
 // The search bar, filters and "Showing N of M" belong to the spot list, so they
 // show only while the panel holds the list. One watcher decides, whatever
@@ -3430,8 +3698,6 @@ function drawListBody() {
   if (!window._weekLoaded) loadWeekPopular();
   const body = document.getElementById('sidebarBody');
   const filterNames = activeFilterNames();
-  // Hidden until the list is drawn; see showResultBar below.
-  showResultBar(0, 0);
   if (!spots.length) {
     body.innerHTML =
       '<div class="empty-note">' + ic('glass-full') + ' No spots yet.<br><br><b>Sign in</b>, then tap <b>+ Add spot</b> to put the first bia hơi on the map!</div>';
@@ -3450,7 +3716,8 @@ function drawListBody() {
   const desk = !isPhoneLayout();
   const placesSec = (sxMode || desk) && searching ? '<div id="placesSec">' + placesHTML() + '</div>' : '';
   const placesFirst = sxMode && !!placesSec && (!list.length || !!(window._search && window._search.mode !== 'all'));
-  const pre = whereChipHTML('list') + (sxMode ? searchExtrasHTML(q) : '') + (placesFirst ? placesSec : '');
+  const pre =
+    whereChipHTML('list') + (sxMode ? searchExtrasHTML(q) : fltBarHTML(false)) + (placesFirst ? placesSec : '');
   const post = placesFirst ? '' : placesSec;
   if (_where && !whereHasSpots()) {
     body.innerHTML = pre + whereEmptyHTML() + post;
@@ -3490,21 +3757,31 @@ function drawListBody() {
   // What heads the list: where distances count from, the search count, or the
   // sort chips. On a computer a search says so: 23 spots for “bia hoi”.
   const distNote = `<div class="dist-note">${ic('nearme-full')} Sorted by distance from you</div>`;
+  // The rows, not counting the group whose hours aren't known (Open now).
+  const rows = hoursDividerAt >= 0 ? hoursDividerAt : list.length;
   const listHead = place
     ? `<div class="place-head">${ic('pin-full')}<span>Nearest to <b>${esc(place.title)}</b></span><button type="button" class="place-head-x" onclick="placeClear()" aria-label="Back to all spots">${ic('close')}</button></div>`
     : desk && searching
-      ? `<div class="search-head">${list.length} spot${list.length === 1 ? '' : 's'} for “${esc(q)}”</div>` + (origin ? distNote : '')
+      ? `<div class="search-head">${rows} spot${rows === 1 ? '' : 's'} for “${esc(q)}”</div>` + (origin ? distNote : '')
       : origin
         ? distNote
         : sxMode && searching
-          ? `<div class="sx-sec"><span>${list.length} spot${list.length === 1 ? '' : 's'}</span></div>`
+          ? `<div class="sx-sec"><span>${rows} spot${rows === 1 ? '' : 's'}</span></div>`
           : sortBarHTML(false);
+  // With a filter on: "7 of 52 spots", 52 being what the same list shows with
+  // no filters. Without: "24 spots in this area" when the list follows the map.
+  let countLine = '';
+  if (filterNames.length) {
+    const all = visibleSpots('all');
+    const b = byArea ? map.getBounds() : null;
+    const total = b ? all.filter((s) => b.contains([s.lat, s.lng])).length : all.length;
+    countLine = `<div class="flt-count"${byArea ? ' id="areaLine"' : ''}>${rows} of ${nSpots(total)}${showAllBtn}</div>`;
+  } else if (byArea)
+    countLine = `<div id="areaLine" style="font-size:12px;font-weight:600;color:var(--muted);padding:0 12px 8px">${list.length} spot${list.length === 1 ? '' : 's'} in this area${showAllBtn}</div>`;
   body.innerHTML =
     pre +
     listHead +
-    (byArea
-      ? `<div id="areaLine" style="font-size:12px;font-weight:600;color:var(--muted);padding:0 12px 8px">${list.length} spot${list.length === 1 ? '' : 's'} in this area${showAllBtn}</div>`
-      : '') +
+    countLine +
     (srch && srch.mode === 'closest'
       ? '<div class="search-note">No exact match. Closest matches:</div>'
       : '') +
@@ -3517,7 +3794,7 @@ function drawListBody() {
           _i === dividerAt
             ? '<div style="' + _dividerStyle + '">Not enough reviews yet</div>'
             : _i === hoursDividerAt
-              ? '<div style="' + _dividerStyle + '">Hours not confirmed: may be open</div>'
+              ? '<div class="hours-head" style="' + _dividerStyle + '">Hours not known yet · ' + (list.length - hoursDividerAt) + '</div>'
               : _i === farDividerAt
                 ? '<div style="' + _dividerStyle + '">Further than ' + radiusLabel(nearRadius()) + '</div>'
                 : '';
@@ -3567,36 +3844,27 @@ function drawListBody() {
       .join('') +
     post;
   staggerRows(body);
-  // "Showing 24 of 51 spots · Clear filters" whenever a filter or the search is
-  // narrowing the list. 24 counts every row drawn above (ranked, "Not enough
-  // reviews yet" and "Hours not confirmed" alike); 51 is what the same area
-  // shows with nothing on. An empty list says so itself, so no line then.
-  if (filterNames.length || searching) {
-    const inView = byArea ? map.getBounds() : null;
-    const totalHere = spots.filter(
-      (s) =>
-        s.status !== 'perm_closed' &&
-        whereMatches(s) &&
-        (!inView || inView.contains([s.lat, s.lng])),
-    ).length;
-    showResultBar(body.querySelectorAll('.list-item').length, totalHere);
-  }
 }
-function showResultBar(shown, total) {
-  const rb = document.getElementById('resultBar');
-  if (!rb) return;
-  if (shown > 0 && shown < total) {
-    rb.innerHTML =
-      'Showing ' +
-      shown +
-      ' of ' +
-      total +
-      ' spots · <button type="button" class="rb-clear" onclick="clearAllFilters()">Clear filters</button>';
-    rb.classList.add('show');
-  } else {
-    rb.textContent = '';
-    rb.classList.remove('show');
-  }
+// Over the list: one button for each filter that is on, with an x to take it
+// off, then Clear all. On the Search tab, only what its quick buttons don't
+// have (a vibe, 12k or 14k), so nothing shows twice.
+function fltBarHTML(sxMode) {
+  if (!activeFilterNames().length) return '';
+  const chip = (lbl, call, data) =>
+    `<button type="button" class="flt-chip" onclick="${call}"${data ? ` data-v="${esc(data)}"` : ''} aria-label="Take off ${esc(lbl)}"><span>${esc(lbl)}</span>${ic('close')}</button>`;
+  const out = [];
+  if (!sxMode) {
+    if (_flt.open) out.push(chip('Open now', "fltOff('open')"));
+    if (_flt.price) out.push(chip(fltPriceLabel(_flt.price), "fltOff('price')"));
+    if (_flt.beer) out.push(chip('Beer 4+', "fltOff('beer')"));
+    if (_flt.food) out.push(chip('Food 4+', "fltOff('food')"));
+  } else if (_flt.price && _flt.price !== 15000) out.push(chip(fltPriceLabel(_flt.price), "fltOff('price')"));
+  _flt.vibes.forEach((v) => out.push(chip(v, "fltOff('vibe',this.dataset.v)", v)));
+  return (
+    '<div class="flt-bar" role="group" aria-label="Filters on">' +
+    out.join('') +
+    '<button type="button" class="flt-clear" onclick="fltClearAll()">Clear all</button></div>'
+  );
 }
 
 /* ============================================================
@@ -16175,28 +16443,27 @@ function useRecent(i) {
   box.value = q;
   onSearch();
 }
-// Quick chips switch the matching filter on and off.
+// Quick chips switch the matching filter on and off; they read the same
+// filters as the Filters page. "15k or less" is on only at 15k (12k or 14k
+// show over the list instead).
 function searchChip(kind) {
-  const el = (id) => document.getElementById(id);
-  if (kind === 'open') el('fOpen').checked = !el('fOpen').checked;
-  else if (kind === 'top') el('fRating').value = +el('fRating').value >= 4 ? '0' : '4';
-  else if (kind === 'cheap')
-    el('fPrice').value = +el('fPrice').value === 15000 ? '0' : '15000';
-  saveFilters();
-  renderList();
+  if (kind === 'cheap') _flt.price = _flt.price === 15000 ? 0 : 15000;
+  else _flt[kind] = !_flt[kind];
+  fltChanged();
 }
 function searchExtrasHTML(q) {
-  const el = (id) => document.getElementById(id) || {};
   const n = activeFilterNames().length;
   const chip = (kind, label, on) =>
     `<button type="button" class="sx-chip${on ? ' on' : ''}" aria-pressed="${on}" onclick="searchChip('${kind}')">${label}</button>`;
   let h =
     '<div class="sx-chips">' +
-    chip('open', ic('opennow') + ' Open now', !!el('fOpen').checked) +
-    chip('top', ic('glass') + ' Top rated', +el('fRating').value >= 4) +
-    chip('cheap', 'Under 15k', +el('fPrice').value === 15000) +
-    `<button type="button" class="sx-chip${n ? ' on' : ''}" onclick="toggleFilters()">${ic(n ? 'filters-full' : 'filters')} Filters${n ? ' · ' + n : ''}</button>` +
-    '</div>';
+    chip('open', ic('opennow') + ' Open now', _flt.open) +
+    chip('beer', 'Beer 4+', _flt.beer) +
+    chip('food', 'Food 4+', _flt.food) +
+    chip('cheap', '15k or less', _flt.price === 15000) +
+    `<button type="button" class="sx-chip sx-filters${n ? ' on' : ''}" onclick="openFilters()">${ic(n ? 'filters-full' : 'filters')} Filters${n ? ' · ' + n : ''}</button>` +
+    '</div>' +
+    fltBarHTML(true);
   const rec = recentSearches();
   if (!q && rec.length)
     h +=
@@ -16266,7 +16533,6 @@ function searchLinkPaint() {
     if (isPhoneLayout() && !(sb && sb.classList.contains('open'))) return false;
     searchLinkGo(q);
   }
-  showResultBar(0, 0);
   const body = document.getElementById('sidebarBody');
   body.innerHTML =
     '<div class="sl-note" role="status">' +
@@ -20023,22 +20289,6 @@ function staggerRows(body) {
     el.addEventListener('animationend', () => el.classList.remove('row-in'), { once: true });
   });
 }
-function toggleFilters() {
-  const f = document.getElementById('filters');
-  const b = document.getElementById('filtersBtn');
-  const open = f.classList.contains('open') && !f.classList.contains('pop-out');
-  if (open) popHide(f, () => f.classList.remove('open'));
-  else {
-    popShow(f, () => f.classList.add('open'));
-    // The panel grows out of the Filters button.
-    if (b) {
-      const br = b.getBoundingClientRect();
-      const fr = f.getBoundingClientRect();
-      f.style.setProperty('--pop-x', Math.round(br.left + br.width / 2 - fr.left) + 'px');
-    }
-  }
-  if (b) b.setAttribute('aria-expanded', open ? 'false' : 'true');
-}
 document.addEventListener('keydown', (e) => {
   // Tab stays inside the open menu: past Help & about it goes round to Close.
   if (e.key === 'Tab' && drawerIsOpen()) {
@@ -20059,6 +20309,11 @@ document.addEventListener('keydown', (e) => {
     return;
   if (document.getElementById('modal')) {
     closeModal();
+    return;
+  }
+  // The Filters page: back to the list, keeping what was picked.
+  if (fpShown()) {
+    filtersClose();
     return;
   }
   const _esb = document.getElementById('sidebar');
@@ -21874,6 +22129,7 @@ function liveGot(d) {
     drawMarkers();
     markFiltersBtn();
     updateLatestDot();
+    fpUpdate();
   }
   liveRefreshOpen();
   setUserLabel();
@@ -22093,6 +22349,7 @@ function startupFinish() {
     drawMarkers();
     markFiltersBtn();
     updateLatestDot();
+    fpUpdate();
   }
   document.getElementById('sidebarBody').removeAttribute('aria-busy');
   if (!new URLSearchParams(location.search).get('spot') && untouched) {
@@ -24341,6 +24598,12 @@ window.addEventListener('popstate', function () {
     // Only the modal goes away — whatever view was open underneath is untouched.
     modalRemove();
     _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+    return;
+  }
+  // Back from the Filters page to the list (or the Search tab) underneath.
+  if (_popped === 'filters' && fpShown()) {
+    _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+    fpCloseUI();
     return;
   }
   // Back from the check-in sheet to the spot underneath.

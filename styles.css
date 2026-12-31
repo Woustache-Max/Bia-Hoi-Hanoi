@@ -175,15 +175,6 @@
   background: var(--card);
   color: var(--muted);
 }
-[data-theme='dark'] .filters {
-  background: var(--card);
-}
-[data-theme='dark'] .filters select,
-.filters input {
-  background: #36332e;
-  color: var(--ink);
-  border-color: var(--line);
-}
 * {
   box-sizing: border-box;
 }
@@ -358,7 +349,6 @@ button {
 .fi-btn:active,
 .lsort:active,
 .sort-btn:active,
-.chip-pick:active,
 .tagpick label:active {
   transform: scale(0.96);
 }
@@ -442,24 +432,7 @@ button {
 .search-clear.show {
   display: flex;
 }
-.result-bar {
-  font-size: 11px;
-  color: var(--muted);
-  padding: 4px 14px 6px;
-  border-bottom: 1px solid var(--line);
-  display: none;
-}
-/* Search: the Clear filters link, the Closest matches heading, Admin search */
-.rb-clear {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  font-weight: 700;
-  color: var(--gold-dark);
-  text-decoration: underline;
-  cursor: pointer;
-}
+/* Search: the Closest matches heading, Admin search */
 .search-note {
   font-size: 12px;
   font-weight: 700;
@@ -487,37 +460,6 @@ button {
 #adminUserQ {
   display: block;
   margin: 0 0 10px;
-}
-.result-bar.show {
-  display: block;
-}
-.filters {
-  padding: 0 14px 10px;
-  border-bottom: 1px solid var(--line);
-  display: none;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.filters.open {
-  display: flex;
-}
-.f-hinted {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-.f-hint {
-  font-size: 11px;
-  color: var(--muted);
-}
-.filters select,
-.filters input {
-  font-family: inherit;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  font-size: 13px;
 }
 .chip {
   font-size: 12px;
@@ -2161,8 +2103,7 @@ input.field-bad {
   max-height: 75vh;
   overflow-y: auto;
 }
-:where(html.lay-phone) #sidebar.peek .toolbar,
-:where(html.lay-phone) #sidebar.peek .result-bar{
+:where(html.lay-phone) #sidebar.peek .toolbar{
   display: none;
 }
 :where(html.lay-phone) #sidebar.peek .sidebar-close{
@@ -2848,9 +2789,7 @@ input.field-bad {
 }
 /* phones: give spot detail and the add and edit forms the room the search bar takes */
 /* was @media (max-width: 680px) */
-:where(html.lay-phone) #sidebar:has(.panel.detail, :where(html.lay-phone) .panel.spot-form) .toolbar,
-:where(html.lay-phone) #sidebar:has(.panel.detail, :where(html.lay-phone) .panel.spot-form) .filters,
-:where(html.lay-phone) #sidebar:has(.panel.detail, :where(html.lay-phone) .panel.spot-form) .result-bar{
+:where(html.lay-phone) #sidebar:has(.panel.detail, :where(html.lay-phone) .panel.spot-form) .toolbar{
   display: none !important;
 }
 
@@ -3123,12 +3062,7 @@ header,
 #filtersBtn.filters-on .ic-on {
   display: inline-block;
 }
-.filters label .ic {
-  width: 18px;
-  height: 18px;
-}
 .chip .ic-nonla,
-.chip-pick .ic-nonla,
 .tagpick .ic-nonla,
 .sv-vchip .ic-nonla {
   width: 1.2em;
@@ -3584,31 +3518,10 @@ html.iab-on #welcomeOverlay {
   border-color: var(--gold);
   color: var(--tone-gold);
 }
-/* Vibe filter picks (openVibeFilter). */
-.chip-pick {
-  padding: 7px 12px;
-  border-radius: var(--r-pill);
-  border: 1.5px solid var(--line-2);
-  background: var(--card);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform var(--t-tap) var(--ease), box-shadow var(--t-state) var(--ease),
-    background-color var(--t-state) var(--ease), border-color var(--t-state) var(--ease),
-    color var(--t-state) var(--ease), opacity var(--t-state) var(--ease);
-}
-.chip-pick[data-on='1'] {
-  background: var(--tint-gold);
-  border-color: var(--gold);
-  color: var(--tone-gold);
-}
 /* Selected chips carry a check, so the state doesn't rely on colour alone. */
 .lsort.on::before,
 .sort-btn.on::before,
-.tagpick label.on::before,
-.chip-pick[data-on='1']::before {
+.tagpick label.on::before {
   content: '✓ ';
   font-weight: 800;
 }
@@ -3621,8 +3534,6 @@ html.iab-on #welcomeOverlay {
   overflow: hidden;
 }
 #sidebar.spot > .toolbar,
-#sidebar.spot > .filters,
-#sidebar.spot > .result-bar,
 #sidebar.spot > .sheet-handle,
 #sidebar.spot > .sidebar-close {
   display: none !important;
@@ -4868,15 +4779,6 @@ html.motion-off img:not(.ph-loaded) {
 }
 .user-menu.pop-out {
   animation: popOut var(--t-exit) var(--ease-in) forwards;
-  pointer-events: none;
-}
-/* Filter panel: out of the Filters button (app.js sets --pop-x). */
-.filters.open {
-  transform-origin: var(--pop-x, 0px) 0;
-  animation: panelIn var(--t-enter) var(--ease);
-}
-.filters.open.pop-out {
-  animation: panelOut var(--t-exit) var(--ease-in) forwards;
   pointer-events: none;
 }
 
@@ -6192,8 +6094,6 @@ html.drawer-on .drawer .dr-foot {
 
 /* The district sheet: the spot sheet's peek, sized to what it holds. */
 #sidebar.dsheet > .toolbar,
-#sidebar.dsheet > .filters,
-#sidebar.dsheet > .result-bar,
 #sidebar.dsheet > .sheet-handle,
 #sidebar.dsheet > .sidebar-close {
   display: none !important;
@@ -7146,11 +7046,8 @@ form .acct-lbl {
   vertical-align: -2px;
 }
 
-/* The search bar, filters and result line show only with the spot list
-   (see syncListTools in app.js). */
-#sidebar.not-list > .toolbar,
-#sidebar.not-list > .filters,
-#sidebar.not-list > .result-bar {
+/* The search bar shows only with the spot list (see syncListTools in app.js). */
+#sidebar.not-list > .toolbar {
   display: none !important;
 }
 
@@ -9729,13 +9626,9 @@ body:has(#ciSheet) .badge-toast {
   overflow: hidden;
 }
 #sidebar.add1 > .toolbar,
-#sidebar.add1 > .filters,
-#sidebar.add1 > .result-bar,
 #sidebar.add1 > .sheet-handle,
 #sidebar.add1 > .sidebar-close,
 #sidebar.add2 > .toolbar,
-#sidebar.add2 > .filters,
-#sidebar.add2 > .result-bar,
 #sidebar.add2 > .sheet-handle,
 #sidebar.add2 > .sidebar-close {
   display: none !important;
@@ -10217,6 +10110,272 @@ body:has(#ciSheet) .badge-toast {
 }
 
 /* ============================================================
+   FILTERS PAGE (openFilters in app.js): in the side panel instead of the
+   list (computers), a full-height sheet (phones). The buttons are Add a
+   spot's (.ci-chip, at least 44 px); Clear and Show stay at the foot.
+   ============================================================ */
+#sidebar.fsb {
+  overflow: hidden;
+}
+#sidebar.fsb > .toolbar,
+#sidebar.fsb > .sheet-handle,
+#sidebar.fsb > .sidebar-close {
+  display: none !important;
+}
+#sidebar.fsb #sidebarBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+:where(html.lay-phone) #sidebar.fsb {
+  height: 100vh;
+  height: 100dvh;
+  border-radius: 0;
+}
+:where(html.lay-phone) body:has(#sidebar.fsb) .floating-island {
+  display: none !important;
+}
+.fpage.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.fp-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 16px 24px;
+}
+:where(html.lay-phone) .fp-scroll {
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+}
+.fp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.fp-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink);
+  outline: none;
+}
+.fp-x {
+  margin: 0 -4px 0 0;
+}
+.fp-open {
+  display: flex;
+  flex-wrap: wrap; /* very large text: the switch goes under the words */
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px 10px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--sh-sm);
+}
+.fp-open-ic {
+  display: inline-flex;
+  color: var(--ink);
+}
+.fp-open-ic .ic {
+  width: 24px;
+  height: 24px;
+}
+.fp-open-lbl {
+  flex: 1 1 auto;
+}
+.fp-sw {
+  position: relative;
+  flex-shrink: 0;
+  margin-left: auto;
+  width: 50px;
+  height: 30px;
+  border-radius: var(--r-pill);
+  background: var(--line-2);
+  transition: background-color var(--t-state) var(--ease);
+}
+.fp-sw::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--sh-sm);
+  transition: transform var(--t-state) var(--ease);
+}
+.fp-open[aria-checked='true'] .fp-sw {
+  background: var(--gold);
+}
+.fp-open[aria-checked='true'] .fp-sw::after {
+  transform: translateX(20px);
+}
+.fp-sec {
+  margin-top: 24px;
+}
+.fp-sub {
+  margin: -4px 0 10px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.fp-quiet {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.fpage .ci-chip[hidden] {
+  display: none;
+}
+.fp-more {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fp-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fp-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--muted);
+}
+.fp-help {
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fp-btns {
+  display: flex;
+  flex-wrap: wrap-reverse; /* too narrow for both: Show on top, Clear under it */
+  gap: 10px;
+}
+.fp-clear {
+  flex: 0 0 auto;
+  min-width: 96px;
+  min-height: 52px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fp-show {
+  flex: 1 1 150px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  border-radius: var(--r-md);
+}
+.fp-show:disabled {
+  background: var(--line);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: default;
+}
+.fp-x:focus-visible,
+.fp-open:focus-visible,
+.fp-more:focus-visible,
+.fp-help:focus-visible,
+.fp-clear:focus-visible,
+.fp-show:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+}
+/* Over the list: a button for each filter that is on (with an x), Clear all,
+   and "7 of 52 spots" (fltBarHTML in app.js). */
+.flt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 4px;
+}
+.sx-chips + .flt-bar {
+  padding-top: 0;
+}
+.flt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px 0 16px;
+  border: 1.5px solid var(--gold);
+  border-radius: var(--r-pill);
+  background: var(--tint-gold);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.flt-chip .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.flt-chip:active {
+  transform: scale(0.96);
+}
+.flt-clear {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--tone-gold);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.flt-chip:focus-visible,
+.flt-clear:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: 2px;
+}
+.flt-count {
+  padding: 6px 12px 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+/* ============================================================
    BIA CRAWL: the plan, the card on the crawl and the end, in the side
    panel (the sheet on phones). The plan leaves the top of the map showing,
    with the stops as numbered pins; the card on the crawl and the end are as
@@ -10227,8 +10386,6 @@ body:has(#ciSheet) .badge-toast {
   overflow: hidden;
 }
 #sidebar.cwsb > .toolbar,
-#sidebar.cwsb > .filters,
-#sidebar.cwsb > .result-bar,
 #sidebar.cwsb > .sidebar-close,
 #sidebar.cwsb:not(.cwon) > .sheet-handle {
   display: none !important;

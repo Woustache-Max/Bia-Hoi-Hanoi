@@ -189,32 +189,11 @@ setTimeout(function(){if(window.hideSplash)window.hideSplash();},4500);})();
           <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg></button>
         </div>
         <button type="button" class="search-cancel" id="searchCancel" onclick="searchCancel()">Cancel</button>
-        <button class="btn-line btn-sm" id="filtersBtn" onclick="toggleFilters()" aria-expanded="false" aria-controls="filters"><svg class="ic ic-off" aria-hidden="true" focusable="false"><use href="#bh-filters"/></svg><svg class="ic ic-on" aria-hidden="true" focusable="false"><use href="#bh-filters-full"/></svg><span id="filtersLbl"> Filters</span></button>
+        <button class="btn-line btn-sm" id="filtersBtn" onclick="openFilters()"><svg class="ic ic-off" aria-hidden="true" focusable="false"><use href="#bh-filters"/></svg><svg class="ic ic-on" aria-hidden="true" focusable="false"><use href="#bh-filters-full"/></svg><span id="filtersLbl"> Filters</span></button>
         <button class="btn-line btn-sm tool-desktop" onclick="fiNav('new')" aria-label="Latest" title="Latest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-latest-full"/></svg><span class="near-lbl"> Latest</span></button>
         <button class="btn-line btn-sm tool-desktop" id="nearMeBtn" onclick="nearMe()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-nearme"/></svg><span class="near-lbl"> Near me</span></button>
         <select id="fRadius" onchange="renderList(true);saveFilters()" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px;display:none"><option value="0.5">Within 500 m</option><option value="1" selected>Within 1 km</option><option value="2">Within 2 km</option><option value="5">Within 5 km</option></select>
       </div>
-      <div class="filters" id="filters">
-        <div class="f-hinted">
-          <button type="button" id="fVibeBtn" onclick="openVibeFilter()" style="padding:6px 9px;border:1px solid var(--line);border-radius:7px;font-size:13px;font-family:inherit;background:var(--card);color:var(--ink);cursor:pointer">Any vibe</button>
-          <span class="f-hint">Pick the kinds of place you want</span>
-        </div>
-        <select id="fRating" aria-label="Rating" onchange="renderList();saveFilters()">
-          <option value="0">Any rating</option><option value="3">Rated 3+</option>
-          <option value="4">Rated 4+</option><option value="4.5">Rated 4.5+</option></select>
-        <select id="fPrice" aria-label="Price per glass" onchange="renderList();saveFilters()">
-          <option value="0">Any price</option><option value="15000">Up to 15,000₫</option>
-          <option value="20000">Up to 20,000₫</option><option value="30000">Up to 30,000₫</option></select>
-        <label style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--muted)">
-          <input type="checkbox" id="fOpen" style="width:auto" onchange="renderList();saveFilters()"> <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-opennow-full"/></svg> Open now</label>
-        <div class="f-hinted">
-          <label style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--muted)">
-            <input type="checkbox" id="fVerified" style="width:auto" onchange="renderList();saveFilters()"> <svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-verified-full"/></svg> Verified only</label>
-          <span class="f-hint">Details checked by an Active member or admin</span>
-        </div>
-        <button class="btn-line btn-sm" onclick="clearFilters()" style="font-size:12px;align-self:center"><svg class="ic" aria-hidden="true" focusable="false"><use href="#bh-close"/></svg> Clear</button>
-      </div>
-      <div id="resultBar" class="result-bar"></div>
       <div id="sidebarBody" aria-busy="true"><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div><div class="sk-row" aria-hidden="true"><div class="sk sk-thumb"></div><div class="sk-lines"><div class="sk sk-l sk-title"></div><div class="sk sk-l sk-meta"></div><div class="sk-pills"><div class="sk sk-pill"></div><div class="sk sk-pill s"></div></div></div></div></div>
     </div>
   </div>
