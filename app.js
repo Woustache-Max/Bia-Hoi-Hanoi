@@ -2122,6 +2122,8 @@ function closeSpotSheet() {
     n++;
   closeSidebar();
   navTrim(n);
+  // Opened over the Filters page: back to it, as Back would.
+  if (_navSig === 'filters') fpRestore();
 }
 function svIsPeek() {
   return document.getElementById('sidebar').classList.contains('peek');
@@ -3193,15 +3195,27 @@ function fpVibesHTML() {
     .join('');
 }
 function openFilters() {
-  if (fpShown()) return;
+  const sbo = document.getElementById('sidebar');
+  if (fpShown() && (!isPhoneLayout() || (sbo && sbo.classList.contains('open')))) return;
   const box = document.getElementById('searchBox');
   if (box && document.activeElement === box) box.blur(); // the keyboard goes
-  _fpg = { vibes: fpVibeOrder(), all: false, said: null, sayT: 0, src: spots };
+  _fpg = { vibes: fpVibeOrder(), all: false, said: null, sayT: 0, src: spots, scroll: 0 };
   navPush('filters');
+  fpRender();
+}
+// Back to the Filters page as it was (Back from a spot, Add a spot, Latest... opened
+// over it): the same vibes listed, Show all or fewer, and where it was scrolled to.
+function fpRestore() {
+  if (fpShown()) return;
+  if (!_fpg) _fpg = { vibes: fpVibeOrder(), all: false, said: null, sayT: 0, src: spots, scroll: 0 };
+  _fpg.said = null;
+  fpRender();
+}
+function fpRender() {
   openSidebar();
   const prices = [['Any', 0]].concat(FLT_PRICES.map((p) => [Math.round(p / 1000) + 'k', p]));
   document.getElementById('sidebarBody').innerHTML = `<div class="panel fpage" role="region" aria-labelledby="fpTitle">
-    <div class="fp-scroll">
+    <div class="fp-scroll" onscroll="if (_fpg) _fpg.scroll = this.scrollTop">
       <div class="fp-head">
         <h2 class="fp-title" id="fpTitle" tabindex="-1">Filters</h2>
         <button type="button" class="add-x fp-x" onclick="filtersClose()" aria-label="Close filters">${ic('close')}</button>
@@ -3236,9 +3250,14 @@ function openFilters() {
     </div>
   </div>`;
   const sb = document.getElementById('sidebar');
-  if (sb) sb.scrollTop = 0;
+  if (sb) {
+    sb.classList.add('fsb'); // now, not after the watcher, so it's full height at once
+    sb.scrollTop = 0;
+  }
   markFiltersBtn();
   fpUpdate();
+  const sc = document.querySelector('.fpage .fp-scroll');
+  if (sc && _fpg.scroll) sc.scrollTop = _fpg.scroll;
   const t = document.getElementById('fpTitle');
   if (t)
     try {
@@ -3295,20 +3314,21 @@ function fpState() {
     u = c.here.unknown;
   const notes = [];
   const area = (m) => (c.byArea && c.all.known > m ? `${m} in this area, ${c.all.known} everywhere` : '');
-  if (n || u) {
+  // The spots the map moves to for "See … elsewhere": the ones it names.
+  const named = (known) => c.every.filter((s) => !_flt.open || hoursUnconfirmed(s) !== known);
+  if (n) {
     if (area(n)) notes.push(area(n));
-    if (n && u) notes.push(`Plus ${u} where we don’t know the hours yet`);
-    return { btn: n ? 'Show ' + nSpots(n) : `Show ${u} with hours not known yet`, act: 'show', notes, c };
+    if (u) notes.push(`Plus ${u} where we don’t know the hours yet`);
+    return { btn: 'Show ' + nSpots(n), act: 'show', notes, c };
   }
-  if (c.byArea && (c.all.known || c.all.unknown)) {
-    const m = c.all.known;
-    return {
-      btn: m ? `See ${nSpots(m)} elsewhere` : `See ${c.all.unknown} elsewhere, hours not known yet`,
-      act: 'elsewhere',
-      notes,
-      c,
-    };
-  }
+  // None open in view but some elsewhere: those, even with spots whose hours
+  // aren't known in view.
+  if (c.byArea && c.all.known)
+    return { btn: `See ${nSpots(c.all.known)} elsewhere`, act: 'elsewhere', notes, c, fit: named(true) };
+  // No open spot matches anywhere: the ones whose hours aren't known.
+  if (u) return { btn: `Show ${u} with hours not known yet`, act: 'show', notes, c };
+  if (c.byArea && c.all.unknown)
+    return { btn: `See ${c.all.unknown} elsewhere, hours not known yet`, act: 'elsewhere', notes, c, fit: named(false) };
   // Nothing anywhere: the filter whose removal brings back the most spots.
   const kinds = [
     ['open', 'Open now'],
@@ -3391,7 +3411,7 @@ function fpUpdate() {
   show.textContent = st.btn;
   show.disabled = !st.act;
   _fpg.act = st.act;
-  _fpg.every = st.c ? st.c.every : [];
+  _fpg.every = st.fit || [];
   // Screen readers hear the new number once, when it changes, not on every redraw.
   const say = [st.btn].concat(st.notes, st.help ? [help.textContent] : []).join('. ');
   if (_fpg.said === null) _fpg.said = say;
@@ -3442,6 +3462,22 @@ function fpCloseUI() {
       b.focus({ preventScroll: true });
     } catch (e) {}
 }
+// Keeps Back honest around the page. Replaced where it stood, with no Back step
+// of its own (Near me's list, a search link...): the page's Back step goes, so
+// no Back press is spent on it. Something opened over it and closed without
+// Back (Add a spot's X): the page comes back, as Back would bring it.
+(function () {
+  const body = document.getElementById('sidebarBody');
+  if (!body || !window.MutationObserver) return;
+  let was = false;
+  new MutationObserver(() => {
+    if (!fpShown() && _navSig === 'filters') {
+      if (was) navTrim(1);
+      else fpRestore();
+    }
+    was = fpShown();
+  }).observe(body, { childList: true });
+})();
 function surpriseSpot() {
   let pool = visibleSpots();
   const bounds =
@@ -3775,7 +3811,8 @@ function drawListBody() {
     const all = visibleSpots('all');
     const b = byArea ? map.getBounds() : null;
     const total = b ? all.filter((s) => b.contains([s.lat, s.lng])).length : all.length;
-    countLine = `<div class="flt-count"${byArea ? ' id="areaLine"' : ''}>${rows} of ${nSpots(total)}${showAllBtn}</div>`;
+    const clear = sxMode && !fltBarHTML(true) ? FLT_CLEAR_HTML : '';
+    countLine = `<div class="flt-count"${byArea ? ' id="areaLine"' : ''}><span>${rows} of ${nSpots(total)}${showAllBtn}</span>${clear}</div>`;
   } else if (byArea)
     countLine = `<div id="areaLine" style="font-size:12px;font-weight:600;color:var(--muted);padding:0 12px 8px">${list.length} spot${list.length === 1 ? '' : 's'} in this area${showAllBtn}</div>`;
   body.innerHTML =
@@ -3845,6 +3882,7 @@ function drawListBody() {
     post;
   staggerRows(body);
 }
+const FLT_CLEAR_HTML = '<button type="button" class="flt-clear" onclick="fltClearAll()">Clear all</button>';
 // Over the list: one button for each filter that is on, with an x to take it
 // off, then Clear all. On the Search tab, only what its quick buttons don't
 // have (a vibe, 12k or 14k), so nothing shows twice.
@@ -3860,10 +3898,13 @@ function fltBarHTML(sxMode) {
     if (_flt.food) out.push(chip('Food 4+', "fltOff('food')"));
   } else if (_flt.price && _flt.price !== 15000) out.push(chip(fltPriceLabel(_flt.price), "fltOff('price')"));
   _flt.vibes.forEach((v) => out.push(chip(v, "fltOff('vibe',this.dataset.v)", v)));
+  // The Search tab's quick buttons show them all: Clear all goes on the count line.
+  if (sxMode && !out.length) return '';
   return (
     '<div class="flt-bar" role="group" aria-label="Filters on">' +
     out.join('') +
-    '<button type="button" class="flt-clear" onclick="fltClearAll()">Clear all</button></div>'
+    FLT_CLEAR_HTML +
+    '</div>'
   );
 }
 
@@ -17822,6 +17863,7 @@ function nearListRefresh() {
   const sb = document.getElementById('sidebar');
   const body = document.getElementById('sidebarBody');
   if (!sb || !body) return;
+  if (fpShown()) return fpUpdate(); // the Filters page counts with Near me on or off
   if (body.querySelector('.panel') || sb.classList.contains('spot') || adding) return;
   if (isPhoneLayout() && !sb.classList.contains('open')) return;
   renderListBody();
@@ -24623,6 +24665,14 @@ window.addEventListener('popstate', function () {
   if (_popped && _popped.indexOf('rate:') === 0) {
     closeRateUI();
     _navSig = _navStack.length ? _navStack[_navStack.length - 1] : '';
+    return;
+  }
+  // Back to the Filters page from what was opened over it (a spot, Add a spot,
+  // Latest, a page from the menu): the page comes back as it was.
+  if (_navStack[_navStack.length - 1] === 'filters' && !fpShown()) {
+    _navSig = 'filters';
+    if (_popped === 'add' || /^(peek|detail):/.test(_popped || '')) clearMarkerHighlight();
+    fpRestore();
     return;
   }
   // Back from a spot's full view to the peek it was opened from.

@@ -3062,6 +3062,14 @@ header,
 #filtersBtn.filters-on .ic-on {
   display: inline-block;
 }
+/* A filter on: the button turns gold, in both themes (as the mockup). */
+#filtersBtn.filters-on,
+[data-theme='dark'] #filtersBtn.filters-on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--nav-bg);
+  font-weight: 700;
+}
 .chip .ic-nonla,
 .tagpick .ic-nonla,
 .sv-vchip .ic-nonla {
@@ -10369,6 +10377,10 @@ body:has(#ciSheet) .badge-toast {
   outline-offset: 2px;
 }
 .flt-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 6px 12px 8px;
   font-size: 16px;
   font-weight: 800;
